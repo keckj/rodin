@@ -12,7 +12,12 @@
  * for spin), wall stiffness in G/R, extra volume stiffness in G and
  * output stride (zero disables snapshots), optional Kelvin-Voigt viscosity in Pa s
  * and contact quadrature degree (defaults 0 and 6). Append -half for symmetry
- * across y = 0. Cases are mode, spin, free, drift, wall, oblique and patch.
+ * across y = 0. Cases are mode, spin, free, drift, wall, oblique, patch and
+ * replay. The last reads pressure.bin in native Real format. Supply the face
+ * count, sample count and period in seconds, then sorted zero-based triples of
+ * P1 indices in lexicographic order. Each interval contains one triple per
+ * face of signed nodal pressure moments divided by twice the area and G.
+ * The sign is negative for positive pressure on an outward-oriented triple.
  */
 #include "Ball.h"
 
@@ -66,31 +71,78 @@ namespace FreeSurface
         for (Index i : space.getDOFs(2, face->getIndex()))
           load.col(i) += face->getMeasure() * traction / (3 * m_mass[i]);
       }
+      // The reaction on the symmetry cut is not an imposed acceleration.
+      for (Index i = 0; i < n; ++i)
+      {
+        if (m_inverse[1][i] == 0)
+          load(1, i) = 0;
+      }
     }
     else if (name == "spin" || name == "free")
     {
       V.row(0) = omega * X.row(2);
       V.row(2) = -omega * X.row(0);
     }
-    else if (name == "oblique" || name == "wall" || name == "drift")
+    else if (name == "oblique" || name == "wall" || name == "drift" || name == "replay")
     {
       constexpr Real angle = 32 * std::numbers::pi_v<Real> / 180;
-      V.row(0).setConstant(name == "oblique" ? speed * std::cos(angle) / wave : 0);
-      V.row(2).setConstant(-speed * (name == "oblique" ? std::sin(angle) : 1) / wave);
+      const bool oblique = name == "oblique" || name == "replay";
+      V.row(0).setConstant(oblique ? speed * std::cos(angle) / wave : 0);
+      V.row(2).setConstant(-speed * (oblique ? std::sin(angle) : 1) / wave);
     }
     else
       Alert::Exception() << "Unknown experiment." << Alert::Raise;
 
+    Real period = 0;
+    std::vector<Field> pressure;
+    if (name == "replay")
+    {
+      std::ifstream file("pressure.bin", std::ios::binary);
+      const auto read = [&](auto& a) {
+        if (!file.read(reinterpret_cast<char*>(a.data()), a.size() * sizeof(Real)))
+          Alert::Exception() << "Incomplete pressure table." << Alert::Raise;
+      };
+      Vec header;
+      read(header);
+      period = header[2];
+      if (!header.allFinite() || header[0] != m_faces.size() ||
+        !(period > 0 && header[1] >= 1 && header[1] == std::floor(header[1])) ||
+        !(dt * steps <= period * header[1] * (1 + std::numeric_limits<Real>::epsilon())))
+        Alert::Exception() << "Pressure table dimensions or duration." << Alert::Raise;
+      for (auto& f : m_faces)
+        std::sort(f.begin(), f.end());
+      std::sort(m_faces.begin(), m_faces.end());
+      for (const auto& f : m_faces)
+      {
+        Vec nodes;
+        read(nodes);
+        for (Index j = 0; j < 3; ++j)
+        {
+          if (nodes[j] != f[j])
+            Alert::Exception() << "Pressure trace mismatch." << Alert::Raise;
+        }
+      }
+      // Each column multiplies the cross product of the two current edges.
+      for (Index i = 0; i < header[1]; ++i)
+      {
+        read(pressure.emplace_back(3, m_faces.size()));
+        if (!pressure.back().allFinite())
+          Alert::Exception() << "Nonfinite pressure sample." << Alert::Raise;
+      }
+    }
     std::ofstream out("history.csv");
     out << "step,time,iterations,vx,vy,vz,Lx,Ly,Lz,height,width,gap,quadrature_gap,"
            "kinetic,elastic,contact,jmin,jmax,jrms,macro,strain,mode,change,wall,"
-           "dissipated\n"
+           "dissipated,work,ix,iz,ly_load,attack,lambda,failures,self\n"
         << std::setprecision(16);
     std::ofstream dump("position.bin", std::ios::binary);
     std::cout << n << " nodes, " << m_cells.size() << " tetrahedra, " << m_volume.size()
               << " pressures, volume " << std::setprecision(16) << mass << std::endl;
     Field U = V;
     Real dissipated = 0;
+    Real work = 0, torque = 0;
+    Vec impulse = Vec::Zero();
+    Index failures = 0;
     // Bisect rejected intervals. Return to the requested grid at aligned ticks.
     constexpr size_t ticks = 1024;
     size_t time = 0, interval = ticks;
@@ -103,17 +155,34 @@ namespace FreeSurface
         Real h;
         const auto attempt = [&]() {
           h = (wave * dt / radius) * interval / ticks;
+          if (!pressure.empty())
+          {
+            const Real t = (time + interval * Real(0.5)) * dt / (ticks * period);
+            const Index i = std::min<Index>(t, pressure.size() - 1);
+            m_pressure = pressure[i];
+          }
           return advance(
             X, V, load, h, dissipated, iterations, change, U, name == "spin", omega);
         };
         while (!attempt())
         {
+          ++failures;
           if (interval == 1)
           {
             Alert::Exception() << "Stage " << step << " exhausted subdivisions."
                                << Alert::Raise;
           }
           interval /= 2;
+        }
+        if (!pressure.empty())
+        {
+          impulse += h * (load * m_mass);
+          for (Index i = 0; i < n; ++i)
+          {
+            const Vec mid = X.col(i) - h / 2 * U.col(i);
+            work += h * m_mass[i] * U.col(i).dot(load.col(i));
+            torque += h * m_mass[i] * mid.cross(Vec(load.col(i))).y();
+          }
         }
         time += interval;
         if (interval < ticks && time % (2 * interval) == 0)
@@ -146,6 +215,16 @@ namespace FreeSurface
           contact += s.area * m_wall * y * y / 2;
       }
       const Vec mean = wave / mass * (V * m_mass);
+      Vec centre = X * m_mass / mass;
+      centre.y() = 0;
+      const Field q = X.colwise() - centre;
+      Tensor inertia = q * m_mass.asDiagonal() * q.transpose();
+      inertia(0, 1) = inertia(1, 0) = inertia(1, 2) = inertia(2, 1) = 0;
+      const Vec values = Eigen::SelfAdjointEigenSolver<Tensor>(inertia).eigenvalues();
+      const Real stretch = std::pow(values[2] * values[1], 0.25) *
+        std::sqrt(3 / m_X.colwise().squaredNorm().dot(m_mass));
+      const Real attack = std::atan2(2 * inertia(0, 2), inertia(0, 0) - inertia(2, 2)) *
+        90 / std::numbers::pi_v<Real>;
       Vec angular = Vec::Zero();
       Real kinetic = 0, amplitude = 0;
       for (Index i = 0; i < n; ++i)
@@ -168,7 +247,10 @@ namespace FreeSurface
           << (defect.array() / m_volume.array()).abs().maxCoeff() << ',' << strain << ','
           << amplitude / mass << ',' << change << ','
           << std::chrono::duration<Real>(Clock::now() - start).count() << ','
-          << energy * dissipated << std::endl;
+          << energy * dissipated << ',' << energy * work << ','
+          << energy / wave * impulse.x() << ',' << energy / wave * impulse.z() << ','
+          << energy * radius / wave * torque << ',' << attack << ',' << stretch << ','
+          << failures << ',' << energy * m_selfEnergy << std::endl;
       if (stride && time % (ticks * stride) == 0)
         dump.write(reinterpret_cast<const char*>(X.data()), X.size() * sizeof(Real));
       if (time == ticks * steps)
