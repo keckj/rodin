@@ -53,8 +53,10 @@ namespace FreeSurface
        * @param level Initial height of the pool.
        * @param floating Prescribe equilibrium immersion instead of a gap.
        * @param ambient No resolved gas velocity outside the water.
+       * @param track Refine the exterior along the deformed skin.
        */
-      Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating, bool ambient);
+      Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating, bool ambient,
+        bool track);
 
       /**
        * @param old Last solution, displaced by the ALE step.
@@ -74,7 +76,7 @@ namespace FreeSurface
       SpatialPoint m_lower = {0, 0}, m_upper = {0, 0};
       std::vector<Real> m_phi;
       IndexSet m_skin;
-      bool m_ambient;
+      bool m_ambient, m_track;
 
       void protect();
       void adapt();

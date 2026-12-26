@@ -9,7 +9,8 @@
 
 namespace FreeSurface
 {
-  Pool::Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating, bool ambient)
+  Pool::Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating, bool ambient,
+    bool track)
     : height(level),
       area(0),
       wet(0),
@@ -22,7 +23,8 @@ namespace FreeSurface
       m_film(film),
       m_extent(0),
       m_phi(m_mesh.getVertexCount()),
-      m_ambient(ambient)
+      m_ambient(ambient),
+      m_track(track)
   {
     protect();
     for (auto v = m_mesh.getVertex(); v; ++v)
@@ -58,6 +60,8 @@ namespace FreeSurface
     }
     for (Index i = 0; i < m_phi.size(); ++i)
       m_phi[i] = m_mesh.getVertexCoordinates(i).y() - height;
+    if (m_track)
+      adapt();
   }
 
   void Pool::protect()
@@ -97,6 +101,15 @@ namespace FreeSurface
       const auto p = mesh.getVertexCoordinates(i);
       const Real distance = std::max(0., std::hypot(p.x() - x, p.y() - y) - radius);
       size[i] = m_h + distance / 3;
+      if (m_track)
+      {
+        // Keep a one-spacing collar at twice the nominal resolution.
+        // Continue with the exterior grading even at stretched tips.
+        Real d = std::numeric_limits<Real>::max();
+        for (Index j : m_skin)
+          d = std::min(d, (p - mesh.getVertexCoordinates(j)).norm());
+        size[i] = std::min(size[i], m_h / 2 + std::max(0., d - m_h) / 3);
+      }
     }
     MMG::Adapt()
       .setHMin(m_h / 3)

@@ -14,11 +14,15 @@
  * wagner for a prescribed plunge and entry or skip for a free soft disk.
  * For Greenhow and Lin use half-slip or neutral-slip with outer radius
  * 0.584 / 0.055 and elapsed time from 0.295 s.
- * Use wagner-graded-slip for a locally refined initial.mesh in MEDIT format
+ * Append -graded to wagner or skip to read initial.mesh in MEDIT format
  * with material cells and vertices first, tags Solid and Air, and n = R/h.
- * In other cases the excitation is a speed. The optional seventh argument
+ * In other cases the excitation is a speed. The optional argument
  * mu=value sets the dynamic solid viscosity in Pa s for entry or skip (default
- * zero). Append -force to float or stiff for periodic reconstruction and -slip
+ * zero). For skip, U=value and beta=value set incident speed in m/s and
+ * angle below horizontal in degrees (defaults 22 and 32). Use skip-track for
+ * exterior refinement along the moving skin. Tracked shots save the mesh
+ * at a fixed stride of at most 50 microseconds or every step if longer.
+ * Append -force to float or stiff for periodic reconstruction and -slip
  * last for tangential slip. Each pool step writes a block to trace.csv with
  * edge label and endpoint x,y,p,u,v on the mesh before displacement.
  * Pool impacts use ambient traction. Append -air before -slip to resolve gas.
@@ -100,6 +104,7 @@ namespace FreeSurface
           m_air(name.find("-air") != StringView::npos),
           m_forced(name.find("-force") != StringView::npos),
           m_graded(name.find("-graded") != StringView::npos),
+          m_track(name.find("-track") != StringView::npos),
           m_benchmark(m_name == "zhao"),
           m_impact(m_name == "wall" || m_name == "cap" || m_name == "dry"),
           m_radius(m_cylinder ? 0.055
@@ -110,9 +115,10 @@ namespace FreeSurface
       {
         if ((m_air && !m_pool) || (m_forced && !m_float) || n < 2 ||
           (m_impact && n % 2) || ((m_tow || m_pool) ? outer <= 1 : outer != 0) ||
-          (m_graded && m_name != "wagner") ||
+          (m_graded && m_name != "wagner" && m_name != "skip") ||
+          (m_track && m_name != "skip") ||
           name.size() != m_name.size() + (m_air ? 4 : 0) + (m_slip ? 5 : 0) +
-              (m_forced ? 6 : 0) + (m_graded ? 7 : 0) ||
+              (m_forced ? 6 : 0) + (m_graded ? 7 : 0) + (m_track ? 6 : 0) ||
           !(m_pool || m_benchmark || m_impact || m_name == "mode" || m_tow ||
             m_name == "spin" || m_name == "triple"))
           Alert::Exception() << "Invalid disk experiment." << Alert::Raise;
@@ -123,15 +129,17 @@ namespace FreeSurface
        * @param end End time in seconds.
        * @param speed Velocity scale, angular speed for spin or film thickness in a pool.
        * @param viscosity Dynamic viscosity of the soft disk in Pa s.
+       * @param U Incident speed of the skipping disk in m/s.
+       * @param beta Angle below horizontal in degrees.
        */
-      void run(Real dt, Real end, Real speed, Real viscosity) const;
+      void run(Real dt, Real end, Real speed, Real viscosity, Real U, Real beta) const;
 
     private:
       StringView m_name;
       size_t m_n;
       Real m_outer;
       bool m_slip, m_tow, m_float, m_cylinder, m_pool, m_air, m_forced;
-      bool m_graded, m_benchmark, m_impact;
+      bool m_graded, m_track, m_benchmark, m_impact;
       Real m_radius;
       SpatialPoint m_center;
 
@@ -296,13 +304,13 @@ namespace FreeSurface
       }
   };
 
-  void Disk::run(Real dt, Real end, Real speed, Real viscosity) const
+  void Disk::run(Real dt, Real end, Real speed, Real viscosity, Real U, Real beta) const
   {
     if (!(dt > 0 && end > 0 && speed >= 0 && viscosity >= 0 &&
-          std::isfinite(viscosity)) ||
+          std::isfinite(viscosity) && U > 0 && std::isfinite(U) && beta > 0 && beta <= 90) ||
       (viscosity && m_name != "skip" && m_name != "entry"))
     {
-      Alert::Exception() << "Invalid step, duration, amplitude or viscosity."
+      Alert::Exception() << "Invalid step, duration, amplitude, viscosity or incidence."
                          << Alert::Raise;
     }
     using Clock = std::chrono::steady_clock;
@@ -321,7 +329,8 @@ namespace FreeSurface
     if (m_pool)
     {
       pool = std::make_unique<Pool>(
-        std::move(cells), m_radius / m_n, film, -m_radius - gap0, m_float, !m_float && !m_air);
+        std::move(cells), m_radius / m_n, film, -m_radius - gap0, m_float,
+        !m_float && !m_air, m_track);
     }
     auto state =
       pool ? pool->fit(nullptr, 0, false) : std::make_unique<DiskState>(std::move(cells));
@@ -333,9 +342,9 @@ namespace FreeSurface
     state->position = identity;
     if (pool)
     {
-      constexpr Real angle = 32 * pi / 180;
+      const Real angle = beta * pi / 180;
       const SpatialPoint incident = shot
-        ? SpatialPoint{22 * std::cos(angle), -22 * std::sin(angle)}
+        ? SpatialPoint{U * std::cos(angle), -U * std::sin(angle)}
         : SpatialPoint{0,
             m_cylinder           ? -2.89395
               : m_float || cycle ? 0.
@@ -393,6 +402,7 @@ namespace FreeSurface
     Flow::Step result{};
     size_t frame = 0;
     const size_t frames = shot ? 300 : (pool ? 48 : 24);
+    const size_t stride = std::max<size_t>(1, static_cast<size_t>(50.e-6 / dt));
     Real gravityWork = 0, tensionWork = 0;
     Real transient = 0, impulse = 0, remap = 0, lastX = 0, lastY = 0;
     for (size_t k = 0;; ++k)
@@ -569,7 +579,7 @@ namespace FreeSurface
       const bool done = end - time <= 64 * std::numeric_limits<Real>::epsilon() * end;
       if (m_tow && k == 1)
         u.save("impulse.sol", IO::FileFormat::MEDIT);
-      if (frame * end <= frames * time || done)
+      if (done || (m_track ? k % stride == 0 : frame * end <= frames * time))
       {
         if (!pool)
           mesh.save("step-" + std::to_string(k) + ".mesh", IO::FileFormat::MEDIT);
@@ -646,7 +656,8 @@ int main(int argc, char** argv)
   if (argc < 7)
   {
     std::cerr
-      << "Expected case n dt end excitation outerRadius [mu=value] and PETSc options.\n";
+      << "Expected case n dt end excitation outerRadius [mu=...] [U=...] [beta=...] "
+         "and PETSc options.\n";
     return EXIT_FAILURE;
   }
   auto ierr = PetscInitialize(&argc, &argv, nullptr, nullptr);
@@ -654,18 +665,28 @@ int main(int argc, char** argv)
   int result = EXIT_SUCCESS;
   try
   {
-    Rodin::Real viscosity = 0;
-    if (argc > 7 && argv[7][0] != '-')
+    Rodin::Real viscosity = 0, U = 22, beta = 32;
+    const bool shot = Rodin::StringView(argv[1]).starts_with("skip");
+    for (int i = 7; i < argc && argv[i][0] != '-'; ++i)
     {
-      const std::string option(argv[7]);
+      const std::string option(argv[i]);
+      const auto split = option.find('=');
+      if (split == std::string::npos)
+        Rodin::Alert::Exception() << "Expected key=value." << Rodin::Alert::Raise;
+      const auto key = option.substr(0, split);
+      const auto value = option.substr(split + 1);
       size_t count = 0;
-      if (option.starts_with("mu="))
-        viscosity = std::stod(option.substr(3), &count);
-      if (!count || count + 3 != option.size())
-        Rodin::Alert::Exception() << "Expected mu=value in Pa s." << Rodin::Alert::Raise;
+      if (key == "mu")
+        viscosity = std::stod(value, &count);
+      else if (shot && key == "U")
+        U = std::stod(value, &count);
+      else if (shot && key == "beta")
+        beta = std::stod(value, &count);
+      if (!count || count != value.size())
+        Rodin::Alert::Exception() << "Invalid disk option " << option << Rodin::Alert::Raise;
     }
     FreeSurface::Disk(argv[1], std::stoul(argv[2]), std::stod(argv[6]))
-      .run(std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), viscosity);
+      .run(std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), viscosity, U, beta);
   }
   catch (const std::exception& e)
   {
