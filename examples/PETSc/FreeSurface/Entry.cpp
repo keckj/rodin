@@ -10,6 +10,7 @@
  * Arguments are half-ball mesh, case (plunge, rigid, drop, skip), water pitch
  * in radii, step and duration in microseconds, speed in m/s, wetting distance
  * and initial gap in mm, viscosity in Pa s and solid step limit in microseconds.
+ * Fractional step limits are rounded to the nearest nanosecond.
  */
 #include "Ball.h"
 #include "Impact.h"
@@ -22,12 +23,13 @@ namespace FreeSurface
    * ## Architecture
    *
    * Hold impulse rate constant during the material substeps. Match the
-   * resulting average normal speed to the water endpoint, then recut.
+   * resulting average normal speed to the water endpoint on compressed
+   * nodes. At zero load the surfaces can separate. Recut after convergence.
    */
   class Entry
   {
     public:
-      /// Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration, speed @p speed, film @p film and gap @p gap.
+      /// Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration in nanoseconds, speed @p speed, film @p film and gap @p gap.
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Real film, Real gap, Index substep)
       {
@@ -59,16 +61,18 @@ namespace FreeSurface
           body.skin.push_back(t);
         }
         checkSkin(body, X);
-        Basin pool(body, X, h, film, Vec(-6, 0, mode == "drop" ? -12 : -6),
-          Vec(shot ? 24 : 6, 6, 6));
+        const Vec low = shot ? Vec(-8, 0, -10) : Vec(-6, 0, mode == "drop" ? -12 : -6);
+        const Vec high = shot ? Vec(24, 10, 18) : Vec(6, 6, 6);
+        Basin pool(body, X, h, film, low, high);
         std::ofstream positions("position.bin", std::ios::binary);
         std::ofstream out("history.csv");
-        out << "step,time,x,z,vx,vz,bottom,wet,projected,depth,lambda,stretch,jmin,jmax,"
-               "volume,det,wet_cells,fits,umax,iterations,substeps,residual,work,ix,iz,"
-               "kinetic,elastic,fluid,solid_loss,fluid_loss,pressure,transient,capillary,"
-               "gravity,actuator,raw,transfer,closure,px,pz,wall,scale,shift"
-            << std::endl
-            << std::setprecision(16);
+        out
+          << "step,time,x,z,vx,vz,bottom,wet,projected,depth,lambda,stretch,jmin,jmax,"
+             "volume,det,wet_cells,fits,umax,iterations,substeps,residual,work,ix,iz,"
+             "kinetic,elastic,fluid,solid_loss,fluid_loss,pressure,transient,capillary,"
+             "gravity,actuator,raw,transfer,closure,px,pz,wall,scale,shift,attack,aspect"
+          << std::endl
+          << std::setprecision(16);
         Real diss = 0, diff = 0, pressure = 0, transient = 0, cap = 0, grav = 0,
              drive = 0, raw = 0, remap = 0;
         Real defect = 0, work = 0;
@@ -76,7 +80,7 @@ namespace FreeSurface
         const Vec start = V * m;
         const Real initial = V.colwise().squaredNorm().dot(m) / 2;
         Index time = 0, iterations = 0, steps = 0;
-        constexpr Index cadence = 50;
+        constexpr Index cadence = 50000; // 50 microseconds in nanoseconds.
         for (Index step = 0;; ++step)
         {
           const Vec centre = X * m / mass, mean = V * m / mass;
@@ -109,6 +113,12 @@ namespace FreeSurface
             std::sqrt(eigen[2] * 3 / ball.m_X.colwise().squaredNorm().dot(m));
           const Real equivalent = std::pow(eigen[2] * eigen[1], 0.25) *
             std::sqrt(3 / ball.m_X.colwise().squaredNorm().dot(m));
+          // Direction and anisotropy of the major axis in side view.
+          const Real off = 2 * covariance(0, 2);
+          const Real spread = covariance(0, 0) - covariance(2, 2);
+          const Real attack = std::atan2(off, spread) * 90 / std::numbers::pi_v<Real>;
+          const Real aspect =
+            std::hypot(off, spread) / (covariance(0, 0) + covariance(2, 2));
           const Real kinetic = V.colwise().squaredNorm().dot(m) / 2;
           const Real fluid = pool.kinetic(pool.velocity);
           const Real closure = kinetic + elastic + fluid - initial + diss + diff +
@@ -116,25 +126,27 @@ namespace FreeSurface
           const Vec dp = V * m + pool.velocity * pool.mass - start - external;
           if (!std::isfinite(closure) || !dp.allFinite())
             Alert::Exception() << "Nonfinite entry balance." << Alert::Raise;
-          out << step << ',' << time * 1.e-6 << ',' << radius * centre.x() << ','
-              << radius * centre.z() << ',' << wave * mean.x() << ',' << wave * mean.z()
-              << ',' << radius * X.row(2).minCoeff() << ',' << pool.area * radius * radius
-              << ',' << pool.width * radius * radius << ',' << pool.depth * radius << ','
-              << equivalent << ',' << stretch << ',' << jmin << ',' << jmax << ','
-              << pool.mass.sum() / rho * radius * radius * radius << ','
-              << pool.minimum * radius * radius * radius << ',' << pool.wet.size() << ','
-              << pool.fits << ',' << wave * pool.velocity.colwise().norm().maxCoeff()
-              << ',' << iterations << ',' << steps << ',' << defect * wave << ','
-              << work * energy << ',' << impulse.x() * momentum << ','
-              << impulse.z() * momentum << ',' << kinetic * energy << ','
-              << elastic * energy << ',' << fluid * energy << ',' << diss * energy << ','
-              << diff * energy << ',' << pressure * energy << ',' << transient * energy
-              << ',' << cap * energy << ',' << grav * energy << ',' << drive * energy
-              << ',' << raw * energy << ',' << remap * energy << ',' << closure * energy
-              << ',' << dp.x() * momentum << ',' << dp.z() * momentum << ','
+          out << step << ',' << (time / 1000.) * 1.e-6 << ',' << radius * centre.x()
+              << ',' << radius * centre.z() << ',' << wave * mean.x() << ','
+              << wave * mean.z() << ',' << radius * X.row(2).minCoeff() << ','
+              << pool.area * radius * radius << ',' << pool.width * radius * radius << ','
+              << pool.depth * radius << ',' << equivalent << ',' << stretch << ',' << jmin
+              << ',' << jmax << ',' << pool.mass.sum() / rho * radius * radius * radius
+              << ',' << pool.minimum * radius * radius * radius << ',' << pool.wet.size()
+              << ',' << pool.fits << ','
+              << wave * pool.velocity.colwise().norm().maxCoeff() << ',' << iterations
+              << ',' << steps << ',' << defect * wave << ',' << work * energy << ','
+              << impulse.x() * momentum << ',' << impulse.z() * momentum << ','
+              << kinetic * energy << ',' << elastic * energy << ',' << fluid * energy
+              << ',' << diss * energy << ',' << diff * energy << ',' << pressure * energy
+              << ',' << transient * energy << ',' << cap * energy << ',' << grav * energy
+              << ',' << drive * energy << ',' << raw * energy << ',' << remap * energy
+              << ',' << closure * energy << ',' << dp.x() * momentum << ','
+              << dp.z() * momentum << ','
               << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
                    .count()
-              << ',' << pool.scale << ',' << pool.shift * radius << std::endl;
+              << ',' << pool.scale << ',' << pool.shift * radius << ',' << attack << ','
+              << aspect << std::endl;
           if (time % cadence == 0)
           {
             positions.write(
@@ -157,8 +169,8 @@ namespace FreeSurface
             Alert::Exception() << "History write failed." << Alert::Raise;
           if (time == duration)
             break;
-          const Index us = std::min({dt, duration - time, cadence - time % cadence});
-          const Real delta = us * 1.e-6 * wave / radius;
+          const Index ticks = std::min({dt, duration - time, cadence - time % cadence});
+          const Real delta = (ticks / 1000.) * 1.e-6 * wave / radius;
           Impact water(pool, delta);
           Field U = V, Y = X, W = V;
           Vector lambda = Vector::Zero(pool.trace.size());
@@ -180,7 +192,7 @@ namespace FreeSurface
                   z[j] = pool.trace[j].normal.z();
                 A += z * z.transpose() / (2 * mass);
               }
-              lambda = A.ldlt().solve(water.residual(U, lambda));
+              lambda = Impact::compress(A, water.residual(U, lambda));
               if (rigid)
               {
                 U.row(2).array() +=
@@ -197,9 +209,10 @@ namespace FreeSurface
             constexpr Real tolerance = 1.e-8; // Absolute speed in shear-wave units.
             Field residuals(n, depth), updates(n, depth);
             Vector last, previous;
-            steps = (us + substep - 1) / substep;
+            steps = (ticks + substep - 1) / substep;
+            const Field A = water.combined(ball.m_inverse);
             if (n)
-              lambda = water.correct(water.residual(V, lambda), ball.m_inverse);
+              lambda = Impact::compress(A, water.residual(V, lambda));
             while (true)
             {
               ++iterations;
@@ -229,11 +242,14 @@ namespace FreeSurface
               const Vector r = water.residual(U, lambda);
               if (!r.allFinite())
                 Alert::Exception() << "Nonfinite slip residual." << Alert::Raise;
-              if (!n || r.cwiseAbs().maxCoeff() <= tolerance)
+              Real error = 0;
+              for (Index i = 0; i < n; ++i)
+                error = std::max(error, Impact::violation(r[i], lambda[i]));
+              if (error <= tolerance)
                 break;
               if (iterations >= limit)
                 Alert::Exception() << "Slip residual " << r.norm() << Alert::Raise;
-              const Vector correction = water.correct(r, ball.m_inverse);
+              const Vector correction = Impact::compress(A, r + A * lambda) - lambda;
               const Vector update = lambda + correction;
               lambda = update;
               // Minimize the preconditioned interface residual over recent
@@ -247,6 +263,13 @@ namespace FreeSurface
                 const Vector weights =
                   residuals.leftCols(count).colPivHouseholderQr().solve(correction);
                 lambda -= updates.leftCols(count) * weights;
+              }
+              // Keep a newly open node unloaded. Discard extrapolation
+              // at any node where it would produce tension.
+              for (Index i = 0; i < n; ++i)
+              {
+                if (update[i] >= 0 || lambda[i] > 0)
+                  lambda[i] = std::min(Real(0), update[i]);
               }
               last = correction;
               previous = update;
@@ -282,7 +305,7 @@ namespace FreeSurface
           pool.move(X, delta);
           raw += pool.raw;
           remap += pool.transfer;
-          time += us;
+          time += ticks;
         }
       }
   };
@@ -300,7 +323,11 @@ int main(int argc, char** argv)
                          << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
-    const auto dt = std::stoul(argv[4]), substep = std::stoul(argv[10]);
+    const auto ticks = [](const char* s) {
+      const auto value = std::stod(s);
+      return value > 0 ? static_cast<Index>(std::llround(1000 * value)) : Index(0);
+    };
+    const auto dt = ticks(argv[4]), substep = ticks(argv[10]);
     if (!(h > 0 && dt && substep && speed >= 0))
     {
       Alert::Exception()
@@ -310,7 +337,7 @@ int main(int argc, char** argv)
     MMG::Mesh mesh;
     mesh.load(argv[1], IO::FileFormat::MEDIT);
     FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
-    FreeSurface::Entry::run(ball, argv[2], h, dt, std::stoul(argv[5]), speed,
+    FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stod(argv[7]) * 0.001 / FreeSurface::radius,
       std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep);
   }

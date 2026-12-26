@@ -178,8 +178,7 @@ namespace FreeSurface
     return r;
   }
 
-  Vector Impact::correct(
-    const Vector& mismatch, const std::array<Vector, 3>& inverse) const
+  Field Impact::combined(const std::array<Vector, 3>& inverse) const
   {
     Field A = mobility;
     for (Index i = 0; i < m_pool.trace.size(); ++i)
@@ -197,7 +196,45 @@ namespace FreeSurface
         pair(a.j, a.r);
       }
     }
-    return A.ldlt().solve(mismatch);
+    return A;
+  }
+
+  Vector Impact::compress(const Field& A, const Vector& b)
+  {
+    // Normals point out of the ball. Minimize x.A.x/2 - b.x for x <= 0.
+    // On a separating node x = 0 and the gap speed b - A.x is nonnegative.
+    auto open = (b.array() >= 0).eval();
+    constexpr Index limit = 64;
+    constexpr Real roundoff = 1.e-12; // Speed in shear-wave units.
+    for (Index pass = 0; pass < limit; ++pass)
+    {
+      Field B = A;
+      Vector rhs = b;
+      for (Index i = 0; i < b.size(); ++i)
+      {
+        if (!open[i])
+          continue;
+        B.row(i).setZero();
+        B.col(i).setZero();
+        B(i, i) = 1;
+        rhs[i] = 0;
+      }
+      const Vector x = B.ldlt().solve(rhs);
+      const Vector gap = b - A * x;
+      if (!gap.allFinite())
+        Alert::Exception() << "Nonfinite normal response." << Alert::Raise;
+      bool done = true;
+      for (Index i = 0; i < b.size(); ++i)
+      {
+        const bool separate = open[i] ? gap[i] >= -roundoff : x[i] > 0;
+        done &= separate == open[i];
+        open[i] = separate;
+      }
+      if (done)
+        return x;
+    }
+    Alert::Exception() << "Normal contact set did not converge." << Alert::Raise;
+    return {};
   }
 
   Field Impact::force(const Vector& lambda, Index n) const
@@ -255,7 +292,7 @@ namespace FreeSurface
     {
       const auto& l = m_pool.trace[k];
       const Real r = l.normal.dot(l(U) - u.col(l.node));
-      mismatch = std::max(mismatch, std::abs(r));
+      mismatch = std::max(mismatch, violation(-r, lambda[k]));
       work += lambda[k] * r;
     }
   }

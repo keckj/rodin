@@ -66,9 +66,10 @@ namespace FreeSurface
    *
    * ## Architecture
    *
-   * Transport the scalar on the uncut grid including the material interior.
-   * Correct volume there, then split crossing edges in global order. The
-   * fitted grid carries independent velocities on the two sides of the skin.
+   * Move wet sites with the water and preserve their nodal data across
+   * changes of connectivity. Transport new sites by characteristics.
+   * Correct volume on the uncut grid, then split crossing edges in global
+   * order. The two sides of the skin carry independent velocities.
    */
   struct Basin
   {
@@ -100,7 +101,8 @@ namespace FreeSurface
     }
 
     private:
-      void generate();
+      /// @returns Old indices of surviving sites after remeshing around the first @p n material nodes.
+      IndexMap<Index> generate(Index n);
       void cut();
   };
 

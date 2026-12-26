@@ -18,7 +18,8 @@ namespace FreeSurface
    *
    * Diffuse, then project the predicted velocity by a stabilized pressure
    * impulse. Eliminate pressure once to obtain the water mobility on the
-   * contact nodes. Back substitute only after matching material velocity.
+   * contact nodes. Enforce equal normal speed under compression and
+   * allow separation at zero load. Back substitute after convergence.
    */
   class Impact
   {
@@ -29,8 +30,17 @@ namespace FreeSurface
       /// @returns Water normal velocity minus the material trace of @p U under impulse @p lambda.
       Vector residual(const Field& U, const Vector& lambda) const;
 
-      /// @returns Inverse combined mobility applied to @p mismatch using the solid inverse nodal masses @p inverse.
-      Vector correct(const Vector& mismatch, const std::array<Vector, 3>& inverse) const;
+      /// @returns Combined mobility using the solid inverse nodal masses @p inverse.
+      Field combined(const std::array<Vector, 3>& inverse) const;
+
+      /// @returns Nonpositive impulse for mobility @p A and free relative speed @p b.
+      static Vector compress(const Field& A, const Vector& b);
+
+      /// @returns Violation of normal contact at relative speed @p r and impulse @p lambda.
+      static Real violation(Real r, Real lambda)
+      {
+        return lambda < 0 ? std::abs(r) : std::max(-r, Real(0));
+      }
 
       /// @returns Ball nodal impulses from @p lambda on a body with @p n nodes.
       Field force(const Vector& lambda, Index n) const;

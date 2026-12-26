@@ -11,6 +11,79 @@
 
 namespace FreeSurface
 {
+  void Reconstruction::improve(MMG::Mesh& mesh) const
+  {
+    auto x = mesh.getVertices();
+    const auto& incidence = mesh.getConnectivity();
+    // Trial coordinates live outside the mesh. Only one vertex changes
+    // per trial, so its entire star suffices to certify the signed volumes.
+    const auto ratio = [&](Index j) {
+      const auto& v = incidence.getIncidence({3, 0}, j);
+      const auto a = x[v[0]];
+      const Real det = (x[v[1]] - a).dot((x[v[2]] - a).cross(x[v[3]] - a));
+      return meanRatio(x, v, det);
+    };
+    IndexSet mobile;
+    for (Index j = 0; j < mesh.getCellCount(); ++j)
+    {
+      if (ratio(j) >= tetrahedronFloor)
+        continue;
+      for (Index i : incidence.getIncidence({3, 0}, j))
+      {
+        if (!mesh.getRequiredVertices().count(i))
+          mobile.insert(i);
+      }
+    }
+    if (mobile.empty())
+      return;
+    IndexMap<size_t> walls;
+    for (auto face = mesh.getBoundary(); face; ++face)
+    {
+      for (Index i : face->getVertices())
+        walls[i] |= size_t(1) << (*face->getAttribute() - Wall);
+    }
+    // Search along unconstrained axes up to the MMG Hausdorff scale.
+    // Two halvings also test moves inside a narrow star.
+    constexpr size_t levels = 3;
+    for (Index i : mobile)
+    {
+      const auto minimum = [&]() {
+        Real q = 1;
+        for (Index j : incidence.getIncidence({0, 3}, i))
+          q = std::min(q, ratio(j));
+        return q;
+      };
+      Real best = minimum();
+      if (best >= tetrahedronFloor)
+        continue;
+      const auto origin = x[i];
+      auto point = origin;
+      for (Index k = 0; k < 3; ++k)
+      {
+        if (walls[i] & (size_t(1) << k))
+          continue;
+        for (Real delta : {-hausdorff(), hausdorff()})
+        {
+          for (size_t l = 0; l < levels; ++l, delta /= 2)
+          {
+            x(k, i) = origin[k] + delta;
+            const Real q = minimum();
+            if (q > best)
+            {
+              best = q;
+              point = x[i];
+            }
+          }
+        }
+        x(k, i) = origin[k];
+      }
+      for (Index k = 0; k < 3; ++k)
+        x(k, i) = point[k];
+    }
+    for (Index i : mobile)
+      mesh.setVertexCoordinates(i, x[i]);
+  }
+
   bool Reconstruction::manifold(const MMG::Mesh& mesh, const IndexMap<size_t>& walls)
   {
     // At each surface vertex the opposite edges must make one circle, or
@@ -183,18 +256,25 @@ namespace FreeSurface
             }
           }
           std::erase_if(faces, [](const auto& face) { return face.size() < 3; });
-          // Reverse the cut edges to close the new face.
+          // Near coplanarity the cut edges can form several cycles.
+          // Close each one once, keeping the opposite orientation to
+          // the clipped faces even when cut vertices coincide.
           if (cap.size() < 3)
             Alert::Exception() << "Degenerate intersection cap." << Alert::Raise;
-          auto& loop = faces.emplace_back();
-          Index j = cap.begin()->first;
-          while (loop.size() < cap.size())
+          while (!cap.empty())
           {
-            loop.push_back(j);
-            j = cap.at(j);
+            auto& loop = faces.emplace_back();
+            Index j = cap.begin()->first;
+            do
+            {
+              loop.push_back(j);
+              const auto edge = cap.find(j);
+              if (edge == cap.end())
+                Alert::Exception() << "Open intersection cap." << Alert::Raise;
+              j = edge->second;
+              cap.erase(edge);
+            } while (j != loop.front());
           }
-          if (j != loop.front())
-            Alert::Exception() << "Open intersection cap." << Alert::Raise;
         }
         if (faces.empty())
           continue;

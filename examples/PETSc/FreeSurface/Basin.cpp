@@ -85,10 +85,13 @@ namespace FreeSurface
     }
   }
 
-  void Basin::generate()
+  IndexMap<Index> Basin::generate(Index n)
   {
     // TetGen runs separately on the exterior PLC. Keep each triangular facet.
-    const Index n = x.size();
+    Points advected;
+    advected.swap(x);
+    x.assign(advected.begin(), advected.begin() + n);
+    IndexMap<Index> source;
     IndexMap<Index> skin;
     IndexVector ids;
     for (const Tri& s : body.skin)
@@ -102,12 +105,6 @@ namespace FreeSurface
         }
       }
     }
-    const Index base = ids.size();
-    Vec centre = Vec::Zero();
-    for (Index i : ids)
-      centre += x[i];
-    centre /= base;
-    centre.y() = 0;
     for (Index j = 0; j < 8; ++j)
     {
       Vec p;
@@ -135,40 +132,65 @@ namespace FreeSurface
       }
     }
     const Tree boundary = boxes(x, body.skin);
-    // Stagger the bulk sites to break cospherical grid degeneracies.
-    std::mt19937 engine(fits);
+    Tree sites;
+    const auto insert = [&](const Vec& p, Real spacing) {
+      const Vec d = Vec::Constant(h / 3);
+      if (boundary.qbegin(bi::intersects(Box3(point(p - d), point(p + d)))) !=
+        boundary.qend())
+        return false;
+      const auto near = sites.qbegin(bi::nearest(point(p), 1));
+      if (near != sites.qend() && (x[near->second] - p).norm() < spacing)
+        return false;
+      sites.insert({Box3(point(p), point(p)), x.size()});
+      ids.push_back(x.size());
+      x.push_back(p);
+      return true;
+    };
+    // Retain moving sites first, thinning converging streams. The box
+    // anchors above are fixed, including the edges of the mirror plane.
+    for (Index i = n; i < advected.size(); ++i)
+    {
+      const Vec& p = advected[i];
+      if (p.x() <= low.x() || p.x() >= high.x() || p.z() <= low.z() ||
+        p.z() >= high.z() || p.y() >= high.y() || p.y() < low.y())
+        continue;
+      if (insert(p, h / 2))
+        source.emplace(x.size() - 1, i);
+    }
+    // Put the fine rows along the initial trajectory and the cavity.
+    // Refill holes in the moving grid from the same reference sites.
+    // Grade all three spacings to avoid long thin cells on coarse rows.
+    const bool shot = high.x() > high.y();
+    const Real reach = shot ? 4 : 0;
+    std::mt19937 engine(0);
     std::uniform_real_distribution<Real> jitter(-0.15, 0.15);
-    const auto axis = [&](Index j) {
-      std::vector<Real> grid{centre[j]};
+    const auto axis = [&](Index j, Real start, Real length, Real step) {
+      std::vector<Real> grid{start};
       for (Real sign : {-1., 1.})
       {
         Real r = 0;
         while (true)
         {
-          r += h + std::max(Real(0), r - 1) / 2;
-          const Real u = centre[j] + sign * r;
-          if (u < low[j] + h / 2 || u > high[j] - h / 2)
+          r += std::min(pitch, step + std::max(Real(0), r - length) / 2);
+          const Real u = start + sign * r;
+          if (u < low[j] + step / 2 || u > high[j] - step / 2)
             break;
           grid.push_back(u);
         }
       }
       return grid;
     };
-    auto a = axis(0), b = axis(1), c = axis(2);
-    for (Real i : a)
+    for (Real k : axis(2, 0, shot ? 1.5 : 1, h))
     {
-      for (Real j : b)
+      const Real dy = std::min(pitch, h + std::max(Real(0), std::abs(k) - 1) / 2);
+      for (Real j : axis(1, 0, 1, dy))
       {
-        for (Real k : c)
+        const Real dx = std::min(pitch, dy + std::max(Real(0), j - 1) / 2);
+        for (Real i : axis(0, reach, reach + 1, dx))
         {
-          Vec p(i + h * jitter(engine), j == 0 ? 0 : j + h * jitter(engine),
+          Vec p(i + dx * jitter(engine), j == 0 ? 0 : j + dy * jitter(engine),
             k + h * jitter(engine));
-          const Vec d = Vec::Constant(h / 3);
-          if (boundary.qbegin(bi::intersects(Box3(point(p - d), point(p + d)))) !=
-            boundary.qend())
-            continue;
-          ids.push_back(x.size());
-          x.push_back(p);
+          insert(p, advected.size() == n ? 0 : dx);
         }
       }
     }
@@ -286,11 +308,14 @@ namespace FreeSurface
       for (Index i : t)
         image[i] = 1;
     }
+    IndexMap<Index> kept;
     Index size = n;
     for (Index i = n; i < x.size(); ++i)
     {
       if (image[i])
       {
+        if (auto it = source.find(i); it != source.end())
+          kept.emplace(size, it->second);
         image[i] = size;
         x[size++] = x[i];
       }
@@ -306,6 +331,7 @@ namespace FreeSurface
     }
     anchor = x;
     ++fits;
+    return kept;
   }
 
   /// @returns Negative volume fraction for the four affine values @p d.
@@ -339,7 +365,7 @@ namespace FreeSurface
   {
     for (Index i = 0; i < X.cols(); ++i)
       x.push_back(X.col(i));
-    generate();
+    generate(X.cols());
     for (const auto& t : body.cells)
     {
       const auto [i, j, k, l] = t;
@@ -555,10 +581,25 @@ namespace FreeSurface
     }
   }
 
-  /// @returns The barycentric interpolant at @p p in @p grid, from @p cells with coordinates @p x and coefficients @p value, or empty outside.
-  template <class T>
-  static Optional<T> sample(const Tree& grid, const std::vector<Tet>& cells,
-    const Points& x, const Vec& p, const auto& value)
+  /// Barycentric weights on a donor tetrahedron, face or vertex.
+  struct Stencil
+  {
+    Tet nodes;
+    std::array<Real, 4> weights;
+
+    /// @returns The P1 velocity at the sample in @p mesh.
+    Vec operator()(const Basin& mesh) const
+    {
+      Vec u = Vec::Zero();
+      for (Index i = 0; i < 4; ++i)
+        u += weights[i] * mesh.velocity.col(nodes[i]);
+      return u;
+    }
+  };
+
+  /// @returns The donor of @p p in @p grid on @p cells with coordinates @p x, or empty outside.
+  static Optional<Stencil> sample(
+    const Tree& grid, const std::vector<Tet>& cells, const Points& x, const Vec& p)
   {
     constexpr Real eps = 1.e-10; // Allow roundoff on shared facets.
     for (auto it = grid.qbegin(bi::intersects(point(p))); it != grid.qend(); ++it)
@@ -567,20 +608,17 @@ namespace FreeSurface
       const Vec r = edges(x, t).inverse() * (p - x[t[0]]);
       if (r.minCoeff() < -eps || r.sum() > 1 + eps)
         continue;
-      T v = (1 - r.sum()) * value(t[0]);
-      for (Index i = 0; i < 3; ++i)
-        v += r[i] * value(t[i + 1]);
-      return v;
+      return Stencil{t, {1 - r.sum(), r[0], r[1], r[2]}};
     }
     return {};
   }
 
-  /// @returns Velocity at the closest point of the old surface @p faces in @p mesh to @p p, using @p tree for lower bounds.
-  static Vec closest(
+  /// @returns The closest donor on @p faces in @p mesh to @p p, using @p tree for lower bounds.
+  static Stencil closest(
     const Basin& mesh, const std::vector<Tri>& faces, const Tree& tree, const Vec& p)
   {
     Real best = std::numeric_limits<Real>::infinity();
-    Vec u = Vec::Zero();
+    Stencil donor{};
     const Point3 q = point(p);
     for (auto it = tree.qbegin(bi::nearest(q, tree.size())); it != tree.qend(); ++it)
     {
@@ -594,8 +632,7 @@ namespace FreeSurface
         if (dist < best)
         {
           best = dist;
-          u = (1 - s - t) * mesh.velocity.col(i) + s * mesh.velocity.col(j) +
-            t * mesh.velocity.col(k);
+          donor = {{i, j, k, k}, {1 - s - t, s, t, 0}};
         }
       };
       const Real s = d.cross(c).dot(n) / n.squaredNorm(),
@@ -613,14 +650,31 @@ namespace FreeSurface
         test(1 - r, r);
       }
     }
-    return u;
+    return donor;
   }
 
   void Basin::move(const Field& X, Real dt)
   {
     Basin old = *this;
     x.resize(phi.size());
+    const Tree free = boxes(old.x, old.surface);
+    IndexMap<Index> kept;
     bool rebuild = false;
+    // Wet sites follow the water. Extend its velocity across the
+    // surface only in the same band as the level set transport.
+    for (Index i = X.cols(); i < x.size(); ++i)
+    {
+      Vec u = old.velocity.col(i);
+      if (!old.mass[i] && std::abs(phi[i]) < 3 * h)
+        u = closest(old, old.surface, free, x[i])(old);
+      for (Index j = 0; j < 3; ++j)
+      {
+        if (x[i][j] == low[j] || x[i][j] == high[j])
+          u[j] = 0;
+      }
+      x[i] += dt * u;
+      kept.emplace(i, i);
+    }
     for (Index i = 0; i < X.cols(); ++i)
     {
       x[i] = X.col(i);
@@ -637,43 +691,44 @@ namespace FreeSurface
       }
     }
     if (rebuild)
-    {
-      x.resize(X.cols());
-      generate();
-    }
+      kept = generate(X.cols());
     constexpr Real pad = 1.e-12; // In radii, for samples on box faces.
     old.background.insert(old.background.end(), body.cells.begin(), body.cells.end());
     const Tree grid = boxes(old.x, old.background, pad);
-    const Tree free = boxes(old.x, old.surface), water = boxes(old.x, old.wet, pad);
+    const Tree water = boxes(old.x, old.wet, pad);
     const auto clamp = [&](Vec p) -> Vec {
       p.y() = std::abs(p.y());
       return p.cwiseMax(low).cwiseMin(high);
     };
     const auto level = [&](const Vec& p) {
-      auto a =
-        sample<Real>(grid, old.background, old.x, p, [&](Index j) { return old.phi[j]; });
+      const auto a = sample(grid, old.background, old.x, p);
       if (!a)
         Alert::Exception() << "Scalar sample outside " << p.transpose() << Alert::Raise;
-      return *a;
+      Real value = 0;
+      for (Index j = 0; j < 4; ++j)
+        value += a->weights[j] * old.phi[a->nodes[j]];
+      return value;
     };
-    const auto fluid = [&](const Vec& p) {
-      return sample<Vec>(
-        water, old.wet, old.x, p, [&](Index j) { return old.velocity.col(j); });
-    };
+    const auto fluid = [&](const Vec& p) { return sample(water, old.wet, old.x, p); };
     // The material interior is part of the level-set background only.
     // Extend from the free surface there, even on the wet side of the skin.
     phi.resize(x.size());
     for (Index i = 0; i < x.size(); ++i)
     {
       const Vec p = x[i];
-      const Real a = rebuild || i < X.cols() ? level(p) : old.phi[i];
+      if (const auto it = kept.find(i); it != kept.end())
+      {
+        phi[i] = old.phi[it->second];
+        continue;
+      }
+      const Real a = level(p);
       Vec u = Vec::Zero();
       if (std::abs(a) < 3 * h && (i < X.cols() || a >= 0))
-        u = closest(old, old.surface, free, p);
+        u = closest(old, old.surface, free, p)(old);
       else if (a < 0)
       {
         if (auto v = fluid(p))
-          u = *v;
+          u = (*v)(old);
       }
       phi[i] = u.squaredNorm() ? level(clamp(p - dt * u)) : a;
     }
@@ -689,27 +744,72 @@ namespace FreeSurface
         return *v;
       return closest(old, old.contact, wall, p);
     };
+    std::vector<Stencil> donors(x.size());
+    std::vector<bool> reflect(x.size());
+    Vector demand = Vector::Zero(old.mass.size());
     for (Index i = 0; i < x.size(); ++i)
     {
       if (!mass[i])
         continue;
-      const Vec u = extend(x[i]);
-      Vec q = x[i] - dt * u;
-      velocity.col(i) = extend(clamp(q));
-      if (q.y() < 0)
-        velocity(1, i) *= -1;
+      if (auto it = kept.find(i); it != kept.end() && old.mass[it->second])
+        donors[i] = {{it->second}, {1}};
+      else
+      {
+        const Vec q = x[i] - dt * extend(x[i])(old);
+        donors[i] = extend(clamp(q));
+        reflect[i] = q.y() < 0;
+      }
+      const auto& [nodes, weights] = donors[i];
+      for (Index j = 0; j < 4; ++j)
+        demand[nodes[j]] += mass[i] * weights[j];
       for (Index j = 0; j < 3; ++j)
       {
-        if (x[i][j] == low[j] || x[i][j] == high[j])
-          velocity(j, i) = 0;
-        else
+        if (x[i][j] != low[j] && x[i][j] != high[j])
           mobile[j] += mass[i];
       }
     }
-    // Orthogonal lift in the same lumped metric as the pressure projection.
-    // The reflected component has zero full-domain integral.
+    const auto transport = [&]() {
+      for (Index i = 0; i < x.size(); ++i)
+      {
+        if (!mass[i])
+          continue;
+        velocity.col(i) = donors[i](old);
+        if (reflect[i])
+          velocity(1, i) *= -1;
+        for (Index j = 0; j < 3; ++j)
+        {
+          if (x[i][j] == low[j] || x[i][j] == high[j])
+            velocity(j, i) = 0;
+        }
+      }
+    };
+    transport();
     const Real budget = old.kinetic(old.velocity);
     raw = kinetic(velocity) - budget;
+    // A trace on a tiny cut may supply a much larger star after a fit.
+    // By convexity, its contribution is bounded by demand times speed
+    // squared. Scale down donors supplying more mass than their own.
+    // Then move as far as the quadratic budget allows toward the sample.
+    if (raw > 0)
+    {
+      const Field sampled = velocity;
+      for (Index i = 0; i < demand.size(); ++i)
+      {
+        if (demand[i] > old.mass[i])
+          old.velocity.col(i) *= std::sqrt(old.mass[i] / demand[i]);
+      }
+      transport();
+      const Field change = sampled - velocity;
+      const Real a = kinetic(change),
+                 b = velocity.cwiseProduct(change).colwise().sum().dot(mass);
+      const Real c = std::min(Real(0), kinetic(velocity) - budget);
+      if (a > 0)
+      {
+        const Real root = (std::sqrt(b * b - 4 * a * c) - b) / (2 * a);
+        velocity += std::clamp(root, Real(0), Real(1)) * change;
+      }
+    }
+    // Orthogonal lift in the same lumped metric as the pressure projection.
     const Vec current = velocity * mass;
     for (Index i = 0; i < x.size(); ++i)
     {
