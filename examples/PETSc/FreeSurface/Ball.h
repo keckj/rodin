@@ -7,6 +7,7 @@
 #define RODIN_FREESURFACE_BALL_H
 
 #include "Entry.h"
+#include "BallContact.h"
 #include <chrono>
 #include <fstream>
 #include <iomanip>
@@ -45,7 +46,8 @@ namespace FreeSurface
    *
    * Assemble the lumped mass, reference gradients and normal contact trace once.
    * In each midpoint iteration project the unconstrained momentum update onto
-   * the kernel of the discrete volume derivative in the mass metric.
+   * the kernel of the discrete volume derivative. A diagonal approximation
+   * to the viscous tangent augments the mass in the iteration only.
    */
   class Ball
   {
@@ -95,6 +97,7 @@ namespace FreeSurface
         : m_wall(wall),
           m_bulk(bulk),
           m_viscosity(viscosity * wave / (radius * shear)),
+          m_selfEnergy(0),
           m_analyzed(false)
       {
         if (!(wall >= 0 && bulk >= 0 && viscosity >= 0))
@@ -189,6 +192,7 @@ namespace FreeSurface
             }
           }
         }
+        m_contact.emplace(m_X, m_faces, half);
       }
 
       /// Run @p name on @p mesh for @p steps intervals of @p dt seconds with excitation @p speed and output stride @p stride.
@@ -209,17 +213,19 @@ namespace FreeSurface
         return m_viscosity * (L + L.transpose()) * C;
       }
 
-      /// @returns Updated stage velocity, empty for an inverted iterate, for old position @p X, predictor @p Y, midpoint velocity @p W, velocity @p V and dimensionless step @p h.
-      Field stage(const Field& X, const Field& Y, const Field& W, const Field& V, Real h)
+      /// @returns Updated stage velocity, empty for an inverted iterate, for old position @p X, predictor @p Y, midpoint velocity @p W, velocity @p V and dimensionless step @p h. Update pressure @p impulse and scaled divergence @p defect, using nodal weights @p weight.
+      Field stage(const Field& X, const Field& Y, const Field& W, const Field& V, Real h,
+        Vector& weight, Vector& impulse, Real& defect)
       {
         Field r = Field::Zero(3, X.cols());
+        const bool first = !impulse.size();
         for (auto& B : m_B)
           std::fill_n(B.valuePtr(), B.nonZeros(), 0.);
         for (const auto& K : m_cells)
         {
           const Tensor F = K.deformation(X), H = K.deformation(Y);
           const Real J = F.determinant(), L = H.determinant();
-          if (!(L > 0))
+          if (!(L > 0 && ((F + H) / 2).determinant() > 0))
             return {};
           const Real secant = J == L ? 1 / J : std::log1p((L - J) / J) / (L - J);
           const Tensor C = volumeGradient(F, H);
@@ -231,6 +237,13 @@ namespace FreeSurface
             const Vec g = K.volume * K.gradient.col(i);
             r.col(K.nodes[i]) += P * g;
             const Vec b = C * g;
+            // Approximate the mean diagonal of the viscous block
+            // eta J (|grad N|^2 I + grad N grad N^T) using the volume secant.
+            if (first)
+            {
+              weight[K.nodes[i]] +=
+                (2 * h / 3) * m_viscosity * b.squaredNorm() / (J * K.volume);
+            }
             for (Index j = 0; j < 3; ++j)
               m_B[j].valuePtr()[K.entries[i]] += b[j];
           }
@@ -247,29 +260,51 @@ namespace FreeSurface
               r(2, s.nodes[i]) += s.area * m_wall * slope * s.shape[i] / 2;
           }
         }
-        // B stores the transpose of the constraint, one block per component.
-        Field U = V;
-        Sparse S(m_volume.size(), m_volume.size());
+        if (!m_contact->apply(X, Y, first, r, m_selfEnergy))
+          return {};
+        // Freeze the Schur factor and refine the multiplier
+        // against the current B until both equations have converged.
+        if (first)
+        {
+          weight.array() /= m_mass.array();
+          impulse = Vector::Zero(m_volume.size());
+          Sparse S(m_volume.size(), m_volume.size());
+          for (Index j = 0; j < 3; ++j)
+          {
+            const auto& B = m_B[j];
+            const Vector D = m_inverse[j].cwiseQuotient(weight);
+            S += Sparse(B.transpose() * (D.asDiagonal() * B));
+          }
+          if (!m_analyzed)
+          {
+            m_solver.analyzePattern(S);
+            m_analyzed = true;
+          }
+          m_solver.factorize(S);
+          if (m_solver.info() != Eigen::Success || m_solver.vectorD().minCoeff() <= 0)
+            Alert::Exception() << "Singular pressure Schur complement." << Alert::Raise;
+        }
+        Field U = W;
         Vector rhs = Vector::Zero(m_volume.size());
         for (Index j = 0; j < 3; ++j)
         {
-          U.row(j) -=
-            (h / 2) * (m_inverse[j].asDiagonal() * r.row(j).transpose()).transpose();
-          const auto& B = m_B[j];
-          S += Sparse(B.transpose() * (m_inverse[j].asDiagonal() * B));
-          rhs += B.transpose() * U.row(j).transpose();
+          const Vector force = (h / 2) * r.row(j).transpose() + m_B[j] * impulse;
+          U.row(j).array() += (V.row(j).array() - W.row(j).array() -
+                                (m_inverse[j].array() * force.array()).transpose()) /
+            weight.transpose().array();
+          rhs += m_B[j].transpose() * U.row(j).transpose();
         }
-        if (!m_analyzed)
-        {
-          m_solver.analyzePattern(S);
-          m_analyzed = true;
-        }
-        m_solver.factorize(S);
-        if (m_solver.info() != Eigen::Success || m_solver.vectorD().minCoeff() <= 0)
-          Alert::Exception() << "Singular pressure Schur complement." << Alert::Raise;
-        const Vector impulse = m_solver.solve(rhs);
+        const Vector correction = m_solver.solve(rhs);
+        impulse += correction;
+        rhs.setZero();
         for (Index j = 0; j < 3; ++j)
-          U.row(j) -= (m_inverse[j].asDiagonal() * (m_B[j] * impulse)).transpose();
+        {
+          const Vector force = m_B[j] * correction;
+          U.row(j).array() -=
+            (m_inverse[j].array() * force.array() / weight.array()).transpose();
+          rhs += m_B[j].transpose() * U.row(j).transpose();
+        }
+        defect = rhs.cwiseQuotient(m_volume).cwiseAbs().maxCoeff();
         return U;
       }
 
@@ -283,23 +318,46 @@ namespace FreeSurface
         Field residuals(V.size(), depth), updates(V.size(), depth);
         // Absolute floor in wave-speed units, with the disk's relative scaling.
         constexpr Real relative = 1.e-10;
-        constexpr size_t limit = 50; // Stop noncontractive midpoint iterations.
+        constexpr size_t limit = 160; // Allow slow decay under large viscous stretch.
 
+        Vector weight = m_mass, impulse;
         U = V;
         iterations = 0;
         while (iterations < limit)
         {
           const Field Y = X + h * U;
+          if (m_pressure.size())
+          {
+            // Integrate -p n da on the moving P1 trace at the time midpoint.
+            const Field midpoint = X + (h / 2) * U;
+            load.setZero();
+            for (Index i = 0; i < m_faces.size(); ++i)
+            {
+              const auto& t = m_faces[i];
+              const Vec a = midpoint.col(t[1]) - midpoint.col(t[0]);
+              const Vec b = midpoint.col(t[2]) - midpoint.col(t[0]);
+              for (Index j = 0; j < 3; ++j)
+                load.col(t[j]) += m_pressure(j, i) * a.cross(b);
+            }
+            for (Index j = 0; j < 3; ++j)
+              load.row(j).array() *= m_inverse[j].transpose().array();
+            load.row(2).array() -= gravity;
+          }
           if (spin)
           {
             for (Index j : {0, 2})
               load.row(j) = -omega * omega * (X.row(j) + Y.row(j)) / 2;
           }
-          const Field updated = stage(X, Y, U, V + h / 2 * load, h);
-          if (!updated.size())
+          Real defect = 0;
+          const Field updated =
+            stage(X, Y, U, V + h / 2 * load, h, weight, impulse, defect);
+          if (!updated.size() || !updated.allFinite() || !std::isfinite(defect))
             return false;
           const Field residual = updated - U;
-          change = residual.cwiseAbs().maxCoeff();
+          // Test in the original velocity units, undoing the diagonal scaling.
+          change = std::max(defect,
+            (residual.cwiseAbs().array().rowwise() * weight.transpose().array())
+              .maxCoeff());
           ++iterations;
           if (change <= relative * std::max(Real(1), updated.cwiseAbs().maxCoeff()))
           {
@@ -336,8 +394,10 @@ namespace FreeSurface
         return false;
       }
 
-      Real m_wall, m_bulk, m_viscosity;
+      Real m_wall, m_bulk, m_viscosity, m_selfEnergy;
+      Optional<BallContact> m_contact;
       Field m_X;
+      Field m_pressure; ///< Signed pressure moments for the standalone replay.
       Vector m_mass, m_volume;
       std::array<Vector, 3> m_inverse;
       std::array<Sparse, 3> m_B;
