@@ -23,20 +23,21 @@ namespace FreeSurface
     Real viscosity;
   };
 
-  /// Incompressible material, advected reference coordinates and integration parameters.
+  using Quadratic =
+    Variational::GridFunction<Variational::VectorH1<2, Geometry::Mesh<Context::Local>>,
+      Math::Vector<Real>>;
+
+  /// Material state on a fixed triangulation. Position and velocity have a linear skin trace.
   struct Rubber
   {
     Fluid material;
     Real shear;
     const MMG::VectorGridFunction& reference;
     Optional<Real> wallStiffness;
-    Real theta, areaPenalty;
-
-    /// @returns Area penalty modulus for the unresolved elementwise volume change.
-    Real bulk() const
-    {
-      return areaPenalty * shear;
-    }
+    Quadratic& position;
+    Quadratic& velocity;
+    bool slip;
+    Optional<Real> tow;
   };
 
   struct Flow
@@ -44,8 +45,9 @@ namespace FreeSurface
     struct Step
     {
       Real dt, geometricError, interfaceError;
-      Real viscous, pressureWork, streamline, contactWork, contactEnergy;
-      Real fluidPressure, transport, dilation, outflow, timeLoss;
+      Real viscous, streamline, contactWork, contactEnergy;
+      Real fluidPressure, transport, dilation, outflow;
+      Real drag, jump;
       size_t iterations;
     };
 
@@ -62,27 +64,15 @@ namespace FreeSurface
     }
 
     /**
-     * @brief Move the mesh by the extended old velocity and solve the Oseen step.
-     * @param mesh Fitted mesh, updated in place.
-     * @param velocity Continuous P1 velocity, replaced by the new solution.
-     * @param dt Requested time increment.
-     * @returns Accepted increment, maximum relative cell measure defect and trace mismatch.
-     */
-    Step advance(MMG::Mesh& mesh, MMG::VectorGridFunction& velocity, Real dt) const
-    {
-      return advance(mesh, velocity, dt, nullptr);
-    }
-
-    /**
      * @brief Monolithic stage on the old mesh followed by material motion.
      * @param mesh Triangles with independent pressure traces.
-     * @param velocity Shared nodal velocity, replaced by its endpoint value.
+     * @param velocity Fluid P1 velocity, replaced by its endpoint value.
      * @param dt Step length.
-     * @param body Material labels, coefficients and time rule. Null selects the fluid-only step.
+     * @param body Material labels, coefficients and skin condition. Null selects the fluid-only step.
      * @returns Step diagnostics and work per unit depth.
      */
     Step advance(MMG::Mesh& mesh, MMG::VectorGridFunction& velocity, Real dt,
-      const Rubber* body) const;
+      const Rubber* body = nullptr) const;
   };
 }
 
