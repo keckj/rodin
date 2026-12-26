@@ -14,7 +14,7 @@ namespace FreeSurface
   using Geometry::Attribute;
 
   constexpr Attribute Water = 1, Air = 2, Interface = 3, Wall = 4, Solid = 7, Skin = 8,
-                      Outlet = 9;
+                      Outlet = 9, Contact = 10;
   // Wall + i labels both walls perpendicular to axis i.
 
   struct Fluid
@@ -27,6 +27,16 @@ namespace FreeSurface
     Variational::GridFunction<Variational::VectorH1<2, Geometry::Mesh<Context::Local>>,
       Math::Vector<Real>>;
 
+  /// A fitted fluid vertex on a background edge at fraction r from i to j.
+  struct Intersection
+  {
+    Index i, j;
+    Real r;
+    bool skin;
+  };
+
+  using Crossings = IndexMap<Intersection>;
+
   /// Material state on a fixed triangulation. Position and velocity have a linear skin trace.
   struct Rubber
   {
@@ -38,6 +48,11 @@ namespace FreeSurface
     Quadratic& velocity;
     bool slip;
     Optional<Real> tow;
+    Real variance; ///< Weight on the within-cell variance of the deformation gradient.
+    Optional<std::array<Real, 2>>
+      preload; ///< Hydrostatic reference level and open lid elevation.
+    bool rigid; ///< One free vertical velocity for the cylinder benchmark.
+    const Crossings* cuts = nullptr; ///< Water entry with a sliding contact line.
   };
 
   struct Flow
@@ -47,11 +62,11 @@ namespace FreeSurface
       Real dt, geometricError, interfaceError;
       Real viscous, streamline, contactWork, contactEnergy;
       Real fluidPressure, transport, dilation, outflow;
-      Real drag, jump;
+      Real drag, jump, lift, transient, gravityWork, tensionWork;
       size_t iterations;
     };
 
-    Fluid water, air;
+    Fluid water, air; ///< {0, 0} for air gives ambient traction.
     Real gravity, tension;
     bool noSlipLids;
 
@@ -63,8 +78,17 @@ namespace FreeSurface
       return material == Water ? water : air;
     }
 
+    /// @returns Whether vertex @p i of @p mesh supports a P1 field on @p phase.
+    static bool supports(const MMG::Mesh& mesh, Index i, Attribute phase)
+    {
+      const auto d = mesh.getSpaceDimension();
+      const auto& star = mesh.getConnectivity().getIncidence({0, d}, i);
+      return std::ranges::any_of(
+        star, [&](Index j) { return mesh.getAttribute(d, j) == phase; });
+    }
+
     /**
-     * @brief Monolithic stage on the old mesh followed by material motion.
+     * @brief Fluid stage on the predicted mesh or coupled stage before material motion.
      * @param mesh Triangles with independent pressure traces.
      * @param velocity Fluid P1 velocity, replaced by its endpoint value.
      * @param dt Step length.

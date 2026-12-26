@@ -8,8 +8,16 @@
  * @brief A material disk with a fitted, optionally vented fluid exterior.
  *
  * Arguments are case, radial divisions, time step, end time, excitation
- * (tip, translation, angular or impact speed) and outer radius in disk radii
- * for tow (zero otherwise). Append -slip to the case for tangential slip.
+ * and outer radius (pool half-width) in disk radii, zero for a closed exterior.
+ * In pool cases the excitation is the unresolved film length in metres.
+ * Use float or stiff for a preloaded equilibrium, cycle for withdrawal,
+ * wagner for a prescribed plunge and entry or skip for a free soft disk.
+ * For Greenhow and Lin use half-slip or neutral-slip with outer radius
+ * 0.584 / 0.055 and elapsed time from 0.295 s.
+ * In other cases the excitation is a speed. An optional seventh number
+ * weights the within-cell variance of F (default 4). Append -force to float
+ * or stiff for periodic reconstruction and -slip last for tangential slip.
+ * Pool impacts use ambient traction. Append -air before -slip to resolve gas.
  * Use the same KSP options as FreeSurface.cpp.
  */
 #include <chrono>
@@ -19,7 +27,7 @@
 
 #include <Rodin/PETSc.h>
 
-#include "Flow.h"
+#include "Pool.h"
 
 namespace FreeSurface
 {
@@ -27,6 +35,36 @@ namespace FreeSurface
   using namespace Variational;
   using Math::SpatialPoint;
   constexpr Real pi = std::numbers::pi_v<Real>;
+
+  /**
+   * @param J Values of det F at the vertices and edge midpoints in cyclic order.
+   * @returns Minimum over the triangle, including folds between quadrature points.
+   */
+  static Real minimumJacobian(const std::array<Real, 6>& J)
+  {
+    // J(r,s) = f + dr + es + ar² + brs + cs².
+    const auto [f, g, h, p, q, t] = J;
+    const Real a = 2 * (f + g - 2 * p), c = 2 * (f + h - 2 * t);
+    const Real b = a + c - 2 * (g + h - 2 * q);
+    const Real d = g - f - a, e = h - f - c;
+    Real minimum = std::min({f, g, h});
+    const auto edge = [&](Real A, Real B, Real C) {
+      if (B < 0 && B + 2 * A > 0)
+        minimum = std::min(minimum, C - B * B / (4 * A));
+    };
+    edge(a, d, f);
+    edge(c, e, f);
+    edge(a - b + c, b - 2 * c + d - e, h);
+    const Real determinant = 4 * a * c - b * b;
+    if (a > 0 && determinant > 0)
+    {
+      const Real r = (b * e - 2 * c * d) / determinant;
+      const Real s = (b * d - 2 * a * e) / determinant;
+      if (r > 0 && s > 0 && r + s < 1)
+        minimum = std::min(minimum, f + (d * r + e * s) / 2);
+    }
+    return minimum;
+  }
 
   /**
    * @brief A disk with eight congruent sectors and a fitted outer layer.
@@ -41,9 +79,9 @@ namespace FreeSurface
   {
     public:
       /**
-       * @param name One of mode, spin, triple, zhao, wall, cap, dry or tow, with optional -slip.
+       * @param name Experiment with optional reconstruction and slip suffixes.
        * @param n Number of radial intervals in the solid.
-       * @param outer Exterior radius in units of the disk radius for tow.
+       * @param outer Outer radius or pool half-width in units of the disk radius.
        */
       Disk(StringView name, size_t n, Real outer)
         : m_name(name.substr(0, name.find('-'))),
@@ -51,31 +89,42 @@ namespace FreeSurface
           m_outer(outer),
           m_slip(name.ends_with("-slip")),
           m_tow(m_name == "tow"),
+          m_float(m_name == "float" || m_name == "stiff"),
+          m_cylinder(m_name == "half" || m_name == "neutral"),
+          m_pool(m_cylinder || m_float || m_name == "cycle" || m_name == "wagner" ||
+            m_name == "entry" || m_name == "skip"),
+          m_air(name.find("-air") != StringView::npos),
+          m_forced(name.find("-force") != StringView::npos),
           m_benchmark(m_name == "zhao"),
           m_impact(m_name == "wall" || m_name == "cap" || m_name == "dry"),
-          m_radius(m_benchmark ? 0.2 : 0.0262),
+          m_radius(m_cylinder ? 0.055
+              : m_benchmark   ? 0.2
+                              : 0.0262),
           m_center(m_benchmark ? SpatialPoint{0.5, 0.5}
                                : SpatialPoint{0, m_impact ? 1.05 * m_radius : 0})
       {
-        if (n < 2 || (m_impact && n % 2) || (m_tow ? outer <= 1 : outer != 0) ||
-          name.size() != m_name.size() + (m_slip ? 5 : 0) ||
-          !(m_benchmark || m_impact || m_name == "mode" || m_tow || m_name == "spin" ||
-            m_name == "triple"))
+        if ((m_air && !m_pool) || (m_forced && !m_float) || n < 2 ||
+          (m_impact && n % 2) || ((m_tow || m_pool) ? outer <= 1 : outer != 0) ||
+          name.size() !=
+            m_name.size() + (m_air ? 4 : 0) + (m_slip ? 5 : 0) + (m_forced ? 6 : 0) ||
+          !(m_pool || m_benchmark || m_impact || m_name == "mode" || m_tow ||
+            m_name == "spin" || m_name == "triple"))
           Alert::Exception() << "Invalid disk experiment." << Alert::Raise;
       }
 
       /**
        * @param dt Requested step in seconds.
        * @param end End time in seconds.
-       * @param speed Velocity scale or angular speed for spin.
+       * @param speed Velocity scale, angular speed for spin or film thickness in a pool.
+       * @param factor Weight on the deformation gradient variance.
        */
-      void run(Real dt, Real end, Real speed) const;
+      void run(Real dt, Real end, Real speed, Real factor) const;
 
     private:
       StringView m_name;
       size_t m_n;
       Real m_outer;
-      bool m_slip, m_tow;
+      bool m_slip, m_tow, m_float, m_cylinder, m_pool, m_air, m_forced;
       bool m_benchmark, m_impact;
       Real m_radius;
       SpatialPoint m_center;
@@ -84,8 +133,10 @@ namespace FreeSurface
       MMG::Mesh initial() const
       {
         const size_t n = m_n, count = 8 * n;
-        const size_t layers = m_tow ? std::ceil(n * std::log(m_outer) * 4 / pi)
-          : m_benchmark             ? 2 * n
+        const size_t layers = m_pool
+          ? std::ceil(std::log(1 + (m_outer - 1) * n / 3) / std::log(4. / 3))
+          : m_tow       ? std::ceil(n * std::log(m_outer) * 4 / pi)
+          : m_benchmark ? 2 * n
           : m_name == "spin" || m_name == "triple" ? n
           : m_impact && m_name != "dry"            ? n / 2
                                                    : 0;
@@ -141,6 +192,19 @@ namespace FreeSurface
             const Real r = m_tow ? m_radius * std::pow(m_outer, Real(k) / layers)
                                  : m_radius + extent * k / layers;
             auto point = m_center + r * t;
+            if (m_pool)
+            {
+              const Real side = m_outer / std::max(std::abs(t.x()), std::abs(t.y()));
+              const Real ratio = std::pow(1 + (side - 1) * n / 3, Real(k) / layers);
+              point = (m_radius * (1 + 3 * (ratio - 1) / n)) * t;
+              if (m_cylinder)
+              {
+                // In the initial center frame, map the outer square to the tank.
+                const Real y = point.y() > 0 ? 0.902 - 0.369592375 : 0.369592375;
+                const Real fraction = 3 * (ratio - 1) / (n * (side - 1));
+                point[1] *= 1 + fraction * (y / (m_radius * m_outer) - 1);
+              }
+            }
             if (m_impact && t.y() < 0)
               point[1] = m_center.y() + m_radius * t.y();
             builder.vertex(point);
@@ -218,59 +282,138 @@ namespace FreeSurface
       }
   };
 
-  void Disk::run(Real dt, Real end, Real speed) const
+  void Disk::run(Real dt, Real end, Real speed, Real factor) const
   {
-    if (!(dt > 0 && end > 0 && speed >= 0))
+    if (!(dt > 0 && end > 0 && speed >= 0 && factor > 0))
       Alert::Exception() << "Invalid step, duration or amplitude." << Alert::Raise;
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
-    auto mesh = initial();
-    mesh.getConnectivity().compute(2, 1);
-    VectorP1<Mesh<Context::Local>> V(mesh, 2);
-    H1 S(std::integral_constant<size_t, 2>{}, mesh, 2);
-    Quadratic position(S), velocity(S);
-    MMG::VectorGridFunction X(V), u(V);
+    auto cells = initial();
+    cells.getConnectivity().compute(2, 1);
+    const bool cycle = m_name == "cycle", wagner = m_name == "wagner";
+    const bool shot = m_name == "skip";
+    const Real film = m_pool ? speed : 0;
+    const Real gap0 = m_cylinder ? 0.014592375 : cycle ? 0.004 : (wagner ? 0 : 0.002);
+    // Give the inscribed polygon the exact circular mass per unit span.
+    const Real solidDensity = m_cylinder
+      ? (m_name == "half" ? 500 : 1000) * pi * m_radius * m_radius / cells.getArea(Solid)
+      : 937;
+    std::unique_ptr<Pool> pool;
+    if (m_pool)
+    {
+      pool = std::make_unique<Pool>(
+        std::move(cells), m_radius / m_n, film, -m_radius - gap0, m_float);
+    }
+    auto state =
+      pool ? pool->fit(nullptr, 0, false) : std::make_unique<DiskState>(std::move(cells));
     const VectorFunction identity(
       2, [](const Point& x) { return x.getPhysicalCoordinates(); });
     const VectorFunction initialVelocity(
       2, [&](const Point& x) { return excitation(x, speed); });
-    X = identity;
-    position = identity;
-    u = initialVelocity;
-    velocity = initialVelocity;
-    velocity.project(Region::Faces, u, Skin);
-    const Fluid gas = m_tow ? Fluid{1000, 0}
-      : m_name == "spin"    ? Fluid{1.e-6, 0}
-                            : Fluid{1.2, 1.8e-5};
-    const Flow flow{{1, 0.001}, gas, 0, 0, false};
-    const Real G = m_benchmark ? 1 : 12300;
-    // Unilateral wall stiffness in Pa/m, scaled to the radial spacing.
+    state->reference = identity;
+    state->position = identity;
+    if (pool)
+    {
+      constexpr Real angle = 32 * pi / 180;
+      const SpatialPoint incident = shot
+        ? SpatialPoint{22 * std::cos(angle), -22 * std::sin(angle)}
+        : SpatialPoint{0,
+            m_cylinder           ? -2.89395
+              : m_float || cycle ? 0.
+                                 : -5.};
+      state->material = VectorFunction(2, [&](const Point&) { return incident; });
+    }
+    else
+    {
+      state->velocity = initialVelocity;
+      state->material = initialVelocity;
+      state->material.project(Region::Faces, state->velocity, Skin);
+    }
+    const Fluid gas = m_pool && !m_float && !m_air ? Fluid{0, 0}
+      : m_tow                                      ? Fluid{1000, 0}
+      : m_name == "spin"                           ? Fluid{1.e-6, 0}
+                                                   : Fluid{1.2, 1.8e-5};
+    const Flow flow = pool ? Flow{{1000, 0.001}, gas, 9.81, 0.072, false}
+                           : Flow{{1, 0.001}, gas, 0, 0, false};
+    const Reconstruction reconstruction{flow, m_radius / m_n, film};
+    const Real G = m_benchmark ? 1 : (m_name == "stiff" || wagner ? 12.3e6 : 12300);
     Optional<Real> stiffness;
     if (m_impact)
       stiffness = 100 * G * m_n / m_radius;
-    const Rubber body{m_benchmark ? flow.water : Fluid{937, 0}, G, X, stiffness, position,
-      velocity, m_slip, m_tow ? Optional<Real>(speed) : std::nullopt};
-    const auto map = Jacobian(X);
-    const auto deformation = Jacobian(position);
-
+    Optional<std::array<Real, 2>> preload;
+    if (m_float)
+      preload = std::array<Real, 2>{pool->height, m_outer * m_radius};
     const auto I = Math::SpatialMatrix<Real>::Identity(2, 2);
+    std::ofstream nodes, events;
+    if (pool)
+    {
+      nodes.open("material.bin", std::ios::binary);
+      events.open("events.csv");
+      events << std::setprecision(17)
+             << "step,time,before,after,px,py,dpx,dpy,K,P,S,dK,dP,dS,arc,gap,shift,adapt,"
+                "Ix,Iy,remapIx,remapIy,rawK,rawPx,rawPy,scale\n";
+    }
     std::ofstream out("history.csv");
     out << std::setprecision(16)
         << "step,time,vertices,cells,area,mass,px,py,angular,mode,stress,stretch,"
            "jmin,jmax,min_det,gap,kinetic,fluid,elastic,contact,viscous,"
            "streamline,contact_work,iterations,fluid_pressure,transport,dilation,outflow,"
-           "air_y,umax,drag,jump,normal,cell_error,j_rms,wall\n";
+           "air_y,umax,drag,jump,normal,cell_error,j_rms,wall";
+    if (pool)
+    {
+      out << ",water,wet,cx,cy,level,depth,film_gap,fp_x,fp_y,gravity,surface,transient,"
+             "energy,lift,impulse,remap,immersed,water_speed,air_speed,gravity_work,"
+             "tension_work";
+    }
+    out << '\n';
     Real viscous = 0, streamline = 0, work = 0;
     Real fluidPressure = 0, transport = 0, dilation = 0, outflow = 0;
     Flow::Step result{};
     size_t frame = 0;
-    constexpr size_t frames = 24;
+    const size_t frames = shot ? 300 : (pool ? 48 : 24);
+    Real gravityWork = 0, tensionWork = 0;
+    Real transient = 0, impulse = 0, remap = 0, lastX = 0, lastY = 0;
     for (size_t k = 0;; ++k)
     {
       const Real time = std::min(end, k * dt);
+      const Real delta = time - (Real(k) - 1) * dt;
+      Optional<Real> tow;
+      if (m_tow)
+        tow = speed;
+      if (wagner || cycle)
+        tow = wagner ? -5. : (time <= end * 0.4 ? -0.25 : 0.25);
+      const auto bodyOf = [&]() {
+        return Rubber{m_benchmark ? flow.water : Fluid{solidDensity, 0}, G,
+          state->reference, stiffness, state->position, state->material, m_slip, tow,
+          factor, preload, m_cylinder, pool ? &pool->cuts : nullptr};
+      };
+      Balance before, raw;
+      Real water = 0;
+      const bool reconstruct = k && pool && (!m_float || (m_forced && k % 10 == 0));
       if (k)
       {
-        result = flow.advance(mesh, u, time - (k - 1) * dt, &body);
+        const auto body = bodyOf();
+        result = flow.advance(state->mesh, state->velocity, delta, &body);
+        transient += result.transient;
+        gravityWork += result.gravityWork;
+        tensionWork += result.tensionWork;
+        impulse += result.lift * delta;
+        if (reconstruct)
+        {
+          before = reconstruction.measure(*state);
+          water = state->mesh.getArea(Water);
+          state = pool->fit(state.get(), delta, m_forced);
+          raw = reconstruction.measure(*state);
+          if (!m_float)
+          {
+            auto budget = before;
+            budget.potential = raw.potential;
+            budget.length = raw.length;
+            budget.kinetic -= std::max(0., result.dilation - result.transport);
+            if (!reconstruction.project(*state, state->mesh, *state, budget))
+              Alert::Exception() << "Infeasible transfer budget." << Alert::Raise;
+          }
+        }
         viscous += result.viscous;
         streamline += result.streamline;
         work += result.contactWork;
@@ -279,6 +422,16 @@ namespace FreeSurface
         dilation += result.dilation;
         outflow += result.outflow;
       }
+      auto& mesh = state->mesh;
+      auto& position = state->position;
+      auto& velocity = state->material;
+      auto& X = state->reference;
+      auto& u = state->velocity;
+      const auto body = bodyOf();
+      const auto map = Jacobian(X);
+      const auto deformation = Jacobian(position);
+      Real cx = 0, cy = 0, immersed = 0, waterSpeed = 0, airSpeed = 0;
+      std::vector<Real> colors;
       Real mass = 0, px = 0, py = 0, angular = 0, mode = 0, stress = 0;
       Real stretch = 0, jmin = std::numeric_limits<Real>::max(), jmax = 0;
       Real gap = jmin, minimum = jmin, kinetic = 0, fluid = 0, elastic = 0;
@@ -296,6 +449,28 @@ namespace FreeSurface
         Real density = 0;
         if (solid)
         {
+          if (pool)
+          {
+            std::array<Real, 6> J;
+            size_t j = 0;
+            for (const auto& a :
+              {SpatialPoint{0, 0}, SpatialPoint{1, 0}, SpatialPoint{0, 1},
+                SpatialPoint{0.5, 0}, SpatialPoint{0.5, 0.5}, SpatialPoint{0, 0.5}})
+            {
+              const Point point(*c, a);
+              J[j++] = deformation(point).determinant() / map(center).determinant();
+              const auto v = position(point);
+              for (Real d : {v.x(), v.y()})
+                nodes.write(reinterpret_cast<const char*>(&d), sizeof(d));
+            }
+            const Real bound = minimumJacobian(J);
+            if (!(bound > 0))
+            {
+              Alert::Exception() << "Fold in cell " << c->getIndex() << " at " << time
+                                 << " s, minimum J = " << bound << Alert::Raise;
+            }
+            jmin = std::min(jmin, bound);
+          }
           density = body.material.density * map(center).determinant();
           for (Index i : c->getVertices())
             gap = std::min(gap, mesh.getVertexCoordinates(i).y());
@@ -304,10 +479,26 @@ namespace FreeSurface
         {
           density = flow.fluid(c->getAttribute().value()).density;
           for (Index i : c->getVertices())
+          {
             airY = std::min(airY, mesh.getVertexCoordinates(i).y());
+            if (pool)
+            {
+              const auto& d = state->space.getDOFs(0, i);
+              Real& peak = c->getAttribute() == Water ? waterSpeed : airSpeed;
+              peak = std::max(peak, std::hypot(u[d[0]], u[d[1]]));
+            }
+          }
         }
         const auto average = solid ? deformation(center) * map(center).inverse() : I;
-        Real cellArea = 0;
+        Real cellArea = 0, peak = 0;
+        if (pool && solid)
+        {
+          const auto& v = c->getVertices();
+          const auto d = [&](Index i) {
+            return mesh.getVertexCoordinates(i).y() - pool->height;
+          };
+          immersed += c->getMeasure() * fraction({d(v[0]), d(v[1]), d(v[2])});
+        }
         for (size_t i = 0; i < points.getSize(); ++i)
         {
           const auto& x = points.getPoint(i);
@@ -324,9 +515,13 @@ namespace FreeSurface
           jmin = std::min(jmin, J);
           jmax = std::max(jmax, J);
           const Real root = std::sqrt(std::max(Real(0), trace * trace - 4 * J * J));
-          stretch = std::max(stretch, std::sqrt((trace + root) / 2));
+          peak = std::max(peak, std::sqrt((trace + root) / 2));
+          stretch = std::max(stretch, peak);
+          cx += w * position(x).x();
+          cy += w * position(x).y();
           stress = std::max(stress, G * (F * F.transpose() - I).norm());
-          elastic += G * w * (trace - 2 * J + 3 * (F - average).squaredNorm()) /
+          elastic += G * w *
+            (trace - 2 * J + (factor - 1) * (F - average).squaredNorm()) /
             (2 * body.material.density);
           variance += w * (J - 1) * (J - 1);
           cellArea += J * rule.getWeight(i) * x.getDistortion();
@@ -339,6 +534,8 @@ namespace FreeSurface
           const auto displacement = position(x) - X(x);
           mode += w * (r.x() * displacement.x() - r.y() * displacement.y());
         }
+        if (pool)
+          colors.push_back(peak);
         if (solid)
           areaError = std::max(areaError, std::abs(cellArea / c->getMeasure() - 1));
       }
@@ -351,7 +548,21 @@ namespace FreeSurface
         u.save("impulse.sol", IO::FileFormat::MEDIT);
       if (frame * end <= frames * time || done)
       {
-        mesh.save("step-" + std::to_string(k) + ".mesh", IO::FileFormat::MEDIT);
+        if (!pool)
+          mesh.save("step-" + std::to_string(k) + ".mesh", IO::FileFormat::MEDIT);
+        if (pool)
+        {
+          std::ofstream data("step-" + std::to_string(k) + ".dat");
+          data << std::setprecision(17);
+          for (auto v = mesh.getVertex(); v; ++v)
+            data << v->getCoordinates().x() << ' ' << v->getCoordinates().y() << '\n';
+          for (auto c = mesh.getCell(); c; ++c)
+          {
+            const auto& ids = c->getVertices();
+            data << ids[0] << ' ' << ids[1] << ' ' << ids[2] << ' '
+                 << c->getAttribute().value() << ' ' << colors[c->getIndex()] << '\n';
+          }
+        }
         ++frame;
       }
       const Real wall = std::chrono::duration<Real>(Clock::now() - start).count();
@@ -365,8 +576,40 @@ namespace FreeSurface
           << ',' << dilation << ',' << outflow << ','
           << (airY == std::numeric_limits<Real>::max() ? 0 : airY) << ',' << maximum
           << ',' << result.drag << ',' << result.jump << ',' << result.interfaceError
-          << ',' << areaError << ',' << std::sqrt(variance / mass) << ',' << wall
-          << std::endl;
+          << ',' << areaError << ',' << std::sqrt(variance / mass) << ',' << wall;
+      if (pool)
+      {
+        const auto b = reconstruction.measure(*state);
+        const Real gravity = b.potential + flow.gravity * cy;
+        const Real surface = flow.tension * b.length;
+        const Real energy = kinetic + elastic + fluid + gravity + surface;
+        if (reconstruct)
+        {
+          const auto dp = b.momentum - before.momentum;
+          const Real dk = b.kinetic - before.kinetic, dg = b.potential - before.potential;
+          const Real ds = flow.tension * (b.length - before.length);
+          remap += dk + dg + ds;
+          events << k << ',' << time << ',' << water << ',' << mesh.getArea(Water) << ','
+                 << before.momentum.x() << ',' << before.momentum.y() << ',' << dp.x()
+                 << ',' << dp.y() << ',' << before.kinetic << ',' << before.potential
+                 << ',' << flow.tension * before.length << ',' << dk << ',' << dg << ','
+                 << ds << ',' << pool->wet << ',' << pool->minGap << ','
+                 << pool->correction << ',' << pool->adaptations << ','
+                 << (tow ? delta * result.drag : px - lastX) << ','
+                 << (tow ? delta * result.lift : py - lastY + delta * flow.gravity * mass)
+                 << ",0,0," << raw.kinetic << ',' << raw.momentum.x() << ','
+                 << raw.momentum.y() << ',' << state->scale << std::endl;
+        }
+        lastX = px;
+        lastY = py;
+        out << ',' << mesh.getArea(Water) << ',' << pool->wet << ',' << cx / mass << ','
+            << cy / mass << ',' << pool->height << ',' << pool->depth << ','
+            << pool->minGap << ',' << b.momentum.x() << ',' << b.momentum.y() << ','
+            << gravity << ',' << surface << ',' << transient << ',' << energy << ','
+            << result.lift << ',' << impulse << ',' << remap << ',' << immersed << ','
+            << waterSpeed << ',' << airSpeed << ',' << gravityWork << ',' << tensionWork;
+      }
+      out << std::endl;
       if (!out)
         Alert::Exception() << "Cannot write history." << Alert::Raise;
       if (done)
@@ -379,7 +622,8 @@ int main(int argc, char** argv)
 {
   if (argc < 7)
   {
-    std::cerr << "Expected case n dt end excitation outerRadius and PETSc options.\n";
+    std::cerr
+      << "Expected case n dt end excitation outerRadius [variance] and PETSc options.\n";
     return EXIT_FAILURE;
   }
   auto ierr = PetscInitialize(&argc, &argv, nullptr, nullptr);
@@ -388,7 +632,8 @@ int main(int argc, char** argv)
   try
   {
     FreeSurface::Disk(argv[1], std::stoul(argv[2]), std::stod(argv[6]))
-      .run(std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]));
+      .run(std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]),
+        argc > 7 && argv[7][0] != '-' ? std::stod(argv[7]) : 4);
   }
   catch (const std::exception& e)
   {
