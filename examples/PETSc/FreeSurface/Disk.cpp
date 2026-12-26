@@ -20,7 +20,8 @@
  * mu=value sets the dynamic solid viscosity in Pa s for entry or skip (default
  * zero). For skip, U=value and beta=value set incident speed in m/s and
  * angle below horizontal in degrees (defaults 22 and 32). Use skip-track for
- * exterior refinement along the moving skin. Tracked shots save the mesh
+ * refinement along the skin and wake. The pool time step is an upper
+ * bound on the strain-limited ALE step. Tracked shots save the mesh
  * at a fixed stride of at most 50 microseconds or every step if longer.
  * Append -force to float or stiff for periodic reconstruction and -slip
  * last for tangential slip. Each pool step writes a block to trace.csv with
@@ -382,7 +383,8 @@ namespace FreeSurface
       events.open("events.csv");
       events << std::setprecision(17)
              << "step,time,before,after,px,py,dpx,dpy,K,P,S,dK,dP,dS,arc,gap,shift,adapt,"
-                "Ix,Iy,remapIx,remapIy,rawK,rawPx,rawPy,scale\n";
+                "Ix,Iy,remapIx,remapIy,rawK,rawPx,rawPy,scale,wallX,wallY,capX,capY,"
+                "convX,convY,sweepX,sweepY,retries\n";
     }
     std::ofstream out("history.csv");
     out << std::setprecision(16)
@@ -405,28 +407,38 @@ namespace FreeSurface
     const size_t stride = std::max<size_t>(1, static_cast<size_t>(50.e-6 / dt));
     Real gravityWork = 0, tensionWork = 0;
     Real transient = 0, impulse = 0, remap = 0, lastX = 0, lastY = 0;
+    Real time = 0;
     for (size_t k = 0;; ++k)
     {
-      const Real time = std::min(end, k * dt);
-      const Real delta = time - (Real(k) - 1) * dt;
+      const Real next = std::min(end, pool && k ? time + dt : k * dt);
+      Real delta = next - time;
       Optional<Real> tow;
       if (m_tow)
         tow = speed;
       if (wagner || cycle)
-        tow = wagner ? -5. : (time <= end * 0.4 ? -0.25 : 0.25);
+        tow = wagner ? -5. : (next <= end * 0.4 ? -0.25 : 0.25);
       const auto bodyOf = [&]() {
         return Rubber{m_benchmark ? flow.water : Fluid{solidDensity, viscosity}, G,
           state->reference, stiffness, state->position, state->material, m_slip, tow,
           preload, m_cylinder || wagner, pool ? &pool->cuts : nullptr,
-          pool ? &trace : nullptr};
+          pool ? &trace : nullptr, m_radius / m_n};
       };
       Balance before, raw;
+      size_t retries = 0;
       Real water = 0;
       const bool reconstruct = k && pool && (!m_float || (m_forced && k % 10 == 0));
       if (k)
       {
         const auto body = bodyOf();
-        result = flow.advance(state->mesh, state->velocity, delta, &body);
+        do
+        {
+          result = flow.advance(state->mesh, state->velocity, delta, &body);
+          if (result.retry && !(result.dt < delta && time + result.dt > time))
+            Alert::Exception() << "Unresolved mesh motion." << Alert::Raise;
+          retries += result.retry;
+          delta = result.dt;
+        } while (result.retry);
+        time = delta == next - time ? next : time + delta;
         transient += result.transient;
         gravityWork += result.gravityWork;
         tensionWork += result.tensionWork;
@@ -435,7 +447,8 @@ namespace FreeSurface
         {
           before = reconstruction.measure(*state);
           water = state->mesh.getArea(Water);
-          state = pool->fit(state.get(), delta, m_forced);
+          auto old = std::move(state);
+          state = pool->fit(old.get(), delta, m_forced);
           raw = reconstruction.measure(*state);
           if (!m_float)
           {
@@ -443,7 +456,7 @@ namespace FreeSurface
             budget.potential = raw.potential;
             budget.length = raw.length;
             budget.kinetic -= std::max(0., result.dilation - result.transport);
-            if (!reconstruction.project(*state, state->mesh, *state, budget))
+            if (!reconstruction.project(*old, old->mesh, *state, budget))
               Alert::Exception() << "Infeasible transfer budget." << Alert::Raise;
           }
         }
@@ -631,7 +644,11 @@ namespace FreeSurface
                  << (tow ? delta * result.drag : px - lastX) << ','
                  << (tow ? delta * result.lift : py - lastY + delta * flow.gravity * mass)
                  << ",0,0," << raw.kinetic << ',' << raw.momentum.x() << ','
-                 << raw.momentum.y() << ',' << state->scale << std::endl;
+                 << raw.momentum.y() << ',' << state->scale;
+          for (const auto& value :
+            {result.wall, result.capillary, result.convection, result.sweep})
+            events << ',' << value.x() << ',' << value.y();
+          events << ',' << retries << std::endl;
         }
         lastX = px;
         lastY = py;

@@ -35,13 +35,13 @@ namespace FreeSurface
   };
 
   /**
-   * @brief An advected level set on the moving, body-fitted background.
+   * @brief Fitted free surface with sliding cuts at a material boundary.
    *
    * ## Architecture
    *
    * Keep material cells first. Subdivide only the fluid for the flow solve.
-   * Pull the scalar back along fluid characteristics, adjust its constant
-   * mode for volume, and intersect again. Only the fluid field is sampled.
+   * Carry fitted vertices with the ALE mesh. Use the scalar pullback for
+   * sliding intersections. Restore area along the unpinned water normals.
    */
   class Pool
   {
@@ -79,7 +79,7 @@ namespace FreeSurface
       bool m_ambient, m_track;
 
       void protect();
-      void adapt();
+      void adapt(bool splitOnly = false);
   };
 }
 

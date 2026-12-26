@@ -7,6 +7,10 @@
 #define RODIN_FREESURFACE_RECONSTRUCTION_H
 
 #include <span>
+#include <boost/geometry.hpp>
+#include <boost/geometry/geometries/box.hpp>
+#include <boost/geometry/geometries/point.hpp>
+#include <boost/geometry/index/rtree.hpp>
 #include <Eigen/Cholesky>
 #include <Eigen/SparseCholesky>
 #include <Rodin/Geometry/MinSTCut.h>
@@ -58,21 +62,6 @@ namespace FreeSurface
     SpatialPoint momentum{0, 0};
     Real kinetic = 0, potential = 0, length = 0, center = 0, rise = 0, flux = 0;
   };
-
-  /// @returns Step up to @p dt with the same strain bound as the ALE predictor.
-  template <class Field>
-  Real strainLimit(const MMG::Mesh& mesh, const Field& gradient, Real dt)
-  {
-    constexpr Real maxStrain = 0.4;
-    for (auto cell = mesh.getCell(); cell; ++cell)
-    {
-      const Point x(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
-      const Real strain = gradient(x).norm();
-      if (dt * strain > maxStrain)
-        dt = maxStrain / strain;
-    }
-    return dt;
-  }
 
   struct Normal
   {
@@ -149,8 +138,11 @@ namespace FreeSurface
       }
       for (auto face = mesh.getBoundary(); face; ++face)
       {
+        const auto tag = face->getAttribute().value();
+        if (tag != Wall && tag != Wall + 1)
+          continue;
         for (Index i : face->getVertices())
-          move[space.getDOFs(0, i)[*face->getAttribute() - Wall]] = 0;
+          move[space.getDOFs(0, i)[tag - Wall]] = 0;
       }
       Real derivative = 0;
       for (const auto& [i, v] : g)
@@ -474,19 +466,45 @@ namespace FreeSurface
       auto& data = next.velocity.getData();
       if (transfer)
       {
-        IndexVector cells;
-        for (Index i = 0; i < patch.getCellCount(); ++i)
+        namespace bg = boost::geometry;
+        namespace bgi = bg::index;
+        using Corner = bg::model::point<Real, 2, bg::cs::cartesian>;
+        using Box = bg::model::box<Corner>;
+        using Entry = std::pair<Box, Index>;
+        const auto box = [](const MMG::Mesh& grid, const Polytope& cell) {
+          auto lo = grid.getVertexCoordinates(cell.getVertices()[0]), hi = lo;
+          for (Index i : cell.getVertices())
+          {
+            const auto x = grid.getVertexCoordinates(i);
+            for (Index j = 0; j < 2; ++j)
+            {
+              lo[j] = std::min(lo[j], x[j]);
+              hi[j] = std::max(hi[j], x[j]);
+            }
+          }
+          return Box(Corner(lo.x(), lo.y()), Corner(hi.x(), hi.y()));
+        };
+        std::vector<Entry> source;
+        for (auto cell = patch.getCell(); cell; ++cell)
         {
-          if (!patch.getRequiredTriangles().count(i))
-            cells.push_back(i);
+          const Index i = cell->getIndex();
+          if (!patch.getRequiredTriangles().count(i) && cell->getAttribute() != Solid)
+            source.emplace_back(box(patch, *cell), i);
         }
+        const bgi::rtree<Entry, bgi::quadratic<16>> tree(source.begin(), source.end());
+        IndexVector cells;
         for (auto cell = mesh.getCell(); cell; ++cell)
         {
-          if (mesh.getRequiredTriangles().count(cell->getIndex()))
+          if (cell->getAttribute() == Solid ||
+            mesh.getRequiredTriangles().count(cell->getIndex()))
             continue;
           const Real rho = flow.fluid(*cell->getAttribute()).density;
           if (rho == 0)
             continue;
+          cells.clear();
+          for (auto it = tree.qbegin(bgi::intersects(box(mesh, *cell))); it != tree.qend(); ++it)
+            cells.push_back(it->second);
+          std::ranges::sort(cells);
           const auto load = moments(old, cells, *cell);
           for (Index i = 0; i < 3; ++i)
           {
@@ -607,6 +625,7 @@ namespace FreeSurface
 
     private:
       /// @returns Integrals of @p old on @p cells against the three hats of @p cell.
+      template <class Scalar = Real>
       static Math::SpatialMatrix<Real> moments(
         const State& old, const IndexVector& cells, const Polytope& cell)
       {
@@ -618,10 +637,11 @@ namespace FreeSurface
         // old velocity are affine on every piece of the intersection.
         struct Sample
         {
-          SpatialPoint hat, u;
+          Math::SpatialVector<Scalar> hat;
+          SpatialPoint u;
         };
         std::vector<Sample> polygon, cut;
-        Real covered = 0;
+        Scalar covered = 0;
         for (Index j : cells)
         {
           polygon.clear();
@@ -631,7 +651,7 @@ namespace FreeSurface
             const SpatialPoint y =
               inverse * (old.mesh.getVertexCoordinates(i) - x.getPhysicalCoordinates());
             const auto& dofs = old.space.getDOFs(0, i);
-            polygon.push_back({{1 - y.x() - y.y(), y.x(), y.y()},
+            polygon.push_back({{Scalar(1) - y.x() - y.y(), y.x(), y.y()},
               {old.velocity[dofs[0]], old.velocity[dofs[1]]}});
           }
           for (Index k = 0; k < 3 && !polygon.empty(); ++k)
@@ -640,11 +660,12 @@ namespace FreeSurface
             const auto* a = &polygon.back();
             for (const auto& b : polygon)
             {
-              const Real p = a->hat[k], q = b.hat[k];
+              const Scalar p = a->hat[k], q = b.hat[k];
               if ((p < 0 && q > 0) || (p > 0 && q < 0))
               {
-                const Real r = p / (p - q);
-                cut.push_back({a->hat + r * (b.hat - a->hat), a->u + r * (b.u - a->u)});
+                const Scalar r = p / (p - q);
+                cut.push_back(
+                  {a->hat + r * (b.hat - a->hat), a->u + Real(r) * (b.u - a->u)});
               }
               if (q >= 0)
                 cut.push_back(b);
@@ -657,12 +678,14 @@ namespace FreeSurface
             const auto& a = polygon[0];
             const auto& b = polygon[k - 1];
             const auto& c = polygon[k];
-            const SpatialPoint v = b.hat - a.hat, w = c.hat - a.hat;
-            const Real fraction = v[1] * w[2] - v[2] * w[1];
+            const auto v = b.hat - a.hat, w = c.hat - a.hat;
+            const Scalar fraction = v[1] * w[2] - v[2] * w[1];
             covered += fraction;
             // Degree two is exact at the three edge midpoints.
             const auto add = [&](const Sample& p, const Sample& q) {
-              load += (fraction / 12) * Math::SpatialMatrix<Real>(p.hat + q.hat) *
+              const auto h = p.hat + q.hat;
+              const SpatialPoint sum{Real(h[0]), Real(h[1]), Real(h[2])};
+              load += (Real(fraction) / 12) * Math::SpatialMatrix<Real>(sum) *
                 (p.u + q.u).transpose();
             };
             add(a, b);
@@ -672,7 +695,12 @@ namespace FreeSurface
         }
         constexpr Real coverageTolerance = 1.e-9; // Relative triangle area.
         if (std::abs(covered - 1) > coverageTolerance)
-          Alert::Exception() << "Patch overlap covers " << covered << Alert::Raise;
+        {
+          // Reclip slivers in extended precision before rejecting the transfer.
+          if constexpr (std::is_same_v<Scalar, Real>)
+            return moments<long double>(old, cells, cell);
+          Alert::Exception() << "Patch coverage error " << Real(covered - 1) << Alert::Raise;
+        }
         return cell.getMeasure() * load;
       }
   };

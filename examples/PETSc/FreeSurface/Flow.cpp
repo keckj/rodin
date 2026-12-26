@@ -150,6 +150,32 @@ namespace FreeSurface
     };
     if (cuts)
     {
+      IndexSet skin;
+      for (auto e = mesh.getFace(); e; ++e)
+      {
+        if (e->getAttribute() != Skin)
+          continue;
+        for (Index i : e->getVertices())
+          skin.insert(i);
+      }
+      // Allow the contact line to slide across the material mesh. Outside
+      // this collar use the fluid trace as in the fitted ALE predictor.
+      constexpr Real collar = 3;
+      for (auto e = mesh.getFace(); e; ++e)
+      {
+        if (e->getAttribute() != Interface)
+          continue;
+        for (Index i : e->getVertices())
+        {
+          const auto x = mesh.getVertexCoordinates(i);
+          if (std::ranges::any_of(skin, [&](Index j) {
+                return (x - mesh.getVertexCoordinates(j)).norm() < collar * body->spacing;
+              }))
+            continue;
+          for (Index j : V.getDOFs(0, i))
+            fixed.try_emplace(j, velocity[j]);
+        }
+      }
       for (auto face = mesh.getBoundary(); face; ++face)
       {
         if (face->getAttribute() != Outlet)
@@ -194,18 +220,11 @@ namespace FreeSurface
     }
     prolong(speed);
     const auto I = Math::SpatialMatrix<Real>::Identity(d, d);
+    if (!body || cuts)
+      dt = strainLimit(mesh, Jacobian(speed), dt);
     if (!body)
     {
-      // ||dt grad w||_2 <= ||dt grad w||_F < 1 protects every affine simplex.
-      constexpr Real maxStrain = 0.4;
       const auto gradient = Jacobian(speed);
-      for (auto cell = mesh.getCell(); cell; ++cell)
-      {
-        const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
-        const Real strain = gradient(center).norm();
-        if (strain * dt > maxStrain)
-          dt = maxStrain / strain;
-      }
       for (auto face = mesh.getFace(); face; ++face)
       {
         if (face->getAttribute() != Interface)
@@ -283,6 +302,12 @@ namespace FreeSurface
     const auto load = (1 / interval) * velocity + g;
     // A common element time scale for the two residual tests.
     const auto streamline = Mult(Jacobian(v), a);
+    // At a sliding cut a vanishing triangle area must not switch off
+    // streamline control. Retain the directional penalty on its support.
+    const auto cut = [&](const Point& x) {
+      return cuts && std::ranges::any_of(x.getPolytope().getVertices(),
+                       [&](Index j) { return cuts->count(j); });
+    };
     RealFunction tau = [&](const Point& x) {
       const auto f = material(x);
       if (f.density == 0)
@@ -293,8 +318,10 @@ namespace FreeSurface
       constexpr Real transient = 4, diffusion = 12, advection = 2;
       return 1 /
         (transient / interval + diffusion * f.viscosity / (f.density * h2) +
-          (body ? 0 : advection * a(center).norm() / std::sqrt(h2)));
+          ((body && !cuts) || cut(x) ? 0 : advection * a(center).norm() / std::sqrt(h2)));
     };
+    RealFunction supg = [&](const Point& x) { return cut(x) ? 0 : tau(x); };
+    RealFunction penalty = [&](const Point& x) { return cut(x) ? half : 0; };
 
     auto history = Integral(rho * load, v);
     history.setOrder(2);
@@ -327,8 +354,8 @@ namespace FreeSurface
         form = form - Integral(p, Div(v)).over(phase) + Integral(Div(u), q).over(phase);
         if (closed)
           form = form + Integral(gauge, q).over(phase) + Integral(p, mean).over(phase);
-        if (!body)
-          form = form + Integral(tau * Grad(p), streamline).over(phase);
+        if (!body || cuts)
+          form = form + Integral(supg * Grad(p), streamline).over(phase);
         form = form + Integral(tau / rho * Grad(p), Grad(q)).over(phase) +
           Integral(tau * ((1 / interval) * u + transport), Grad(q)).over(phase) -
           Integral(tau * load, Grad(q)).over(phase);
@@ -338,18 +365,18 @@ namespace FreeSurface
     pressure(Water, pw, qw);
     if (!freeSurface || body)
       pressure(Air, pa, qa);
-    if (body)
-    {
-      if (!closed && (!body->tow || body->rigid))
-        form = form + Integral(gauge, mean);
+    if (body && !closed && (!body->tow || body->rigid))
+      form = form + Integral(gauge, mean);
+    if (body && !cuts)
       form = form + (dt / 2) * Integral(rho * transport, streamline);
-    }
     else
     {
-      auto forcing = Integral(tau * rho * load, streamline);
+      auto forcing = Integral(supg * rho * load, streamline);
       forcing.setOrder(2);
-      form = form + Integral(tau * rho * ((1 / interval) * u + transport), streamline) -
+      form = form + Integral(supg * rho * ((1 / interval) * u + transport), streamline) -
         forcing;
+      if (cuts)
+        form = form + Integral(penalty * rho * transport, streamline);
     }
     // The local dual of the two edge hats integrates the tangent jump at
     // interior vertices. There is no prescribed contact-angle force.
@@ -777,6 +804,21 @@ namespace FreeSurface
     prolong(motion);
     if (cuts)
     {
+      // The material solve has replaced the predicted skin velocity. Check
+      // the actual motion before committing either field or writing a trace.
+      const auto H = Jacobian(motion);
+      for (auto cell = mesh.getCell(); cell; ++cell)
+      {
+        if (cell->getAttribute() == Solid)
+          continue;
+        const Point x(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
+        if ((I + dt * H(x)).determinant() <= 0)
+        {
+          step.dt = strainLimit(mesh, H, dt);
+          step.retry = true;
+          return step;
+        }
+      }
       for (const auto& [k, edge] : *cuts)
       {
         if (!edge.skin)
@@ -820,6 +862,19 @@ namespace FreeSurface
       }
       out << std::endl;
     }
+    // Test the constrained normal rows to measure the impulse of the box.
+    MMG::VectorGridFunction wall(V);
+    wall = Zero(d);
+    for (auto face = mesh.getBoundary(); face; ++face)
+    {
+      const auto tag = face->getAttribute().value();
+      if (tag == Wall || tag == Wall + 1)
+      {
+        for (Index i : face->getVertices())
+          wall[V.getDOFs(0, i)[tag - Wall]] = 1;
+      }
+    }
+    const auto wallGradient = Jacobian(wall);
     MMG::RealGridFunction skinTest(Q);
     skinTest = 0.;
     if (cuts && body->tow)
@@ -844,6 +899,11 @@ namespace FreeSurface
         for (size_t j = 0; j < points.getSize(); ++j)
         {
           const auto& x = points.getPoint(j);
+          const auto impulse = -dt * tension * rule.getWeight(j) * x.getDistortion() *
+            curvature(x);
+          step.capillary += impulse;
+          for (Index k = 0; k < d; ++k)
+            step.wall[k] -= impulse[k] * wall(x)[k];
           step.tensionWork -= dt * tension * rule.getWeight(j) * x.getDistortion() *
             curvature(x).dot(stage(x));
         }
@@ -875,31 +935,44 @@ namespace FreeSurface
         const auto dp = cell->getAttribute() == Air ? airGradient(x) : waterGradient(x);
         const auto rate = (uMid - velocity(x)) / interval + conv;
         const Real dm = w * rho(x);
+        const auto residual = rate - g(x) + dp / rho(x);
+        const auto subscale = cuts && !cut(x) ? tau(x) * residual : half * conv;
         if (!cuts)
           step.drag += dm * rate.x();
         if (cuts)
         {
+          const auto H = wallGradient(x);
+          const Real pressureValue =
+            cell->getAttribute() == Air ? pa.getSolution()(x) : pw.getSolution()(x);
+          step.convection -= dt * dm * conv;
+          step.sweep += dm * ((I + dt * moveGradient(x)).determinant() - 1) * uMid;
+          for (Index k = 0; k < d; ++k)
+          {
+            step.wall[k] += dt *
+              (dm * ((rate[k] - acceleration[k]) * wall(x)[k] +
+                       subscale[k] * H.row(k).dot(a(x))) +
+                w * (material(x).viscosity * (L + L.transpose()).row(k).dot(H.row(k)) -
+                      pressureValue * H(k, k)));
+          }
           step.gravityWork -= dt * gravity * dm * uMid.y();
           step.transient += dm * (uMid - velocity(x)).squaredNorm() / 2;
           if (body->tow)
           {
-            const Real pressureValue =
-              cell->getAttribute() == Air ? pa.getSolution()(x) : pw.getSolution()(x);
             const auto dv = dy(x);
             const auto shear = (L + L.transpose()) * dv;
-            step.drag -= dm * (rate.x() * skinTest(x) + half * conv.x() * dv.dot(a(x))) +
+            step.drag -= dm * (rate.x() * skinTest(x) + subscale.x() * dv.dot(a(x))) +
               w * (material(x).viscosity * shear.x() - pressureValue * dv.x());
             step.lift -=
-              dm * ((rate.y() + gravity) * skinTest(x) + half * conv.y() * dv.dot(a(x))) +
+              dm * ((rate.y() + gravity) * skinTest(x) + subscale.y() * dv.dot(a(x))) +
               w * (material(x).viscosity * shear.y() - pressureValue * dv.y());
           }
         }
-        step.fluidPressure += dt * w * tau(x) * dp.dot(rate - g(x) + dp / rho(x));
+        step.fluidPressure += dt * w * tau(x) * dp.dot(residual);
         step.transport += dt * dm *
           (body->wallStiffness && cell->getAttribute() == Air
               ? meshGradient(x).trace() * uMid.squaredNorm() / 2
               : uMid.dot(conv));
-        step.streamline += dm * (dt * dt / 2) * conv.squaredNorm();
+        step.streamline += dm * dt * conv.dot(subscale);
         step.dilation += dm * (cuts ? uMid : 2 * uMid - velocity(x)).squaredNorm() *
           ((I + dt * moveGradient(x)).determinant() - 1) / 2;
       }

@@ -60,14 +60,13 @@ namespace FreeSurface
     }
     for (Index i = 0; i < m_phi.size(); ++i)
       m_phi[i] = m_mesh.getVertexCoordinates(i).y() - height;
-    if (m_track)
-      adapt();
+    adapt(!m_track);
   }
 
   void Pool::protect()
   {
     Reconstruction::prepare(m_mesh);
-    m_mesh.trace({{{Air, Solid}, Skin}});
+    m_mesh.trace({{{Air, Solid}, Skin}, {{Water, Solid}, Skin}});
     for (auto e = m_mesh.getFace(); e; ++e)
     {
       if (e->getAttribute() != Skin)
@@ -83,9 +82,37 @@ namespace FreeSurface
     }
   }
 
-  void Pool::adapt()
+  void Pool::adapt(bool splitOnly)
   {
-    auto mesh = m_mesh;
+    // Fit the interface in the exterior mesh itself. End this auxiliary cut
+    // at protected vertices. The contact solve below uses the original
+    // field and can still cut the interior of a whole material chord.
+    P1 space(m_mesh);
+    MMG::RealGridFunction phi(space);
+    for (Index i = 0; i < m_phi.size(); ++i)
+    {
+      phi[i] = m_mesh.getRequiredVertices().count(i) || std::abs(m_phi[i]) < m_h / 100
+        ? 0
+        : m_phi[i];
+    }
+    Crossings auxiliary;
+    auto mesh = split(m_mesh, phi, auxiliary);
+    if (splitOnly)
+    {
+      // Retain a supplied grading. Only the new free vertices have been added.
+      m_phi.resize(mesh.getVertexCount(), 0);
+      m_mesh = std::move(mesh);
+      protect();
+      return;
+    }
+    Reconstruction::prepare(mesh);
+    mesh.trace({{{Air, Solid}, Skin}, {{Water, Solid}, Skin}});
+    for (auto e = mesh.getBoundary(); e; ++e)
+    {
+      mesh.setRequiredEdge(e->getIndex());
+      for (Index i : e->getVertices())
+        mesh.setRequiredVertex(i);
+    }
     P1 Q(mesh);
     MMG::RealGridFunction size(Q);
     // Grow away from the contact region but resolve the skin and its wake.
@@ -96,7 +123,7 @@ namespace FreeSurface
       y += mesh.getVertexCoordinates(i).y() / m_skin.size();
     }
     const Real radius = m_h * m_skin.size() / 8;
-    for (Index i = 0; i < m_phi.size(); ++i)
+    for (Index i = 0; i < mesh.getVertexCount(); ++i)
     {
       const auto p = mesh.getVertexCoordinates(i);
       const Real distance = std::max(0., std::hypot(p.x() - x, p.y() - y) - radius);
@@ -109,6 +136,10 @@ namespace FreeSurface
         for (Index j : m_skin)
           d = std::min(d, (p - mesh.getVertexCoordinates(j)).norm());
         size[i] = std::min(size[i], m_h / 2 + std::max(0., d - m_h) / 3);
+        // Continue the refinement along the surface left behind the disk.
+        const Real outside = std::max({0., -radius - p.x(), p.x() - x - radius});
+        const Real level = i < m_phi.size() ? m_phi[i] : 0;
+        size[i] = std::min(size[i], m_h + std::hypot(outside, level) / 3);
       }
     }
     MMG::Adapt()
@@ -118,8 +149,7 @@ namespace FreeSurface
       .setAngleDetection(false)
       .adapt(mesh, size);
     mesh = Reconstruction::rebuild(mesh);
-    mesh.getConnectivity().compute(1, 2);
-    mesh.getConnectivity().compute(2, 1);
+    Reconstruction::prepare(mesh);
     const auto image = Reconstruction::pin(m_mesh, mesh);
     // Restore the original order of every solid cell and vertex.
     Mesh<Context::Local>::Builder builder;
@@ -137,8 +167,6 @@ namespace FreeSurface
       builder.vertex(m_mesh.getVertexCoordinates(i));
     std::vector<Real> next(m_phi.begin(), m_phi.begin() + order.size());
     Location::AABB sampler(m_mesh);
-    P1 space(m_mesh);
-    MMG::RealGridFunction phi(space);
     for (Index i = 0; i < m_phi.size(); ++i)
       phi[i] = m_phi[i];
     for (Index i = 0; i < mesh.getVertexCount(); ++i)
@@ -151,7 +179,9 @@ namespace FreeSurface
         Alert::Exception() << "Exterior point outside old mesh." << Alert::Raise;
       order.emplace(i, next.size());
       builder.vertex(p);
-      next.push_back(phi(*sample));
+      const Real value = phi(*sample);
+      const bool fitted = Flow::supports(mesh, i, Water) && Flow::supports(mesh, i, Air);
+      next.push_back(fitted && std::abs(value) < m_h / 8 ? 0 : value);
     }
     for (auto c = m_mesh.getCell(); c; ++c)
     {
@@ -180,6 +210,7 @@ namespace FreeSurface
 
   std::unique_ptr<DiskState> Pool::fit(const DiskState* old, Real dt, bool force)
   {
+    constexpr Real repair = 0.22; // Scaled Jacobian for background fluid cells.
     // Continue the water velocity by closest point on the fitted free surface.
     // Use the same trace for scalar advection and newly wet vertices.
     std::vector<Index> surface;
@@ -226,6 +257,12 @@ namespace FreeSurface
       // Elsewhere keep the one-layer exterior average on the skin.
       for (Index i = 0; i < m_phi.size(); ++i)
       {
+        if (phi[i] == 0 && !m_mesh.getRequiredVertices().count(i) &&
+          std::ranges::none_of(m_skin, [&](Index j) {
+            return (m_mesh.getVertexCoordinates(i) - m_mesh.getVertexCoordinates(j)).norm() <
+              3 * m_h;
+          }))
+          continue;
         SpatialPoint u{0, 0};
         if (m_ambient && std::abs(phi[i]) < 3 * m_h &&
           (m_skin.count(i) ||
@@ -270,7 +307,6 @@ namespace FreeSurface
       }
       for (Index i = 0; i < m_phi.size(); ++i)
         m_mesh.setVertexCoordinates(i, old->mesh.getVertexCoordinates(i));
-      constexpr Real repair = 0.22; // Scaled Jacobian for background fluid cells.
       for (auto c = m_mesh.getCell(); c; ++c)
       {
         if (c->getAttribute() == Solid)
@@ -310,7 +346,7 @@ namespace FreeSurface
     }
     for (const auto& [i, g] : slope)
       phi[i] -= m_film * g;
-    // Freeze near-zero nodes during the scalar volume solve.
+    // Snap near-zero nodes before fitting the contact line.
     const Real snap = m_film == 0 ? 0 : m_h / 100;
     for (Index i = 0; i < m_phi.size(); ++i)
     {
@@ -318,33 +354,6 @@ namespace FreeSurface
         phi[i] = 0;
     }
     correction = 0;
-    if (old)
-    {
-      Real lo = -m_extent, hi = m_extent;
-      constexpr Real tolerance = 1.e-13; // Square metres, as for the fluid.
-      for (size_t j = 0; j < std::numeric_limits<Real>::digits; ++j)
-      {
-        const auto d = [&](Index i) { return phi[i] == 0 ? 0 : phi[i] + correction; };
-        Real volume = 0;
-        for (auto c = m_mesh.getCell(); c; ++c)
-        {
-          if (c->getAttribute() == Solid)
-            continue;
-          const auto& v = c->getVertices();
-          volume += c->getMeasure() * fraction({d(v[0]), d(v[1]), d(v[2])});
-        }
-        if (std::abs(volume - area) < tolerance)
-          break;
-        (volume > area ? lo : hi) = correction;
-        correction = (lo + hi) / 2;
-      }
-      for (Index i = 0; i < m_phi.size(); ++i)
-      {
-        m_phi[i] += correction;
-        if (phi[i] != 0)
-          phi[i] += correction;
-      }
-    }
     cuts.clear();
     auto mesh = split(m_mesh, phi, cuts);
     auto& conn = mesh.getConnectivity();
@@ -377,11 +386,53 @@ namespace FreeSurface
             e.key(), Wall + (std::abs(a.x() - b.x()) > std::abs(a.y() - b.y())));
         }
       }
-      if (e->getAttribute() == Interface)
-        depth = std::max(depth, height - std::min(a.y(), b.y()));
       if ((e->getAttribute() == Skin || e->getAttribute() == Contact) &&
         (tag == Water || (star.size() == 2 && mesh.getAttribute(2, star[1]) == Water)))
         wet += e->getMeasure();
+    }
+    if (old)
+    {
+      // Move only fitted vertices. Pin both endpoints of every cut so that
+      // the correction preserves the subdivision of its parent triangle.
+      for (Index i : m_mesh.getRequiredVertices())
+        mesh.setRequiredVertex(i);
+      for (const auto& [k, edge] : cuts)
+      {
+        mesh.setRequiredVertex(k);
+        mesh.setRequiredVertex(edge.i);
+        mesh.setRequiredVertex(edge.j);
+      }
+      if (!restore(mesh, area))
+      {
+        // A short edge can exhaust the strain-limited steps. Distribute
+        // the remainder over fitted vertices away from poor triangles.
+        for (auto c = mesh.getCell(); c; ++c)
+        {
+          const Point x(*c, Polytope::Traits(c->getGeometry()).getCentroid());
+          const auto& J = x.getJacobian();
+          if (2 * J.determinant() < repair * J.squaredNorm())
+          {
+            for (Index i : c->getVertices())
+              mesh.setRequiredVertex(i);
+          }
+        }
+        if (!restore(mesh, area))
+          Alert::Exception() << "Unresolved fitted area." << Alert::Raise;
+      }
+      mesh.getRequiredVertices().clear();
+      for (Index i = 0; i < m_phi.size(); ++i)
+      {
+        const auto x = mesh.getVertexCoordinates(i);
+        correction = std::max(correction, (x - m_mesh.getVertexCoordinates(i)).norm());
+        m_mesh.setVertexCoordinates(i, x);
+      }
+    }
+    for (auto e = mesh.getFace(); e; ++e)
+    {
+      if (e->getAttribute() != Interface)
+        continue;
+      for (Index i : e->getVertices())
+        depth = std::max(depth, height - mesh.getVertexCoordinates(i).y());
     }
     for (const auto& [i, g] : slope)
     {

@@ -37,6 +37,22 @@ namespace FreeSurface
 
   using Crossings = IndexMap<Intersection>;
 
+  /// @returns Step up to @p dt keeping the Frobenius norm of the displacement gradient below one.
+  template <class Field>
+  Real strainLimit(const MMG::Mesh& mesh, const Field& gradient, Real dt)
+  {
+    constexpr Real maxStrain = 0.4;
+    for (auto cell = mesh.getCell(); cell; ++cell)
+    {
+      const Geometry::Point x(
+        *cell, Geometry::Polytope::Traits(cell->getGeometry()).getCentroid());
+      const Real strain = gradient(x).norm();
+      if (dt * strain > maxStrain)
+        dt = maxStrain / strain;
+    }
+    return dt;
+  }
+
   /// Material state on a fixed triangulation. Position and velocity have a linear skin trace.
   struct Rubber
   {
@@ -54,6 +70,7 @@ namespace FreeSurface
     bool rigid; ///< A single vertical velocity, free or prescribed.
     const Crossings* cuts = nullptr; ///< Water entry with a sliding contact line.
     std::ostream* trace = nullptr; ///< Wetted skin and free surface at the fluid stage.
+    Real spacing = 0; ///< Material spacing near a moving contact line.
   };
 
   struct Flow
@@ -65,6 +82,8 @@ namespace FreeSurface
       Real fluidPressure, transport, dilation, outflow;
       Real drag, jump, lift, transient, gravityWork, tensionWork;
       size_t iterations;
+      Math::SpatialPoint wall{0, 0}, capillary{0, 0}, convection{0, 0}, sweep{0, 0};
+      bool retry = false; ///< No state change. Repeat with the returned smaller step.
     };
 
     Fluid water, air; ///< {0, 0} for air gives ambient traction.
