@@ -175,6 +175,20 @@ namespace FreeSurface
       }
     }
     step.dt = dt;
+    // Keep the extension on the entire box. Only water carries momentum
+    // under ambient traction, which also fixes its pressure datum.
+    const bool freeSurface = !body && air.density == 0;
+    if (freeSurface)
+    {
+      closed = false;
+      for (Index i = 0; i < mesh.getVertexCount(); ++i)
+      {
+        if (supports(mesh, i, Water))
+          continue;
+        for (Index j : V.getDOFs(0, i))
+          normal[j] = 0;
+      }
+    }
     const Real theta = body ? 0.5 : 1, interval = theta * dt;
     P1 Q(mesh);
     P0g constants(mesh);
@@ -209,6 +223,8 @@ namespace FreeSurface
     const auto streamline = Mult(Jacobian(v), a);
     RealFunction tau = [&](const Point& x) {
       const auto f = material(x);
+      if (f.density == 0)
+        return Real(0);
       const Real h2 = std::pow(x.getPolytope().getMeasure(), 2.0 / d);
       const auto& cell = x.getPolytope();
       const Point center(cell, Polytope::Traits(cell.getGeometry()).getCentroid());
@@ -241,9 +257,7 @@ namespace FreeSurface
       IndexMap<Real> inactive;
       for (Index i = 0; i < mesh.getVertexCount(); ++i)
       {
-        const auto& star = mesh.getConnectivity().getIncidence({0, d}, i);
-        const auto active = [&](Index j) { return mesh.getAttribute(d, j) == phase; };
-        if (std::none_of(star.begin(), star.end(), active))
+        if (!supports(mesh, i, phase))
           inactive[Q.getDOFs(0, i)[0]] = 0;
       }
       if (inactive.size() != Q.getSize())
@@ -260,7 +274,8 @@ namespace FreeSurface
       form = form + Fixed(p, Zero(), inactive);
     };
     pressure(Water, pw, qw);
-    pressure(Air, pa, qa);
+    if (!freeSurface)
+      pressure(Air, pa, qa);
     if (body)
     {
       if (!closed && !body->tow)
@@ -288,9 +303,18 @@ namespace FreeSurface
       form = form + DirichletBC(u, Zero(d)).on(Wall + d - 1);
     if (!body)
     {
-      Problem flow(u, pw, pa, gauge, v, qw, qa, mean);
-      flow = form;
-      Solver::KSP(flow).solve();
+      if (freeSurface)
+      {
+        Problem flow(u, pw, v, qw);
+        flow = form;
+        Solver::KSP(flow).solve();
+      }
+      else
+      {
+        Problem flow(u, pw, pa, gauge, v, qw, qa, mean);
+        flow = form;
+        Solver::KSP(flow).solve();
+      }
       for (Index i = 0; i < V.getSize(); ++i)
         velocity[i] = u.getSolution()[i];
       return step;

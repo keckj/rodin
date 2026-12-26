@@ -5,10 +5,11 @@
 
 /**
  * @example PETSc/FreeSurface/FreeSurface.cpp
- * @brief Two-phase ALE flow on a fitted triangular mesh.
+ * @brief Free-surface and two-phase ALE flow on a fitted triangular mesh.
  *
  * Run in an empty directory with case, even divisions, maximum step, end time,
- * remesh period (0 for automatic only) and optional film width (default 1/n).
+ * remesh period (0 for automatic only) and optional film width (default one
+ * initial spacing). For dam, divisions count intervals across the column.
  */
 #include <chrono>
 #include <fstream>
@@ -21,23 +22,37 @@
 namespace FreeSurface
 {
   constexpr Real pi = std::numbers::pi_v<Real>;
+  // Martin and Moyce (1952), Tables 2 and 6, 2 1/4 inch base.
+  constexpr Real columnWidth = 0.05715;
 
   /// @returns Fitted mesh of @p name at @p n divisions with size control by @p reconstruction.
   MMG::Mesh initial(StringView name, size_t n, const Reconstruction& reconstruction)
   {
-    const Real h = 1. / n;
-    const size_t height = name == "bubble" ? 2 : 1;
+    const Real h = reconstruction.h;
+    const bool dam = name == "dam";
+    // Leave clearance beyond the last surge station and above the column.
+    const size_t width = dam ? 7 : 1;
+    const size_t height = dam ? 3 : name == "bubble" ? 2 : 1;
     MMG::Mesh mesh = Mesh<Context::Local>::UniformGrid(
-      Polytope::Type::Triangle, {n + 1, height * n + 1});
+      Polytope::Type::Triangle, {width * n + 1, height * n + 1});
     mesh.scale(h);
     const bool flat = name == "still" || name == "wave";
     for (auto cell = mesh.getCell(); cell; ++cell)
     {
       const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
-      const bool water = name == "still" ? center.y() > 0.5 : center.y() < 0.5;
-      mesh.setAttribute(cell.key(), flat && !water ? Air : Water);
+      const bool water = dam ? center.x() < columnWidth && center.y() < 2 * columnWidth
+        : name == "still"    ? center.y() > 0.5
+                             : !flat || center.y() < 0.5;
+      mesh.setAttribute(cell.key(), water ? Water : Air);
     }
     reconstruction.prepare(mesh);
+    if (dam)
+    {
+      reconstruction.pinInterface(mesh);
+      reconstruction.adapt(mesh);
+      reconstruction.prepare(mesh);
+      return mesh;
+    }
     if (name == "wave")
     {
       // Linearly extend a small first-mode displacement to the two lids.
@@ -74,16 +89,20 @@ namespace FreeSurface
   void run(StringView name, size_t n, Real dt, Real end, size_t period, Real contact)
   {
     if (!(dt > 0 && end > 0 && contact >= 0) || n < 4 || n % 2 ||
-      (name != "still" && name != "wave" && name != "bubble" && name != "drop"))
+      (name != "still" && name != "wave" && name != "bubble" && name != "drop" &&
+        name != "dam"))
     {
-      Alert::Exception() << "Expected still, wave, bubble or drop, even n >= 4,"
+      Alert::Exception() << "Expected still, wave, bubble, drop or dam, even n >= 4,"
                             " positive dt and end time and nonnegative contact length."
                          << Alert::Raise;
     }
     const Flow flow = name == "bubble"
       ? Flow{{1000, 10}, {100, 1}, 0.98, 24.5, true}
-      : Flow{{1000, 0.001}, {1, 0.000018}, 9.81, name == "drop" ? 0.072 : 0, false};
-    const Reconstruction reconstruction(flow, 1. / n, contact ? contact : 1. / n);
+      : Flow{{1000, 0.001}, {0, 0}, 9.81, name == "drop" ? 0.072 : 0, false};
+    const Real width = name == "dam" ? columnWidth : 1.;
+    const Real h = width / n;
+    const Reconstruction reconstruction(
+      flow, h, contact ? contact : h, SpatialPoint{width / 2, width / 2});
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
     std::ofstream out("history.csv");
@@ -92,7 +111,10 @@ namespace FreeSurface
         << "step,time,dt,vertices,cells,water,air,center,rise,circularity,mode,umax,"
            "kinetic,potential,surface,qmin,min_det,before_det,components,remeshes,"
            "trigger,water_loss,wall,gcl,trace_error,kb,pb,sb,dp,raw_drift,"
-           "corrector_dt,excess,patch_cells,scale,flux_error\n";
+           "corrector_dt,excess,patch_cells,scale,flux_error";
+    if (name == "dam")
+      out << ",front,height";
+    out << '\n';
     auto state = std::make_unique<State>(initial(name, n, reconstruction));
     const Real target = state->mesh.getArea(Water);
     Real lastEnergy = 0;
@@ -161,7 +183,7 @@ namespace FreeSurface
         mesh.ccl(2, [](const auto&, const auto&) { return true; }, Water);
       const auto now = reconstruction.measure(*state);
       const auto& [momentum, kinetic, potential, length, center, rise, flux] = now;
-      Real mode = 0, maximum = 0;
+      Real mode = 0, maximum = 0, front = 0, height = 0;
       const Real water = mesh.getArea(Water), air = mesh.getArea(Air);
       for (auto edge = mesh.getFace(); edge; ++edge)
       {
@@ -171,6 +193,17 @@ namespace FreeSurface
         const auto& ids = edge->getVertices();
         const auto x = mesh.getVertexCoordinates(ids[0]),
                    y = mesh.getVertexCoordinates(ids[1]);
+        if (name == "dam")
+        {
+          for (const auto& p : {x, y})
+          {
+            if (std::abs(p.y()) <= roundoff)
+              front = std::max(front, p.x());
+            if (std::abs(p.x()) <= roundoff)
+              height = std::max(height, p.y());
+          }
+          continue;
+        }
         mode += std::abs(y.x() - x.x()) *
           ((x.y() - 0.5) * std::cos(pi * x.x()) + (y.y() - 0.5) * std::cos(pi * y.x()));
       }
@@ -186,8 +219,11 @@ namespace FreeSurface
       lastEnergy = kinetic + potential + surface;
       const bool done = end - time <= roundoff * end;
       const bool frameDue = time >= frame * end / intervals;
-      if ((name == "bubble" || name == "drop") && (frameDue || done || !close.empty()))
+      if ((name == "bubble" || name == "drop" || name == "dam") &&
+        (frameDue || done || !close.empty()))
+      {
         mesh.save("step-" + std::to_string(step) + ".mesh", IO::FileFormat::MEDIT);
+      }
       frame += frameDue;
       const Real wall = std::chrono::duration<Real>(Clock::now() - start).count();
       out << step << ',' << time << ',' << accepted.dt << ',' << mesh.getVertexCount()
@@ -203,7 +239,10 @@ namespace FreeSurface
           << (cause ? (momentum - previous.momentum).norm() : 0) << ',' << drift << ','
           << correction << ',' << excess << ',' << (cause ? state->patchCells : 0) << ','
           << (cause ? state->scale : 0) << ','
-          << (cause ? std::abs(flux - previous.flux) : 0) << std::endl;
+          << (cause ? std::abs(flux - previous.flux) : 0);
+      if (name == "dam")
+        out << ',' << front << ',' << height;
+      out << std::endl;
       if (done)
         break;
     }

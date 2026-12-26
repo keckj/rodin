@@ -51,7 +51,7 @@ namespace FreeSurface
       size_t iterations;
     };
 
-    Fluid water, air;
+    Fluid water, air; ///< In fluid-only runs, {0, 0} for air gives ambient traction.
     Real gravity, tension;
     bool noSlipLids;
 
@@ -63,8 +63,17 @@ namespace FreeSurface
       return material == Water ? water : air;
     }
 
+    /// @returns Whether vertex @p i of @p mesh supports a P1 field on @p phase.
+    static bool supports(const MMG::Mesh& mesh, Index i, Attribute phase)
+    {
+      const auto d = mesh.getSpaceDimension();
+      const auto& star = mesh.getConnectivity().getIncidence({0, d}, i);
+      return std::ranges::any_of(
+        star, [&](Index j) { return mesh.getAttribute(d, j) == phase; });
+    }
+
     /**
-     * @brief Monolithic stage on the old mesh followed by material motion.
+     * @brief Fluid stage on the predicted mesh or coupled stage before material motion.
      * @param mesh Triangles with independent pressure traces.
      * @param velocity Fluid P1 velocity, replaced by its endpoint value.
      * @param dt Step length.

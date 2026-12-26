@@ -171,6 +171,7 @@ namespace FreeSurface
   {
     Flow flow;
     Real h, contact;
+    SpatialPoint forcedCentre = {0.5, 0.5};
 
     /// @returns Integrated fluid diagnostics for @p state.
     Balance measure(const State& state) const
@@ -192,7 +193,8 @@ namespace FreeSurface
           if (material == Air)
           {
             b.center += w * x.y();
-            b.rise += w * value.y();
+            if (rho > 0)
+              b.rise += w * value.y();
           }
           b.potential += w * rho * flow.gravity * x.y();
           b.kinetic += w * rho * value.squaredNorm() / 2;
@@ -262,6 +264,19 @@ namespace FreeSurface
         Alert::Exception() << "Expected four box corners." << Alert::Raise;
     }
 
+    /// Keep the fitted contour of @p mesh exactly during adaptation.
+    static void pinInterface(MMG::Mesh& mesh)
+    {
+      for (auto edge = mesh.getFace(); edge; ++edge)
+      {
+        if (edge->getAttribute() != Interface)
+          continue;
+        mesh.setRequiredEdge(edge->getIndex());
+        for (Index i : edge->getVertices())
+          mesh.setRequiredVertex(i);
+      }
+    }
+
     /// Apply MMG size and curvature control on @p mesh, halving the size for a @p forced test.
     void adapt(MMG::Mesh& mesh, bool forced = false) const
     {
@@ -321,7 +336,9 @@ namespace FreeSurface
       {
         auto interior = [&](Index j) {
           const Real x = mesh.getVertexCoordinates(j).x();
-          return std::min(x, 1 - x) >= contact;
+          return std::ranges::all_of(mesh.getCorners(), [&](Index i) {
+            return std::abs(x - mesh.getVertexCoordinates(i).x()) >= contact;
+          });
         };
         std::erase_if(changed, [&](Index i) {
           return std::ranges::all_of(mesh.getCell(i)->getVertices(), interior);
@@ -346,7 +363,7 @@ namespace FreeSurface
         patch.setAttribute(cell.key(), cell->getAttribute() == Water ? Air : Water);
       }
       if (force)
-        centres.push_back({0.5, 0.5});
+        centres.push_back(forcedCentre);
       prepare(patch);
       constexpr Real radius = 6; // Two coarse edges beyond a defect.
       const Real size = close.empty() ? h : std::max(h, contact);
@@ -356,6 +373,7 @@ namespace FreeSurface
         return std::ranges::any_of(
           centres, [&](const auto& c) { return (x - c).norm() < reach; });
       };
+      bool dry = flow.air.density == 0 && close.empty();
       for (auto cell = patch.getCell(); cell; ++cell)
       {
         if (std::ranges::none_of(cell->getVertices(), active))
@@ -364,15 +382,11 @@ namespace FreeSurface
           for (Index i : cell->getVertices())
             patch.setRequiredVertex(i);
         }
+        else if (cell->getAttribute() == Water)
+          dry = false;
       }
-      for (auto edge = patch.getFace(); force && edge; ++edge)
-      {
-        if (edge->getAttribute() != Interface)
-          continue;
-        patch.setRequiredEdge(edge->getIndex());
-        for (Index i : edge->getVertices())
-          patch.setRequiredVertex(i);
-      }
+      if (force)
+        pinInterface(patch);
       auto fitted = patch;
       adapt(fitted, force);
       // MMG2D can pack duplicate edges of required cells. Derive faces from cells.
@@ -388,10 +402,13 @@ namespace FreeSurface
       prepare(rebuilt);
       auto next = std::make_unique<State>(std::move(rebuilt));
       pin(patch, *next, old);
+      // On a dry patch every water cell and its trace are already pinned.
+      next->patchCells = patch.getCellCount() - patch.getRequiredTriangles().size();
+      next->scale = 1;
       const Real width = close.empty() && !extra ? 0 : (3 + extra) * size;
       if (!restore(next->mesh, old.mesh.getArea(Water), width,
             std::span(centres).subspan(bad.size(), extra ? 0 : close.size())) ||
-        !project(old, patch, *next, previous))
+        (!dry && !project(old, patch, *next, previous)))
       {
         // Add one coarse edge of support for area or energy feasibility.
         if (extra >= 12)
@@ -427,7 +444,8 @@ namespace FreeSurface
       std::vector<Math::SparseTriplet<Real>> entries;
       for (Index i = 0; i < mesh.getVertexCount(); ++i)
       {
-        if (mesh.getRequiredVertices().count(i))
+        if (mesh.getRequiredVertices().count(i) ||
+          (flow.air.density == 0 && !Flow::supports(mesh, i, Water)))
           continue;
         for (Index j : V.getDOFs(0, i))
         {
@@ -462,13 +480,14 @@ namespace FreeSurface
           if (!patch.getRequiredTriangles().count(i))
             cells.push_back(i);
         }
-        next.patchCells = cells.size();
         for (auto cell = mesh.getCell(); cell; ++cell)
         {
           if (mesh.getRequiredTriangles().count(cell->getIndex()))
             continue;
-          const auto load = moments(old, cells, *cell);
           const Real rho = flow.fluid(*cell->getAttribute()).density;
+          if (rho == 0)
+            continue;
+          const auto load = moments(old, cells, *cell);
           for (Index i = 0; i < 3; ++i)
           {
             const auto& d = V.getDOFs(0, cell->getVertices()[i]);
