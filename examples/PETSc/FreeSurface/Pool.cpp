@@ -9,7 +9,7 @@
 
 namespace FreeSurface
 {
-  Pool::Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating)
+  Pool::Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating, bool ambient)
     : height(level),
       area(0),
       wet(0),
@@ -21,7 +21,8 @@ namespace FreeSurface
       m_h(h),
       m_film(film),
       m_extent(0),
-      m_phi(m_mesh.getVertexCount())
+      m_phi(m_mesh.getVertexCount()),
+      m_ambient(ambient)
   {
     protect();
     for (auto v = m_mesh.getVertex(); v; ++v)
@@ -166,6 +167,41 @@ namespace FreeSurface
 
   std::unique_ptr<DiskState> Pool::fit(const DiskState* old, Real dt, bool force)
   {
+    // Continue the water velocity by closest point on the fitted free surface.
+    // Use the same trace for scalar advection and newly wet vertices.
+    std::vector<Index> surface;
+    if (old)
+    {
+      for (auto e = old->mesh.getFace(); e; ++e)
+      {
+        if (e->getAttribute() == Interface)
+          surface.push_back(e->getIndex());
+      }
+    }
+    const auto extend = [&](const SpatialPoint& x) {
+      using XY = Euclidean::Point2D<Real>;
+      const XY target(x.x(), x.y());
+      Real best = std::numeric_limits<Real>::max();
+      SpatialPoint value{0, 0};
+      for (Index j : surface)
+      {
+        auto e = old->mesh.getFace(j);
+        const auto& v = e->getVertices();
+        const auto a = old->mesh.getVertexCoordinates(v[0]);
+        const auto b = old->mesh.getVertexCoordinates(v[1]);
+        const Euclidean::LineSegment2D<Real> line(XY(a.x(), a.y()), XY(b.x(), b.y()));
+        const auto q = line.project(target);
+        const Real distance = (target - q).squaredNorm();
+        if (distance < best)
+        {
+          best = distance;
+          const Real r = (q - line.start()).norm() / line.length();
+          value = old->velocity(Point(*e, SpatialPoint{r}));
+        }
+      }
+      return value;
+    };
+
     if (old)
     {
       P1 Q(m_mesh);
@@ -173,12 +209,16 @@ namespace FreeSurface
       for (Index i = 0; i < m_phi.size(); ++i)
         phi[i] = m_phi[i];
       Location::AABB locator(m_mesh);
-      // Sample the exterior velocity one layer away from the solid.
-      // Continue the level set through the disk so either phase can return.
+      // In the ambient model use a three-cell band in the advected scalar.
+      // Elsewhere keep the one-layer exterior average on the skin.
       for (Index i = 0; i < m_phi.size(); ++i)
       {
         SpatialPoint u{0, 0};
-        if (m_skin.count(i))
+        if (m_ambient && std::abs(phi[i]) < 3 * m_h &&
+          (m_skin.count(i) ||
+            (!m_mesh.getRequiredVertices().count(i) && !Flow::supports(old->mesh, i, Water))))
+          u = extend(old->mesh.getVertexCoordinates(i));
+        else if (m_skin.count(i))
         {
           Real weight = 0;
           for (Index j : m_mesh.getConnectivity().getIncidence({0, 2}, i))
@@ -366,28 +406,7 @@ namespace FreeSurface
       // A newly wet node takes the closest water trace, even when the
       // squeezed gas and liquid have very different velocities.
       if (water && p->getPolytope().getAttribute() != Water)
-      {
-        using XY = Euclidean::Point2D<Real>;
-        Real best = std::numeric_limits<Real>::max();
-        const XY target(x.x(), x.y());
-        for (auto e = old->mesh.getFace(); e; ++e)
-        {
-          if (e->getAttribute() != Interface)
-            continue;
-          const auto& v = e->getVertices();
-          const auto a = old->mesh.getVertexCoordinates(v[0]);
-          const auto b = old->mesh.getVertexCoordinates(v[1]);
-          const Euclidean::LineSegment2D<Real> line(XY(a.x(), a.y()), XY(b.x(), b.y()));
-          const auto q = line.project(target);
-          const Real distance = (target - q).squaredNorm();
-          if (distance < best)
-          {
-            best = distance;
-            const Real r = (q - line.start()).norm() / line.length();
-            value = old->velocity(Point(*e, SpatialPoint{r}));
-          }
-        }
-      }
+        value = extend(x);
       for (Index a = 0; a < 2; ++a)
         state->velocity[state->space.getDOFs(0, i)[a]] = value[a];
     }
