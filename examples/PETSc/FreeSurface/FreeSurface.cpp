@@ -5,11 +5,15 @@
 
 /**
  * @example PETSc/FreeSurface/FreeSurface.cpp
- * @brief Free-surface and two-phase ALE flow on a fitted triangular mesh.
+ * @brief Free-surface and two-phase ALE flow on a fitted simplicial mesh.
  *
  * Run in an empty directory with case, even divisions, maximum step, end time,
  * remesh period (0 for automatic only) and optional film width (default one
- * initial spacing). For dam, divisions count intervals across the column.
+ * initial spacing). Append 3d to the case for tetrahedra (except bubble).
+ * quarter3d uses the two symmetry planes of the drop.
+ * For dam, divisions count intervals across the column. In 3D the mesh solve
+ * uses the mesh_ PETSc prefix and the flow has fields 0 (velocity) and
+ * 1 (pressure). Supply -ksp_error_if_not_converged for both solves.
  */
 #include <chrono>
 #include <fstream>
@@ -26,23 +30,29 @@ namespace FreeSurface
   constexpr Real columnWidth = 0.05715;
 
   /// @returns Fitted mesh of @p name at @p n divisions with size control by @p reconstruction.
-  MMG::Mesh initial(StringView name, size_t n, const Reconstruction& reconstruction)
+  MMG::Mesh initial(StringView name, size_t n, size_t d, bool quarter,
+    const Reconstruction& reconstruction)
   {
     const Real h = reconstruction.h;
     const bool dam = name == "dam";
     // Leave clearance beyond the last surge station and above the column.
     const size_t width = dam ? 7 : 1;
     const size_t height = dam ? 3 : name == "bubble" ? 2 : 1;
-    MMG::Mesh mesh = Mesh<Context::Local>::UniformGrid(
-      Polytope::Type::Triangle, {width * n + 1, height * n + 1});
-    mesh.scale(h);
+    // Resolve the initial sphere independently of the size field used by MMG.
+    const size_t vertical = quarter ? 2 * n : n;
+    using Grid = Mesh<Context::Local>;
+    MMG::Mesh mesh = d == 2
+      ? Grid::UniformGrid(Polytope::Type::Triangle, {width * n + 1, height * n + 1})
+      : Grid::UniformGrid(Polytope::Type::Tetrahedron,
+          {width * n + 1, n + 1, height * vertical + 1});
+    mesh.scale(quarter ? h / 2 : h);
     const bool flat = name == "still" || name == "wave";
     for (auto cell = mesh.getCell(); cell; ++cell)
     {
       const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
-      const bool water = dam ? center.x() < columnWidth && center.y() < 2 * columnWidth
-        : name == "still"    ? center.y() > 0.5
-                             : !flat || center.y() < 0.5;
+      const bool water = dam ? center.x() < columnWidth && center(d - 1) < 2 * columnWidth
+        : name == "still"    ? center(d - 1) > 0.5
+                             : !flat || center(d - 1) < 0.5;
       mesh.setAttribute(cell.key(), water ? Water : Air);
     }
     reconstruction.prepare(mesh);
@@ -57,8 +67,10 @@ namespace FreeSurface
     {
       // Linearly extend a small first-mode displacement to the two lids.
       constexpr Real amplitude = 0.001;
-      mesh.displace(VectorFunction(2, [](const Point& x) -> SpatialPoint {
-        return {0, amplitude * std::cos(pi * x.x()) * (1 - std::abs(2 * x.y() - 1))};
+      mesh.displace(VectorFunction(d, [d](const Point& x) {
+        auto w = SpatialPoint::Zero(d);
+        w[d - 1] = amplitude * std::cos(pi * x.x()) * (1 - std::abs(2 * x(d - 1) - 1));
+        return w;
       }));
     }
     if (flat)
@@ -69,13 +81,18 @@ namespace FreeSurface
     phi = [&](const Point& x) -> Real {
       if (name == "bubble")
         return 0.25 - std::hypot(x.x() - 0.5, x.y() - 0.5);
+      if (d == 3)
+      {
+        const Real r = std::hypot(x.x() - 0.5, x.y() - 0.5, x.z() - 0.74);
+        return std::min(x.z() - 0.38, r - 0.12);
+      }
       return std::min(x.y() - 0.38, std::hypot(x.x() - 0.5, x.y() - 0.74) - 0.12);
     };
     auto fitted = MMG::LevelSetDiscretizer()
                     .split(Water, {Water, Air})
                     .split(Air, {Water, Air})
                     .setBoundaryReference(Interface)
-                    .setAngleDetection(false)
+                    .setAngleDetection(d == 3)
                     .setHMin(h / 4)
                     .setHMax(3 * h)
                     .setHausdorff(h / 40)
@@ -83,12 +100,32 @@ namespace FreeSurface
     reconstruction.prepare(fitted);
     reconstruction.adapt(fitted);
     reconstruction.prepare(fitted);
+    if (quarter)
+    {
+      // Correct only the spherical component for interpolation and fitting
+      // errors. Keep the planar pool and both symmetry planes fixed normally.
+      for (Index i = 0; i < fitted.getVertexCount(); ++i)
+      {
+        if (fitted.getVertexCoordinates(i).z() < 0.5)
+          fitted.setRequiredVertex(i);
+      }
+      const Real volume = (0.38 + 4 * pi * std::pow(0.12, 3) / 3) / 4;
+      if (!restore(fitted, volume))
+        Alert::Exception() << "Initial drop volume correction failed." << Alert::Raise;
+      fitted.getRequiredVertices().clear();
+    }
     return fitted;
   }
 
   void run(StringView name, size_t n, Real dt, Real end, size_t period, Real contact)
   {
-    if (!(dt > 0 && end > 0 && contact >= 0) || n < 4 || n % 2 ||
+    const size_t d = name.ends_with("3d") ? 3 : 2;
+    if (d == 3)
+      name.remove_suffix(2);
+    const bool quarter = d == 3 && name == "quarter";
+    if (quarter)
+      name = "drop";
+    if ((d == 3 && name == "bubble") || !(dt > 0 && end > 0 && contact >= 0) || n < 4 || n % 2 ||
       (name != "still" && name != "wave" && name != "bubble" && name != "drop" &&
         name != "dam"))
     {
@@ -101,8 +138,10 @@ namespace FreeSurface
       : Flow{{1000, 0.001}, {0, 0}, 9.81, name == "drop" ? 0.072 : 0, false};
     const Real width = name == "dam" ? columnWidth : 1.;
     const Real h = width / n;
-    const Reconstruction reconstruction(
-      flow, h, contact ? contact : h, SpatialPoint{width / 2, width / 2});
+    const SpatialPoint centre = d == 2 ? SpatialPoint{width / 2, width / 2}
+      : quarter ? SpatialPoint{0.25, 0.25, 0.5}
+                : SpatialPoint{width / 2, width / 2, width / 2};
+    const Reconstruction reconstruction(flow, h, contact ? contact : h, centre);
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
     std::ofstream out("history.csv");
@@ -114,14 +153,19 @@ namespace FreeSurface
            "corrector_dt,excess,patch_cells,scale,flux_error";
     if (name == "dam")
       out << ",front,height";
+    if (d == 3)
+    {
+      out << ",depth,mesh_its,flow_its,mesh_assembly,mesh_solve,assembly,solve,cut,"
+             "rebuild,adapt,projection,pinned,coverage,switched";
+    }
     out << '\n';
-    auto state = std::make_unique<State>(initial(name, n, reconstruction));
-    const Real target = state->mesh.getArea(Water);
+    auto state = std::make_unique<State>(initial(name, n, d, quarter, reconstruction));
+    const Real target = state->mesh.getMeasure(d, Water);
     Real lastEnergy = 0;
     size_t remeshes = 0, last = 0, frame = 0;
     long double elapsed = 0;
     constexpr Real roundoff = 64 * std::numeric_limits<Real>::epsilon();
-    constexpr size_t intervals = 12; // Output roughly uniform in time.
+    const size_t intervals = d == 3 && name == "drop" ? 120 : 12; // Output roughly uniform in time.
     for (size_t step = 0;; ++step)
     {
       Flow::Step accepted{};
@@ -132,8 +176,10 @@ namespace FreeSurface
         const auto old = state->velocity;
         accepted =
           flow.advance(state->mesh, state->velocity, std::min(dt, end - Real(elapsed)));
+        if (d == 3 && !(accepted.dt > roundoff * end))
+          Alert::Exception() << "ALE step below time resolution." << Alert::Raise;
         elapsed += accepted.dt;
-        drift = state->mesh.getArea(Water) - target;
+        drift = state->mesh.getMeasure(d, Water) - target;
         if (!restore(state->mesh, target))
           Alert::Exception() << "Contour correction did not converge." << Alert::Raise;
         auto trial = reconstruction.measure(*state);
@@ -161,7 +207,9 @@ namespace FreeSurface
       const Real time = Real(elapsed);
       std::vector<SpatialPoint> bad;
       const auto before = quality(state->mesh, &bad);
+      const auto cutStart = Clock::now();
       const auto close = reconstruction.contacts(state->mesh, bad);
+      const auto cutEnd = Clock::now();
       const char* cause = !step           ? nullptr
         : !close.empty()                  ? "contact"
         : !bad.empty()                    ? "quality"
@@ -169,22 +217,41 @@ namespace FreeSurface
                                           : nullptr;
       if (cause)
       {
-        const Real water = state->mesh.getArea(Water);
+        const Real water = state->mesh.getMeasure(d, Water);
         previous = reconstruction.measure(*state);
         state = reconstruction.remesh(*state, previous, close, bad);
-        loss = water - state->mesh.getArea(Water);
+        loss = water - state->mesh.getMeasure(d, Water);
         last = step;
         ++remeshes;
       }
+      const auto built = Clock::now();
       const auto& mesh = state->mesh;
       const auto& u = state->velocity;
       const auto after = cause ? quality(mesh) : before;
       const auto components =
-        mesh.ccl(2, [](const auto&, const auto&) { return true; }, Water);
+        mesh.ccl(d, [](const auto&, const auto&) { return true; }, Water);
       const auto now = reconstruction.measure(*state);
       const auto& [momentum, kinetic, potential, length, center, rise, flux] = now;
+      // Use boundary incidence for the extruded column. Iterative solves
+      // can leave displacements of the walls above machine roundoff.
+      IndexSet floor, left;
+      if (d == 3 && name == "dam")
+      {
+        for (auto face = mesh.getBoundary(); face; ++face)
+        {
+          const auto axis = *face->getAttribute() - Wall;
+          if (axis != 0 && axis != 2)
+            continue;
+          for (Index i : face->getVertices())
+          {
+            if (mesh.getVertexCoordinates(i)[axis] < columnWidth / 2)
+              (axis == 0 ? left : floor).insert(i);
+          }
+        }
+      }
+      Real depth = 0;
       Real mode = 0, maximum = 0, front = 0, height = 0;
-      const Real water = mesh.getArea(Water), air = mesh.getArea(Air);
+      const Real water = mesh.getMeasure(d, Water), air = mesh.getMeasure(d, Air);
       for (auto edge = mesh.getFace(); edge; ++edge)
       {
         if (edge->getAttribute() != Interface)
@@ -193,6 +260,24 @@ namespace FreeSurface
         const auto& ids = edge->getVertices();
         const auto x = mesh.getVertexCoordinates(ids[0]),
                    y = mesh.getVertexCoordinates(ids[1]);
+        if (d == 3)
+        {
+          const auto z = mesh.getVertexCoordinates(ids[2]);
+          const Real area = std::abs((y - x).cross(z - x).z()) / 2;
+          for (Index i : ids)
+          {
+            const auto p = mesh.getVertexCoordinates(i);
+            if (name == "wave" || name == "still")
+              mode += (2 * area / 3) * (p.z() - 0.5) * std::cos(pi * p.x());
+            if (name == "drop")
+              depth = std::max(depth, 0.38 - p.z());
+            if (floor.count(i))
+              front = std::max(front, p.x());
+            if (left.count(i))
+              height = std::max(height, p.z());
+          }
+          continue;
+        }
         if (name == "dam")
         {
           for (const auto& p : {x, y})
@@ -213,6 +298,7 @@ namespace FreeSurface
         maximum = std::max(maximum, u(point).norm());
       }
       const Real surface = flow.tension * length;
+      const Real sphere = d == 2 ? 2 * std::sqrt(pi * air) : std::cbrt(36 * pi * air * air);
       if (!std::isfinite(kinetic + potential + surface) ||
         !(length > 0 && water > 0 && air > 0))
         Alert::Exception() << "Invalid flow state." << Alert::Raise;
@@ -228,7 +314,7 @@ namespace FreeSurface
       const Real wall = std::chrono::duration<Real>(Clock::now() - start).count();
       out << step << ',' << time << ',' << accepted.dt << ',' << mesh.getVertexCount()
           << ',' << mesh.getCellCount() << ',' << water << ',' << air << ','
-          << center / air << ',' << rise / air << ',' << 2 * std::sqrt(pi * air) / length
+          << center / air << ',' << rise / air << ',' << sphere / length
           << ',' << mode << ',' << maximum << ',' << kinetic << ',' << potential << ','
           << surface << ',' << after.first() << ',' << after.second() << ','
           << before.second() << ',' << components.getComponents().size() << ','
@@ -242,6 +328,17 @@ namespace FreeSurface
           << (cause ? std::abs(flux - previous.flux) : 0);
       if (name == "dam")
         out << ',' << front << ',' << height;
+      if (d == 3)
+      {
+        out << ',' << depth << ',' << accepted.meshIterations << ',' << accepted.iterations
+            << ',' << accepted.meshAssembly << ',' << accepted.meshSolve << ','
+            << accepted.assembly << ',' << accepted.solve << ','
+            << std::chrono::duration<Real>(cutEnd - cutStart).count() << ','
+            << std::chrono::duration<Real>(built - cutEnd).count() << ','
+            << (cause ? state->adaptTime : 0) << ',' << (cause ? state->projectTime : 0)
+            << ',' << (cause ? state->pinned : 0) << ',' << (cause ? state->coverage : 0)
+            << ',' << (cause ? state->switched : 0);
+      }
       out << std::endl;
       if (done)
         break;

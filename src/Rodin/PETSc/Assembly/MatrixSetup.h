@@ -10,6 +10,7 @@
 #include <petscmat.h>
 
 #include <cassert>
+#include <span>
 
 namespace Rodin::PETSc::Assembly
 {
@@ -83,6 +84,26 @@ namespace Rodin::PETSc::Assembly
       explicit MatrixSetup(::Mat matrix)
         : m_matrix(matrix)
       {}
+
+      /**
+       * @brief Reserves a square sequential AIJ matrix before its first assembly.
+       *
+       * Call only on a fresh matrix. The following prepare() on the same layout
+       * retains this allocation. Include every structural entry, even zeros
+       * and the diagonal needed by essential boundary conditions.
+       * @param rows Upper bounds on structural nonzeros in each row.
+       */
+      void reserveSequential(std::span<const PetscInt> rows) const
+      {
+        const auto n = static_cast<PetscInt>(rows.size());
+        PetscErrorCode ierr = MatSetSizes(m_matrix, n, n, n, n);
+        assert(ierr == PETSC_SUCCESS);
+        ierr = MatSetType(m_matrix, MATSEQAIJ);
+        assert(ierr == PETSC_SUCCESS);
+        ierr = MatSeqAIJSetPreallocation(m_matrix, 0, rows.data());
+        assert(ierr == PETSC_SUCCESS);
+        (void)ierr;
+      }
 
       /**
        * @brief Prepares the matrix for a fresh assembly pass.

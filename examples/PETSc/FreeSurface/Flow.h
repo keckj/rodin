@@ -63,7 +63,8 @@ namespace FreeSurface
       Real viscous, streamline, contactWork, contactEnergy;
       Real fluidPressure, transport, dilation, outflow;
       Real drag, jump, lift, transient, gravityWork, tensionWork;
-      size_t iterations;
+      size_t iterations, meshIterations;
+      Real meshAssembly, meshSolve, assembly, solve;
     };
 
     Fluid water, air; ///< {0, 0} for air gives ambient traction.
@@ -89,11 +90,11 @@ namespace FreeSurface
 
     /**
      * @brief Fluid stage on the predicted mesh or coupled stage before material motion.
-     * @param mesh Triangles with independent pressure traces.
+     * @param mesh Simplices with independent pressure traces.
      * @param velocity Fluid P1 velocity, replaced by its endpoint value.
      * @param dt Step length.
      * @param body Material labels, coefficients and skin condition. Null selects the fluid-only step.
-     * @returns Step diagnostics and work per unit depth.
+     * @returns Step diagnostics and work (per unit depth in 2D).
      */
     Step advance(MMG::Mesh& mesh, MMG::VectorGridFunction& velocity, Real dt,
       const Rubber* body = nullptr) const;

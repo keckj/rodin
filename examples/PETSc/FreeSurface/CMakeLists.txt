@@ -1,7 +1,11 @@
-add_library(FreeSurfaceFlow STATIC Flow.cpp)
+add_library(FreeSurfaceFlow STATIC Flow.cpp Tetrahedron.cpp)
 target_link_libraries(FreeSurfaceFlow PUBLIC
   Rodin::Math Rodin::Solver Rodin::Geometry Rodin::Variational Rodin::MMG Rodin::PETSc)
 add_executable(PETSc_FreeSurface FreeSurface.cpp)
 target_link_libraries(PETSc_FreeSurface PRIVATE FreeSurfaceFlow)
 add_executable(PETSc_Disk Disk.cpp Pool.cpp)
 target_link_libraries(PETSc_Disk PRIVATE FreeSurfaceFlow)
+add_executable(PETSc_Ball Ball.cpp)
+target_link_libraries(PETSc_Ball PRIVATE FreeSurfaceFlow)
+add_executable(PETSc_Immersed Immersed.cpp)
+target_link_libraries(PETSc_Immersed PRIVATE FreeSurfaceFlow)
