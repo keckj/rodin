@@ -52,8 +52,9 @@ namespace FreeSurface
        * @param film Unresolved film length.
        * @param level Initial height of the pool.
        * @param floating Prescribe equilibrium immersion instead of a gap.
+       * @param ambient No resolved gas velocity outside the water.
        */
-      Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating);
+      Pool(MMG::Mesh&& base, Real h, Real film, Real level, bool floating, bool ambient);
 
       /**
        * @param old Last solution, displaced by the ALE step.
@@ -73,6 +74,7 @@ namespace FreeSurface
       SpatialPoint m_lower = {0, 0}, m_upper = {0, 0};
       std::vector<Real> m_phi;
       IndexSet m_skin;
+      bool m_ambient;
 
       void protect();
       void adapt();

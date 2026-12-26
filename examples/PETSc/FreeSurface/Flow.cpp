@@ -374,7 +374,7 @@ namespace FreeSurface
       pressure(Air, pa, qa);
     if (body)
     {
-      if (!closed && !body->tow)
+      if (!closed && (!body->tow || body->rigid))
         form = form + Integral(gauge, mean);
       form = form + (dt / 2) * Integral(rho * transport, streamline);
     }
@@ -536,7 +536,10 @@ namespace FreeSurface
     {
       // Identify every vertical material velocity with one trace unknown.
       // Its test row sums the material inertia, weight and fluid reactions.
-      pinned.erase(translation);
+      if (body->tow)
+        pinned[translation] = *body->tow;
+      else
+        pinned.erase(translation);
       DirichletBCBase<Real>::IdentifiedDOFs rigid;
       Quadratic verticalMode(S);
       verticalMode = VectorFunction(up);
@@ -618,13 +621,13 @@ namespace FreeSurface
     form = form + Fixed(u, Zero(d), dry) + Fixed(U, Zero(d), exterior) +
       Fixed(trace, Zero(d + 1), pinned) + Fixed(p, Zero(d + 1), inactive);
     // A prescribed material trace leaves the solid pressure constant free.
-    if (closed || body->tow)
+    if (closed || (body->tow && !body->rigid))
     {
       form =
         form + Integral(gauge, q.x()).over(Solid) + Integral(p.x(), mean).over(Solid);
     }
 
-    const Real G = body->shear, factor = body->variance;
+    const Real G = body->shear, factor = Rubber::variance;
     const auto A = Jacobian(body->position);
     RealFunction mass = [&](const Point& x) {
       return body->material.density * map(x).determinant();
@@ -832,6 +835,34 @@ namespace FreeSurface
           body->slip ? std::abs(t.x() * jump.y() - t.y() * jump.x()) / t.norm()
                      : jump.norm());
       }
+    }
+    if (body->trace)
+    {
+      // Each block precedes mesh motion. Read the solved field without
+      // reopening its PETSc vector for assembly.
+      const auto& pressure = std::as_const(pw.getSolution());
+      auto& out = *body->trace;
+      for (auto e = mesh.getFace(); e; ++e)
+      {
+        const auto tag = e->getAttribute();
+        if (tag != Interface && tag != Contact && tag != Skin)
+          continue;
+        const auto& star = mesh.getConnectivity().getIncidence({1, 2}, e->getIndex());
+        if (std::ranges::none_of(star,
+              [&](Index j) { return mesh.getAttribute(2, j) == Water; }))
+          continue;
+        out << *tag;
+        for (Index i : e->getVertices())
+        {
+          const auto x = mesh.getVertexCoordinates(i);
+          const auto& f = V.getDOFs(0, i);
+          out << ',' << x.x() << ',' << x.y() << ','
+              << pressure[Q.getDOFs(0, i)[0]]
+              << ',' << stage[f[0]] << ',' << stage[f[1]];
+        }
+        out << '\n';
+      }
+      out << std::endl;
     }
     MMG::RealGridFunction skinTest(Q);
     skinTest = 0.;

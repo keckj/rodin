@@ -1,0 +1,735 @@
+/*
+ * Distributed under the Boost Software License, Version 1.0.
+ * (See accompanying file LICENSE or copy at https://www.boost.org/LICENSE_1_0.txt)
+ */
+
+#include <boost/geometry.hpp>
+#include <boost/geometry/index/rtree.hpp>
+#include <fstream>
+#include <iomanip>
+#include <random>
+#include "Entry.h"
+
+namespace FreeSurface
+{
+  namespace bg = boost::geometry;
+  namespace bi = bg::index;
+  using Point3 = bg::model::point<Real, 3, bg::cs::cartesian>;
+  using Box3 = bg::model::box<Point3>;
+  using Tree = bi::rtree<std::pair<Box3, Index>, bi::quadratic<16>>;
+
+  /// @returns A Cartesian point with coordinates @p x.
+  static Point3 point(const Vec& x)
+  {
+    return {x[0], x[1], x[2]};
+  }
+
+  /// @returns Bounding boxes of @p elements in @p x, enlarged by @p pad.
+  static Tree boxes(const Points& x, const auto& elements, Real pad = 0)
+  {
+    std::vector<Tree::value_type> entries;
+    for (const auto& t : elements)
+    {
+      Vec a = x[t[0]], b = a;
+      for (Index i : t)
+      {
+        a = a.cwiseMin(x[i]);
+        b = b.cwiseMax(x[i]);
+      }
+      entries.emplace_back(
+        Box3(point(a - Vec::Constant(pad)), point(b + Vec::Constant(pad))),
+        entries.size());
+    }
+    return Tree(entries.begin(), entries.end());
+  }
+
+  void checkSkin(const Body& ball, const Field& X)
+  {
+    Points x;
+    for (Index i = 0; i < X.cols(); ++i)
+    {
+      if (!(X(1, i) >= 0))
+        Alert::Exception() << "Crossed the reflection plane." << Alert::Raise;
+      x.push_back(X.col(i));
+    }
+    const Tree tree = boxes(x, ball.skin);
+    const auto pierces = [&](Tri s, Tri t) {
+      const Vec a = x[t[0]], e = x[t[1]] - a, f = x[t[2]] - a;
+      for (Index k = 0; k < 3; ++k)
+      {
+        const Vec v = x[s[(k + 1) % 3]] - x[s[k]], w = x[s[k]] - a;
+        const Vec h = v.cross(f), g = w.cross(e);
+        const Real d = e.dot(h);
+        if (!d)
+          continue;
+        const Real u = w.dot(h) / d, r = v.dot(g) / d, l = f.dot(g) / d;
+        if (u > 0 && r > 0 && u + r < 1 && l > 0 && l < 1)
+          return true;
+      }
+      return false;
+    };
+    for (const auto& [box, i] : tree)
+    {
+      for (auto it = tree.qbegin(bi::intersects(box)); it != tree.qend(); ++it)
+      {
+        const Index j = it->second;
+        if (i >= j)
+          continue;
+        const auto s = ball.skin[i], t = ball.skin[j];
+        if (std::ranges::any_of(
+              s, [&](Index k) { return std::ranges::find(t, k) != t.end(); }))
+          continue;
+        if (pierces(s, t) || pierces(t, s))
+          Alert::Exception() << "Skin piercing " << i << " / " << j << Alert::Raise;
+      }
+    }
+  }
+
+  void Basin::generate()
+  {
+    // TetGen runs separately on the exterior PLC. Keep each triangular facet.
+    const Index n = x.size();
+    IndexMap<Index> skin;
+    IndexVector ids;
+    for (const Tri& s : body.skin)
+    {
+      for (Index i : s)
+      {
+        if (!skin.count(i))
+        {
+          skin.emplace(i, ids.size());
+          ids.push_back(i);
+        }
+      }
+    }
+    const Index base = ids.size();
+    Vec centre = Vec::Zero();
+    for (Index i : ids)
+      centre += x[i];
+    centre /= base;
+    centre.y() = 0;
+    for (Index j = 0; j < 8; ++j)
+    {
+      Vec p;
+      for (Index k = 0; k < 3; ++k)
+        p[k] = j & (1 << k) ? high[k] : low[k];
+      ids.push_back(x.size());
+      x.push_back(p);
+    }
+    // Anchor the far walls with a coarse grid independent of ball motion.
+    constexpr Real pitch = 2;
+    const Vec m = ((high - low) / pitch).array().ceil().matrix();
+    for (Index i = 0; i <= m[0]; ++i)
+    {
+      for (Index j = 0; j <= m[1]; ++j)
+      {
+        for (Index k = 0; k <= m[2]; ++k)
+        {
+          const Index walls =
+            (i == 0 || i == m[0]) + (j == 0 || j == m[1]) + (k == 0 || k == m[2]);
+          if (walls == 3 || !walls || (walls == 1 && !j))
+            continue;
+          ids.push_back(x.size());
+          x.push_back(low + (high - low).cwiseProduct(Vec(i, j, k).cwiseQuotient(m)));
+        }
+      }
+    }
+    const Tree boundary = boxes(x, body.skin);
+    // Stagger the bulk sites to break cospherical grid degeneracies.
+    std::mt19937 engine(fits);
+    std::uniform_real_distribution<Real> jitter(-0.15, 0.15);
+    const auto axis = [&](Index j) {
+      std::vector<Real> grid{centre[j]};
+      for (Real sign : {-1., 1.})
+      {
+        Real r = 0;
+        while (true)
+        {
+          r += h + std::max(Real(0), r - 1) / 2;
+          const Real u = centre[j] + sign * r;
+          if (u < low[j] + h / 2 || u > high[j] - h / 2)
+            break;
+          grid.push_back(u);
+        }
+      }
+      return grid;
+    };
+    auto a = axis(0), b = axis(1), c = axis(2);
+    for (Real i : a)
+    {
+      for (Real j : b)
+      {
+        for (Real k : c)
+        {
+          Vec p(i + h * jitter(engine), j == 0 ? 0 : j + h * jitter(engine),
+            k + h * jitter(engine));
+          const Vec d = Vec::Constant(h / 3);
+          if (boundary.qbegin(bi::intersects(Box3(point(p - d), point(p + d)))) !=
+            boundary.qend())
+            continue;
+          ids.push_back(x.size());
+          x.push_back(p);
+        }
+      }
+    }
+    std::ofstream out("pool.poly");
+    out << std::setprecision(17) << ids.size() << " 3 0 0\n";
+    for (Index i = 0; i < ids.size(); ++i)
+      out << i << ' ' << x[ids[i]].transpose() << '\n';
+    out << body.skin.size() << " 0\n";
+    for (const Tri& s : body.skin)
+    {
+      out << "1\n3 " << skin.at(s[0]) << ' ' << skin.at(s[1]) << ' ' << skin.at(s[2])
+          << '\n';
+    }
+    out << "0\n0\n";
+    out.close();
+    if (std::system("timeout 5 tetgen -pcYQz pool.poly > tetgen.log 2>&1") != 0)
+      Alert::Exception() << "Exterior tetrahedralization failed." << Alert::Raise;
+    std::ifstream nodes("pool.1.node"), cells("pool.1.ele");
+    Index count, dim, attr, marker;
+    if (!(nodes >> count >> dim >> attr >> marker) || attr || count < ids.size())
+      Alert::Exception() << "Unexpected exterior node list." << Alert::Raise;
+    for (Index j = 0; j < count; ++j)
+    {
+      Vec p;
+      Index i, tag;
+      if (!(nodes >> i >> p[0] >> p[1] >> p[2]) || i != j || (marker && !(nodes >> tag)))
+        Alert::Exception() << "Invalid exterior point." << Alert::Raise;
+      if (j < ids.size())
+      {
+        if ((x[ids[j]] - p).norm() > 1.e-12)
+          Alert::Exception() << "Exterior point reordered." << Alert::Raise;
+      }
+      else
+      {
+        ids.push_back(x.size());
+        x.push_back(p);
+      }
+    }
+    // With -c the hull is filled on both sides. Flood the exterior from
+    // the box corner without crossing a material facet.
+    if (!(cells >> count >> dim >> attr) || dim != 4)
+      Alert::Exception() << "Invalid exterior grid." << Alert::Raise;
+    std::vector<Tet> all(count);
+    UnorderedMap<Tri, Index> face;
+    std::vector<IndexVector> adjacent(count);
+    std::vector<bool> outside(count);
+    IndexVector stack;
+    for (Tri s : body.skin)
+    {
+      std::sort(s.begin(), s.end());
+      face.emplace(s, count);
+    }
+    for (Index i = 0; i < count; ++i)
+    {
+      Index id;
+      if (!(cells >> id) || id != i)
+        Alert::Exception() << "Invalid exterior cell." << Alert::Raise;
+      Tet& t = all[i];
+      for (Index& k : t)
+      {
+        if (!(cells >> k))
+          Alert::Exception() << "Incomplete exterior cell." << Alert::Raise;
+        k = ids.at(k);
+        if (k == n)
+          stack.push_back(i);
+      }
+      cells.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+      for (Index j = 0; j < 4; ++j)
+      {
+        Tri s{t[j], t[(j + 1) % 4], t[(j + 2) % 4]};
+        std::sort(s.begin(), s.end());
+        auto [it, inserted] = face.emplace(s, i);
+        if (!inserted && it->second != count)
+        {
+          adjacent[i].push_back(it->second);
+          adjacent[it->second].push_back(i);
+        }
+      }
+    }
+    background.clear();
+    while (!stack.empty())
+    {
+      const Index i = stack.back();
+      stack.pop_back();
+      if (outside[i])
+        continue;
+      outside[i] = true;
+      background.push_back(all[i]);
+      for (Index j : adjacent[i])
+        stack.push_back(j);
+    }
+    // Check the exterior against the actual, unsplit material facets.
+    for (const Tet& t : background)
+    {
+      for (Index j = 0; j < 4; ++j)
+      {
+        Tri s{t[j], t[(j + 1) % 4], t[(j + 2) % 4]};
+        if (s[0] >= n || s[1] >= n || s[2] >= n)
+          continue;
+        std::sort(s.begin(), s.end());
+        auto it = face.find(s);
+        if (it != face.end() && it->second == count)
+          face.erase(it);
+      }
+    }
+    for (Tri s : body.skin)
+    {
+      std::sort(s.begin(), s.end());
+      if (face.count(s))
+        Alert::Exception() << "Lost a skin triangle." << Alert::Raise;
+    }
+    IndexVector image(x.size());
+    for (const Tet& t : background)
+    {
+      for (Index i : t)
+        image[i] = 1;
+    }
+    Index size = n;
+    for (Index i = n; i < x.size(); ++i)
+    {
+      if (image[i])
+      {
+        image[i] = size;
+        x[size++] = x[i];
+      }
+    }
+    x.resize(size);
+    for (Tet& t : background)
+    {
+      for (Index& i : t)
+      {
+        if (i >= n)
+          i = image[i];
+      }
+    }
+    anchor = x;
+    ++fits;
+  }
+
+  /// @returns Negative volume fraction for the four affine values @p d.
+  static Real fraction(std::array<Real, 4> d)
+  {
+    std::sort(d.begin(), d.end());
+    const auto [a, b, c, e] = d;
+    if (a >= 0)
+      return 0;
+    if (e <= 0)
+      return 1;
+    if (b >= 0)
+      return (-a / (b - a)) * (-a / (c - a)) * (-a / (e - a));
+    if (c <= 0)
+      return 1 - (e / (e - a)) * (e / (e - b)) * (e / (e - c));
+    const Real u = a / (a - c), v = a / (a - e), w = b / (b - c), z = b / (b - e);
+    return u * v + (1 - u) * w * v + (1 - v) * w * z;
+  }
+
+  Basin::Basin(const Body& solid, const Field& X, Real spacing, Real offset, Vec a, Vec b)
+    : body(solid),
+      h(spacing),
+      film(offset),
+      low(a),
+      high(b),
+      volume(-a.z() * (b.x() - a.x()) * (b.y() - a.y())),
+      scale(1),
+      raw(0),
+      transfer(0),
+      fits(0)
+  {
+    for (Index i = 0; i < X.cols(); ++i)
+      x.push_back(X.col(i));
+    generate();
+    for (const auto& t : body.cells)
+    {
+      const auto [i, j, k, l] = t;
+      volume -= edges(x, t).determinant() *
+        fraction({x[i].z(), x[j].z(), x[k].z(), x[l].z()}) / 6;
+    }
+    phi.resize(x.size());
+    for (Index i = 0; i < x.size(); ++i)
+      phi[i] = x[i].z();
+    cut();
+    velocity = Field::Zero(3, x.size());
+  }
+
+  void Basin::cut()
+  {
+    constexpr Real tolerance =
+      1.e-13 / (radius * radius * radius); // Q3a volume tolerance.
+    const Index n = x.size();
+    Vector d = phi;
+    std::vector<Real> volumes;
+    Real total = 0;
+    for (const auto& t : background)
+    {
+      const Real v = edges(x, t).determinant() / 6;
+      if (!(v > 0))
+        Alert::Exception() << "Nonpositive background." << Alert::Raise;
+      volumes.push_back(v);
+      total += v;
+    }
+    for (const auto& t : body.cells)
+      total += edges(x, t).determinant() / 6;
+    if (std::abs(total - (high - low).prod()) > tolerance)
+      Alert::Exception() << "Open exterior, volume " << total << Alert::Raise;
+    IndexSet skin;
+    for (const auto& s : body.skin)
+    {
+      for (Index i : s)
+        skin.insert(i);
+    }
+    for (Index i : skin)
+      d[i] -= film;
+    // Snap near-zero samples before root finding. They stay zero throughout
+    // this fit. Repeat if a shifted sample would round onto an endpoint.
+    constexpr Real snap = 0.01; // In local pitches, protects tiny child cells.
+    constexpr Index limit = 64; // Enough halvings for double precision.
+    shift = 0;
+    for (Index pass = 0; pass <= n; ++pass)
+    {
+      for (Real& v : d)
+      {
+        if (std::abs(v) < snap * h)
+          v = 0;
+      }
+      const auto error = [&](Real delta) {
+        const auto f = [&](Index i) { return d[i] == 0 ? 0 : d[i] + delta; };
+        Real sum = 0;
+        for (Index i = 0; i < background.size(); ++i)
+        {
+          const auto [a, b, c, e] = background[i];
+          if (f(a) >= 0 && f(b) >= 0 && f(c) >= 0 && f(e) >= 0)
+            continue;
+          if (f(a) <= 0 && f(b) <= 0 && f(c) <= 0 && f(e) <= 0)
+            sum += volumes[i];
+          else
+            sum += volumes[i] * fraction({f(a), f(b), f(c), f(e)});
+        }
+        return sum - volume;
+      };
+      Real lo = -d.maxCoeff(), hi = -d.minCoeff(), delta = 0;
+      for (Index i = 0; i < limit; ++i)
+      {
+        const Real e = error(delta);
+        if (std::abs(e) < tolerance / 2)
+          break;
+        (e > 0 ? lo : hi) = delta;
+        delta = (lo + hi) / 2;
+      }
+      shift += delta;
+      bool done = true;
+      for (Real& v : d)
+      {
+        if (v != 0)
+        {
+          v += delta;
+          done &= std::abs(v) >= snap * h;
+        }
+      }
+      if (done)
+        break;
+    }
+    phi.array() += shift;
+    wet.clear();
+    dry.clear();
+    contact.clear();
+    surface.clear();
+    trace.clear();
+    using Edge = std::array<Index, 2>;
+    UnorderedMap<Edge, Index> intersections;
+    std::vector<Trace> parent;
+    // Successive edge bisection in lexicographic order induces the same
+    // diagonals on both sides of each face, including a cut material face.
+    const auto split = [&]<size_t N>(std::array<Index, N> t, auto emit) {
+      auto order = t;
+      std::sort(order.begin(), order.end());
+      std::array<std::array<Index, N>, 8> parts{t};
+      Index size = 1;
+      for (Index a = 0; a < N; ++a)
+      {
+        for (Index b = a + 1; b < N; ++b)
+        {
+          const Index i = order[a], j = order[b];
+          if (d[i] * d[j] >= 0)
+            continue;
+          auto [it, fresh] = intersections.emplace(Edge{i, j}, x.size());
+          if (fresh)
+          {
+            const Real r = d[i] / (d[i] - d[j]);
+            parent.push_back({x.size(), i, j, r, Vec::Zero()});
+            x.push_back((1 - r) * x[i] + r * x[j]);
+          }
+          const Index end = size;
+          for (Index k = 0; k < end; ++k)
+          {
+            auto& s = parts[k];
+            const auto u = std::ranges::find(s, i), v = std::ranges::find(s, j);
+            if (u == s.end() || v == s.end())
+              continue;
+            parts[size] = s;
+            parts[size++][u - s.begin()] = it->second;
+            *v = it->second;
+          }
+        }
+      }
+      for (Index k = 0; k < size; ++k)
+      {
+        const auto& s = parts[k];
+        emit(s, std::ranges::any_of(s, [&](Index i) { return i < n && d[i] < 0; }));
+      }
+    };
+    minimum = std::numeric_limits<Real>::max();
+    depth = 0;
+    for (const auto& t : background)
+    {
+      split(t, [&](Tet s, bool water) {
+        const Real jac = edges(x, s).determinant();
+        if (!(jac > 0))
+          Alert::Exception() << "Nonpositive cut determinant " << jac << Alert::Raise;
+        minimum = std::min(minimum, jac);
+        (water ? wet : dry).push_back(s);
+        if (!water)
+          return;
+        Tri f;
+        Index count = 0;
+        for (Index i : s)
+        {
+          if (i >= n || d[i] == 0)
+            f[count++] = i;
+        }
+        if (count == 3)
+        {
+          surface.push_back(f);
+          for (Index i : f)
+            depth = std::max(depth, -x[i].z());
+        }
+      });
+    }
+    mass = Vector::Zero(x.size());
+    for (const auto& t : wet)
+    {
+      const Real m = rho * edges(x, t).determinant() / 24;
+      for (Index i : t)
+        mass[i] += m;
+    }
+    if (std::abs(mass.sum() / rho - volume) > tolerance)
+      Alert::Exception() << "Water volume defect." << Alert::Raise;
+    area = width = 0;
+    IndexMap<Vec> normal;
+    for (const auto& s : body.skin)
+    {
+      split(s, [&](Tri t, bool water) {
+        if (!water)
+          return;
+        contact.push_back(t);
+        const Vec a = (x[t[1]] - x[t[0]]).cross(x[t[2]] - x[t[0]]) / 2;
+        for (Index i : t)
+          normal.try_emplace(i, Vec::Zero()).first->second += a;
+        area += a.norm();
+        width += std::abs(a.z());
+      });
+    }
+    cuts.clear();
+    for (const auto& l : parent)
+    {
+      if (skin.count(l.i) && skin.count(l.j))
+        cuts.push_back(l);
+    }
+    IndexSet active;
+    for (const Tri& s : contact)
+    {
+      for (Index i : s)
+      {
+        if (!active.insert(i).second)
+          continue;
+        Trace l = i < n ? Trace{i, i, i, 0, Vec::Zero()} : parent.at(i - n);
+        l.normal = normal.at(i);
+        if (x[i].y() == 0)
+          l.normal.y() = 0;
+        if (!(l.normal.squaredNorm() > 0 && mass[i] > 0))
+          Alert::Exception() << "Degenerate wet trace." << Alert::Raise;
+        l.normal.normalize();
+        trace.push_back(l);
+      }
+    }
+  }
+
+  /// @returns The barycentric interpolant at @p p in @p grid, from @p cells with coordinates @p x and coefficients @p value, or empty outside.
+  template <class T>
+  static Optional<T> sample(const Tree& grid, const std::vector<Tet>& cells,
+    const Points& x, const Vec& p, const auto& value)
+  {
+    constexpr Real eps = 1.e-10; // Allow roundoff on shared facets.
+    for (auto it = grid.qbegin(bi::intersects(point(p))); it != grid.qend(); ++it)
+    {
+      const auto& t = cells[it->second];
+      const Vec r = edges(x, t).inverse() * (p - x[t[0]]);
+      if (r.minCoeff() < -eps || r.sum() > 1 + eps)
+        continue;
+      T v = (1 - r.sum()) * value(t[0]);
+      for (Index i = 0; i < 3; ++i)
+        v += r[i] * value(t[i + 1]);
+      return v;
+    }
+    return {};
+  }
+
+  /// @returns Velocity at the closest point of the old surface @p faces in @p mesh to @p p, using @p tree for lower bounds.
+  static Vec closest(
+    const Basin& mesh, const std::vector<Tri>& faces, const Tree& tree, const Vec& p)
+  {
+    Real best = std::numeric_limits<Real>::infinity();
+    Vec u = Vec::Zero();
+    const Point3 q = point(p);
+    for (auto it = tree.qbegin(bi::nearest(q, tree.size())); it != tree.qend(); ++it)
+    {
+      if (bg::comparable_distance(q, it->first) > best)
+        break;
+      const auto [i, j, k] = faces[it->second];
+      const Vec a = mesh.x[i], b = mesh.x[j] - a, c = mesh.x[k] - a, d = p - a;
+      const Vec n = b.cross(c);
+      const auto test = [&](Real s, Real t) {
+        const Real dist = (d - s * b - t * c).squaredNorm();
+        if (dist < best)
+        {
+          best = dist;
+          u = (1 - s - t) * mesh.velocity.col(i) + s * mesh.velocity.col(j) +
+            t * mesh.velocity.col(k);
+        }
+      };
+      const Real s = d.cross(c).dot(n) / n.squaredNorm(),
+                 t = b.cross(d).dot(n) / n.squaredNorm();
+      if (s >= 0 && t >= 0 && s + t <= 1)
+        test(s, t);
+      else
+      {
+        const auto along = [](const Vec& r, const Vec& v) {
+          return std::clamp(r.dot(v) / v.squaredNorm(), Real(0), Real(1));
+        };
+        test(along(d, b), 0);
+        test(0, along(d, c));
+        const Real r = along(d - b, c - b);
+        test(1 - r, r);
+      }
+    }
+    return u;
+  }
+
+  void Basin::move(const Field& X, Real dt)
+  {
+    Basin old = *this;
+    x.resize(phi.size());
+    bool rebuild = false;
+    for (Index i = 0; i < X.cols(); ++i)
+    {
+      x[i] = X.col(i);
+      if ((x[i] - anchor[i]).norm() > h / 3)
+        rebuild = true;
+    }
+    for (const auto& t : background)
+    {
+      // Replace the exterior before accepting more than a fourfold compression.
+      if (edges(x, t).determinant() < edges(anchor, t).determinant() / 4)
+      {
+        rebuild = true;
+        break;
+      }
+    }
+    if (rebuild)
+    {
+      x.resize(X.cols());
+      generate();
+    }
+    constexpr Real pad = 1.e-12; // In radii, for samples on box faces.
+    old.background.insert(old.background.end(), body.cells.begin(), body.cells.end());
+    const Tree grid = boxes(old.x, old.background, pad);
+    const Tree free = boxes(old.x, old.surface), water = boxes(old.x, old.wet, pad);
+    const auto clamp = [&](Vec p) -> Vec {
+      p.y() = std::abs(p.y());
+      return p.cwiseMax(low).cwiseMin(high);
+    };
+    const auto level = [&](const Vec& p) {
+      auto a =
+        sample<Real>(grid, old.background, old.x, p, [&](Index j) { return old.phi[j]; });
+      if (!a)
+        Alert::Exception() << "Scalar sample outside " << p.transpose() << Alert::Raise;
+      return *a;
+    };
+    const auto fluid = [&](const Vec& p) {
+      return sample<Vec>(
+        water, old.wet, old.x, p, [&](Index j) { return old.velocity.col(j); });
+    };
+    // The material interior is part of the level-set background only.
+    // Extend from the free surface there, even on the wet side of the skin.
+    phi.resize(x.size());
+    for (Index i = 0; i < x.size(); ++i)
+    {
+      const Vec p = x[i];
+      const Real a = rebuild || i < X.cols() ? level(p) : old.phi[i];
+      Vec u = Vec::Zero();
+      if (std::abs(a) < 3 * h && (i < X.cols() || a >= 0))
+        u = closest(old, old.surface, free, p);
+      else if (a < 0)
+      {
+        if (auto v = fluid(p))
+          u = *v;
+      }
+      phi[i] = u.squaredNorm() ? level(clamp(p - dt * u)) : a;
+    }
+    cut();
+    old.contact.insert(old.contact.end(), old.surface.begin(), old.surface.end());
+    const Tree wall = boxes(old.x, old.contact);
+    velocity = Field::Zero(3, x.size());
+    Field lift = velocity;
+    const Vec momentum = old.velocity * old.mass;
+    Vec mobile = Vec::Zero();
+    const auto extend = [&](const Vec& p) {
+      if (auto v = fluid(p))
+        return *v;
+      return closest(old, old.contact, wall, p);
+    };
+    for (Index i = 0; i < x.size(); ++i)
+    {
+      if (!mass[i])
+        continue;
+      const Vec u = extend(x[i]);
+      Vec q = x[i] - dt * u;
+      velocity.col(i) = extend(clamp(q));
+      if (q.y() < 0)
+        velocity(1, i) *= -1;
+      for (Index j = 0; j < 3; ++j)
+      {
+        if (x[i][j] == low[j] || x[i][j] == high[j])
+          velocity(j, i) = 0;
+        else
+          mobile[j] += mass[i];
+      }
+    }
+    // Orthogonal lift in the same lumped metric as the pressure projection.
+    // The reflected component has zero full-domain integral.
+    const Real budget = old.kinetic(old.velocity);
+    raw = kinetic(velocity) - budget;
+    const Vec current = velocity * mass;
+    for (Index i = 0; i < x.size(); ++i)
+    {
+      for (Index j : {0, 2})
+      {
+        if (mass[i] && x[i][j] != low[j] && x[i][j] != high[j])
+        {
+          lift(j, i) = momentum[j] / mobile[j];
+          velocity(j, i) -= current[j] / mobile[j];
+        }
+      }
+    }
+    const Real available = budget - kinetic(lift);
+    constexpr Real allowance =
+      1.e-11 / (shear * radius * radius * radius); // Q3a joule allowance.
+    if (available < -allowance)
+      Alert::Exception() << "Infeasible transfer." << Alert::Raise;
+    const Real k = kinetic(velocity);
+    scale = k > 0 ? std::sqrt(std::clamp(available / k, Real(0), Real(1))) : 1;
+    velocity = lift + scale * velocity;
+    transfer = kinetic(velocity) - budget;
+  }
+}

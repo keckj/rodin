@@ -14,9 +14,13 @@
  * wagner for a prescribed plunge and entry or skip for a free soft disk.
  * For Greenhow and Lin use half-slip or neutral-slip with outer radius
  * 0.584 / 0.055 and elapsed time from 0.295 s.
- * In other cases the excitation is a speed. An optional seventh number
- * weights the within-cell variance of F (default 4). Append -force to float
- * or stiff for periodic reconstruction and -slip last for tangential slip.
+ * Use wagner-graded-slip for a locally refined initial.mesh in MEDIT format
+ * with material cells and vertices first, tags Solid and Air, and n = R/h.
+ * In other cases the excitation is a speed. The optional seventh argument
+ * mu=value sets the dynamic solid viscosity in Pa s for entry or skip (default
+ * zero). Append -force to float or stiff for periodic reconstruction and -slip
+ * last for tangential slip. Each pool step writes a block to trace.csv with
+ * edge label and endpoint x,y,p,u,v on the mesh before displacement.
  * Pool impacts use ambient traction. Append -air before -slip to resolve gas.
  * Use the same KSP options as FreeSurface.cpp.
  */
@@ -95,6 +99,7 @@ namespace FreeSurface
             m_name == "entry" || m_name == "skip"),
           m_air(name.find("-air") != StringView::npos),
           m_forced(name.find("-force") != StringView::npos),
+          m_graded(name.find("-graded") != StringView::npos),
           m_benchmark(m_name == "zhao"),
           m_impact(m_name == "wall" || m_name == "cap" || m_name == "dry"),
           m_radius(m_cylinder ? 0.055
@@ -105,8 +110,9 @@ namespace FreeSurface
       {
         if ((m_air && !m_pool) || (m_forced && !m_float) || n < 2 ||
           (m_impact && n % 2) || ((m_tow || m_pool) ? outer <= 1 : outer != 0) ||
-          name.size() !=
-            m_name.size() + (m_air ? 4 : 0) + (m_slip ? 5 : 0) + (m_forced ? 6 : 0) ||
+          (m_graded && m_name != "wagner") ||
+          name.size() != m_name.size() + (m_air ? 4 : 0) + (m_slip ? 5 : 0) +
+              (m_forced ? 6 : 0) + (m_graded ? 7 : 0) ||
           !(m_pool || m_benchmark || m_impact || m_name == "mode" || m_tow ||
             m_name == "spin" || m_name == "triple"))
           Alert::Exception() << "Invalid disk experiment." << Alert::Raise;
@@ -116,22 +122,30 @@ namespace FreeSurface
        * @param dt Requested step in seconds.
        * @param end End time in seconds.
        * @param speed Velocity scale, angular speed for spin or film thickness in a pool.
-       * @param factor Weight on the deformation gradient variance.
+       * @param viscosity Dynamic viscosity of the soft disk in Pa s.
        */
-      void run(Real dt, Real end, Real speed, Real factor) const;
+      void run(Real dt, Real end, Real speed, Real viscosity) const;
 
     private:
       StringView m_name;
       size_t m_n;
       Real m_outer;
       bool m_slip, m_tow, m_float, m_cylinder, m_pool, m_air, m_forced;
-      bool m_benchmark, m_impact;
+      bool m_graded, m_benchmark, m_impact;
       Real m_radius;
       SpatialPoint m_center;
 
       /// @returns Fitted positively oriented triangles with cell and face labels.
       MMG::Mesh initial() const
       {
+        if (m_graded)
+        {
+          MMG::Mesh mesh;
+          mesh.load("initial.mesh", IO::FileFormat::MEDIT);
+          mesh.getConnectivity().compute(1, 2);
+          mesh.getConnectivity().compute(0, 2);
+          return mesh;
+        }
         const size_t n = m_n, count = 8 * n;
         const size_t layers = m_pool
           ? std::ceil(std::log(1 + (m_outer - 1) * n / 3) / std::log(4. / 3))
@@ -282,10 +296,15 @@ namespace FreeSurface
       }
   };
 
-  void Disk::run(Real dt, Real end, Real speed, Real factor) const
+  void Disk::run(Real dt, Real end, Real speed, Real viscosity) const
   {
-    if (!(dt > 0 && end > 0 && speed >= 0 && factor > 0))
-      Alert::Exception() << "Invalid step, duration or amplitude." << Alert::Raise;
+    if (!(dt > 0 && end > 0 && speed >= 0 && viscosity >= 0 &&
+          std::isfinite(viscosity)) ||
+      (viscosity && m_name != "skip" && m_name != "entry"))
+    {
+      Alert::Exception() << "Invalid step, duration, amplitude or viscosity."
+                         << Alert::Raise;
+    }
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
     auto cells = initial();
@@ -302,7 +321,7 @@ namespace FreeSurface
     if (m_pool)
     {
       pool = std::make_unique<Pool>(
-        std::move(cells), m_radius / m_n, film, -m_radius - gap0, m_float);
+        std::move(cells), m_radius / m_n, film, -m_radius - gap0, m_float, !m_float && !m_air);
     }
     auto state =
       pool ? pool->fit(nullptr, 0, false) : std::make_unique<DiskState>(std::move(cells));
@@ -344,9 +363,12 @@ namespace FreeSurface
     if (m_float)
       preload = std::array<Real, 2>{pool->height, m_outer * m_radius};
     const auto I = Math::SpatialMatrix<Real>::Identity(2, 2);
-    std::ofstream nodes, events;
+    std::ofstream nodes, events, trace;
     if (pool)
     {
+      trace.exceptions(std::ios::badbit | std::ios::failbit);
+      trace.open("trace.csv");
+      trace << std::setprecision(17);
       nodes.open("material.bin", std::ios::binary);
       events.open("events.csv");
       events << std::setprecision(17)
@@ -383,9 +405,10 @@ namespace FreeSurface
       if (wagner || cycle)
         tow = wagner ? -5. : (time <= end * 0.4 ? -0.25 : 0.25);
       const auto bodyOf = [&]() {
-        return Rubber{m_benchmark ? flow.water : Fluid{solidDensity, 0}, G,
+        return Rubber{m_benchmark ? flow.water : Fluid{solidDensity, viscosity}, G,
           state->reference, stiffness, state->position, state->material, m_slip, tow,
-          factor, preload, m_cylinder, pool ? &pool->cuts : nullptr};
+          preload, m_cylinder || wagner, pool ? &pool->cuts : nullptr,
+          pool ? &trace : nullptr};
       };
       Balance before, raw;
       Real water = 0;
@@ -521,7 +544,7 @@ namespace FreeSurface
           cy += w * position(x).y();
           stress = std::max(stress, G * (F * F.transpose() - I).norm());
           elastic += G * w *
-            (trace - 2 * J + (factor - 1) * (F - average).squaredNorm()) /
+            (trace - 2 * J + (Rubber::variance - 1) * (F - average).squaredNorm()) /
             (2 * body.material.density);
           variance += w * (J - 1) * (J - 1);
           cellArea += J * rule.getWeight(i) * x.getDistortion();
@@ -623,7 +646,7 @@ int main(int argc, char** argv)
   if (argc < 7)
   {
     std::cerr
-      << "Expected case n dt end excitation outerRadius [variance] and PETSc options.\n";
+      << "Expected case n dt end excitation outerRadius [mu=value] and PETSc options.\n";
     return EXIT_FAILURE;
   }
   auto ierr = PetscInitialize(&argc, &argv, nullptr, nullptr);
@@ -631,9 +654,18 @@ int main(int argc, char** argv)
   int result = EXIT_SUCCESS;
   try
   {
+    Rodin::Real viscosity = 0;
+    if (argc > 7 && argv[7][0] != '-')
+    {
+      const std::string option(argv[7]);
+      size_t count = 0;
+      if (option.starts_with("mu="))
+        viscosity = std::stod(option.substr(3), &count);
+      if (!count || count + 3 != option.size())
+        Rodin::Alert::Exception() << "Expected mu=value in Pa s." << Rodin::Alert::Raise;
+    }
     FreeSurface::Disk(argv[1], std::stoul(argv[2]), std::stod(argv[6]))
-      .run(std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]),
-        argc > 7 && argv[7][0] != '-' ? std::stod(argv[7]) : 4);
+      .run(std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), viscosity);
   }
   catch (const std::exception& e)
   {

@@ -48,11 +48,12 @@ namespace FreeSurface
     Quadratic& velocity;
     bool slip;
     Optional<Real> tow;
-    Real variance; ///< Weight on the within-cell variance of the deformation gradient.
+    static constexpr Real variance = 4; ///< Within-cell weight on the variance of F.
     Optional<std::array<Real, 2>>
       preload; ///< Hydrostatic reference level and open lid elevation.
-    bool rigid; ///< One free vertical velocity for the cylinder benchmark.
+    bool rigid; ///< A single vertical velocity, free or prescribed.
     const Crossings* cuts = nullptr; ///< Water entry with a sliding contact line.
+    std::ostream* trace = nullptr; ///< Wetted skin and free surface at the fluid stage.
   };
 
   struct Flow
