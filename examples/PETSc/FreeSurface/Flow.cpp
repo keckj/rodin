@@ -15,8 +15,8 @@ namespace FreeSurface
   namespace PET = Rodin::PETSc::Variational;
 
   /**
-   * @brief Homogeneous constraints on a subset of a trial field's DOFs.
-   * @tparam Trial Scalar or vector P1 trial function.
+   * @brief Prescribed values on a subset of a trial field's DOFs.
+   * @tparam Trial Scalar or vector trial function.
    * @tparam Value Corresponding zero function.
    */
   template <class Trial, class Value>
@@ -68,69 +68,114 @@ namespace FreeSurface
   };
 
   Flow::Step Flow::advance(
-    MMG::Mesh& mesh, MMG::VectorGridFunction& velocity, Real dt) const
+    MMG::Mesh& mesh, MMG::VectorGridFunction& velocity, Real dt, const Rubber* body) const
   {
     const auto& V = velocity.getFiniteElementSpace();
     const size_t d = mesh.getSpaceDimension();
+    if (body &&
+      (d != 2 || !(dt > 0 && body->shear > 0 && body->material.density > 0) ||
+        &body->reference.getFiniteElementSpace() != &V))
+    {
+      Alert::Exception() << "Expected a planar solid with positive coefficients."
+                         << Alert::Raise;
+    }
+
+    bool closed = true;
     IndexMap<Real> normal;
     for (auto face = mesh.getBoundary(); face; ++face)
     {
-      const size_t axis = face->getAttribute().value() - Wall;
-      assert(axis < d);
-      for (Index i : face->getVertices())
-        normal[V.getDOFs(0, i)[axis]] = 0;
-    }
-    PET::TrialFunction w(V);
-    PET::TestFunction z(V);
-    Problem extension(w, z);
-    RealFunction stiffness = [](const Point& x) {
-      return 1 / x.getPolytope().getMeasure();
-    };
-    extension = Integral(stiffness * Jacobian(w), Jacobian(z)) +
-      DirichletBC(w, velocity).on(Interface) + Fixed(w, Zero(d), normal);
-    Solver::KSP(extension).solve();
-
-    const auto& speed = w.getSolution();
-    // ||dt grad w||_2 <= ||dt grad w||_F < 1 protects every affine simplex.
-    constexpr Real maxStrain = 0.4;
-    const auto gradient = Jacobian(speed);
-    for (auto cell = mesh.getCell(); cell; ++cell)
-    {
-      const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
-      const Real strain = gradient(center).norm();
-      if (strain * dt > maxStrain)
-        dt = maxStrain / strain;
-    }
-    Step step{dt, 0, 0};
-    for (auto face = mesh.getFace(); face; ++face)
-    {
-      if (face->getAttribute() != Interface)
-        continue;
-      for (Index i : face->getVertices())
+      const auto tag = face->getAttribute().value();
+      if (tag == Skin || tag == Outlet)
       {
-        for (Index j : V.getDOFs(0, i))
+        closed = false;
+        continue;
+      }
+      if (tag < Wall || tag >= Wall + d)
+        Alert::Exception() << "Unknown boundary " << tag << Alert::Raise;
+      for (Index i : face->getVertices())
+        normal[V.getDOFs(0, i)[tag - Wall]] = 0;
+    }
+
+    Step step{};
+    MMG::VectorGridFunction speed(velocity);
+    auto fixed = normal;
+    if (body)
+    {
+      for (auto c = mesh.getCell(); c; ++c)
+      {
+        if (c->getAttribute() != Solid)
+          continue;
+        for (Index i : c->getVertices())
         {
-          step.interfaceError =
-            std::max(step.interfaceError, std::abs(speed[j] - velocity[j]));
+          const auto& S = body->velocity.getFiniteElementSpace();
+          for (size_t j = 0; j < d; ++j)
+            fixed[V.getDOFs(0, i)[j]] = body->velocity[S.getDOFs(0, i)[j]];
         }
       }
     }
-    // Compare the integrated mesh dilation with the actual new measures.
+    if (fixed.size() < V.getSize())
+    {
+      PET::TrialFunction w(V);
+      PET::TestFunction z(V);
+      Problem extension(w, z);
+      RealFunction stiffness = [](const Point& x) {
+        return 1 / x.getPolytope().getMeasure();
+      };
+      extension = Integral(stiffness * Jacobian(w), Jacobian(z)) +
+        DirichletBC(w, velocity).on(Interface) + Fixed(w, Zero(d), fixed);
+      Solver::KSP(extension).solve();
+      for (Index i = 0; i < V.getSize(); ++i)
+        speed[i] = w.getSolution()[i];
+      if (body)
+      {
+        // Material velocity at the skin, including when the fluid slips.
+        for (const auto& [i, value] : fixed)
+          speed[i] = value;
+      }
+    }
     const auto I = Math::SpatialMatrix<Real>::Identity(d, d);
-    Math::Vector<Real> expected(mesh.getCellCount());
-    for (auto cell = mesh.getCell(); cell; ++cell)
+    if (!body)
     {
-      const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
-      expected[cell->getIndex()] =
-        cell->getMeasure() * (I + dt * gradient(center)).determinant();
+      // ||dt grad w||_2 <= ||dt grad w||_F < 1 protects every affine simplex.
+      constexpr Real maxStrain = 0.4;
+      const auto gradient = Jacobian(speed);
+      for (auto cell = mesh.getCell(); cell; ++cell)
+      {
+        const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
+        const Real strain = gradient(center).norm();
+        if (strain * dt > maxStrain)
+          dt = maxStrain / strain;
+      }
+      for (auto face = mesh.getFace(); face; ++face)
+      {
+        if (face->getAttribute() != Interface)
+          continue;
+        for (Index i : face->getVertices())
+        {
+          for (Index j : V.getDOFs(0, i))
+          {
+            step.interfaceError =
+              std::max(step.interfaceError, std::abs(speed[j] - velocity[j]));
+          }
+        }
+      }
+      // Compare the integrated mesh dilation with the actual new measures.
+      Math::Vector<Real> expected(mesh.getCellCount());
+      for (auto cell = mesh.getCell(); cell; ++cell)
+      {
+        const Point center(*cell, Polytope::Traits(cell->getGeometry()).getCentroid());
+        expected[cell->getIndex()] =
+          cell->getMeasure() * (I + dt * gradient(center)).determinant();
+      }
+      mesh.displace(dt * speed);
+      for (auto cell = mesh.getCell(); cell; ++cell)
+      {
+        const Real ratio = cell->getMeasure() / expected[cell->getIndex()];
+        step.geometricError = std::max(step.geometricError, std::abs(ratio - 1));
+      }
     }
-    mesh.displace(dt * speed);
-    for (auto cell = mesh.getCell(); cell; ++cell)
-    {
-      const Real ratio = cell->getMeasure() / expected[cell->getIndex()];
-      step.geometricError = std::max(step.geometricError, std::abs(ratio - 1));
-    }
-
+    step.dt = dt;
+    const Real theta = body ? 0.5 : 1, interval = theta * dt;
     P1 Q(mesh);
     P0g constants(mesh);
     PET::TrialFunction u(V);
@@ -139,19 +184,27 @@ namespace FreeSurface
     PET::TestFunction v(V);
     PET::TestFunction qw(Q), qa(Q);
     PET::TestFunction mean(constants);
-    Problem flow(u, pw, pa, gauge, v, qw, qa, mean);
-
+    const auto& labels = body ? body->reference : velocity;
+    const auto map = Jacobian(labels);
     const auto material = [&](const Point& x) {
-      return fluid(x.getPolytope().getAttribute().value());
+      const auto tag = x.getPolytope().getAttribute().value();
+      if (tag == Solid && !body)
+        Alert::Exception() << "Solid cell without reference map." << Alert::Raise;
+      return tag == Solid ? body->material : fluid(tag);
     };
-    RealFunction rho = [&](const Point& x) { return material(x).density; };
-    RealFunction mu = [&](const Point& x) { return material(x).viscosity; };
+    RealFunction rho = [&](const Point& x) {
+      const Real density = material(x).density;
+      return x.getPolytope().getAttribute() == Solid ? 0. : density;
+    };
+    RealFunction mu = [&](const Point& x) {
+      return x.getPolytope().getAttribute() == Solid ? 0. : material(x).viscosity;
+    };
     Math::Vector<Real> acceleration = Math::Vector<Real>::Zero(d);
     acceleration[d - 1] = -gravity;
     const VectorFunction g(acceleration);
     const auto a = velocity - speed;
     const auto transport = Mult(Jacobian(u), a);
-    const auto load = (1 / dt) * velocity + g;
+    const auto load = (1 / interval) * velocity + g;
     // A common element time scale for the two residual tests.
     const auto streamline = Mult(Jacobian(v), a);
     RealFunction tau = [&](const Point& x) {
@@ -161,18 +214,29 @@ namespace FreeSurface
       const Point center(cell, Polytope::Traits(cell.getGeometry()).getCentroid());
       constexpr Real transient = 4, diffusion = 12, advection = 2;
       return 1 /
-        (transient / dt + diffusion * f.viscosity / (f.density * h2) +
-          advection * a(center).norm() / std::sqrt(h2));
+        (transient / interval + diffusion * f.viscosity / (f.density * h2) +
+          (body ? 0 : advection * a(center).norm() / std::sqrt(h2)));
     };
 
-    // The callable density has unknown order. Integrate both P1 mass
-    // terms to degree two, including the old field on the right.
     auto history = Integral(rho * load, v);
     history.setOrder(2);
-    auto form = (1 / dt) * Integral(rho * u, v) - history + Integral(rho * transport, v) +
+    auto form = (1 / interval) * Integral(rho * u, v) - history +
+      Integral(rho * transport, v) +
       Integral(mu * (Jacobian(u) + Transpose(Jacobian(u))), Jacobian(v)) +
       Fixed(u, Zero(d), normal);
-    // Independent traces. Remove pressure basis functions with empty support.
+    // Skew transport in a moving air layer, with ambient inflow at rest.
+    const BoundaryNormal outward(mesh);
+    RealFunction exitFlux = [&](const Point& x) {
+      return (air.density / 2) * std::max(Real(0), a(x).dot(outward(x)));
+    };
+    if (body && body->wallStiffness)
+    {
+      auto flux = BoundaryIntegral(exitFlux * u, v);
+      flux.setOrder(3);
+      form = form - 0.5 * Integral(rho * transport, v).over(Air) -
+        0.5 * Integral(rho * u, Mult(Jacobian(v), a)).over(Air) +
+        0.5 * Integral(rho * Trace(Jacobian(speed)) * u, v).over(Air) + flux.over(Outlet);
+    }
     const auto pressure = [&](Attribute phase, auto& p, auto& q) {
       IndexMap<Real> inactive;
       for (Index i = 0; i < mesh.getVertexCount(); ++i)
@@ -182,20 +246,34 @@ namespace FreeSurface
         if (std::none_of(star.begin(), star.end(), active))
           inactive[Q.getDOFs(0, i)[0]] = 0;
       }
-      form = form - Integral(p, Div(v)).over(phase) + Integral(Div(u), q).over(phase) +
-        Integral(gauge, q).over(phase) + Integral(p, mean).over(phase) +
-        Integral(tau * Grad(p), streamline).over(phase) +
-        Integral(tau / rho * Grad(p), Grad(q)).over(phase) +
-        Integral(tau * ((1 / dt) * u + transport), Grad(q)).over(phase) -
-        Integral(tau * load, Grad(q)).over(phase) + Fixed(p, Zero(), inactive);
+      if (inactive.size() != Q.getSize())
+      {
+        form = form - Integral(p, Div(v)).over(phase) + Integral(Div(u), q).over(phase);
+        if (closed)
+          form = form + Integral(gauge, q).over(phase) + Integral(p, mean).over(phase);
+        if (!body)
+          form = form + Integral(tau * Grad(p), streamline).over(phase);
+        form = form + Integral(tau / rho * Grad(p), Grad(q)).over(phase) +
+          Integral(tau * ((1 / interval) * u + transport), Grad(q)).over(phase) -
+          Integral(tau * load, Grad(q)).over(phase);
+      }
+      form = form + Fixed(p, Zero(), inactive);
     };
     pressure(Water, pw, qw);
     pressure(Air, pa, qa);
-    // Test the whole element momentum residual, including the pressure
-    // gradient above. Both the load and streamline test are affine.
-    auto forcing = Integral(tau * rho * load, streamline);
-    forcing.setOrder(2);
-    form = form + Integral(tau * rho * ((1 / dt) * u + transport), streamline) - forcing;
+    if (body)
+    {
+      if (!closed && !body->tow)
+        form = form + Integral(gauge, mean);
+      form = form + (dt / 2) * Integral(rho * transport, streamline);
+    }
+    else
+    {
+      auto forcing = Integral(tau * rho * load, streamline);
+      forcing.setOrder(2);
+      form = form + Integral(tau * rho * ((1 / interval) * u + transport), streamline) -
+        forcing;
+    }
     if (tension > 0)
     {
       // The mesh has already moved by dt U on the interface. Linearize
@@ -208,11 +286,323 @@ namespace FreeSurface
     }
     if (noSlipLids)
       form = form + DirichletBC(u, Zero(d)).on(Wall + d - 1);
-    flow = form;
-    Solver::KSP(flow).solve();
-    const auto& solution = u.getSolution();
+    if (!body)
+    {
+      Problem flow(u, pw, pa, gauge, v, qw, qa, mean);
+      flow = form;
+      Solver::KSP(flow).solve();
+      for (Index i = 0; i < V.getSize(); ++i)
+        velocity[i] = u.getSolution()[i];
+      return step;
+    }
+
+    const auto& S = body->velocity.getFiniteElementSpace();
+    P0<Math::SpatialVector<Real>, Mesh<Context::Local>> D(mesh, d + 1);
+    PET::TrialFunction U(S);
+    PET::TestFunction Z(S);
+    PET::TrialFunction p(D);
+    PET::TestFunction q(D);
+    VectorP1<Mesh<Context::Local>> T(mesh, d + 1);
+    PET::TrialFunction trace(T);
+    PET::TestFunction test(T);
+    Problem flow(u, pw, pa, U, p, trace, gauge, v, qw, qa, Z, q, test, mean);
+    IndexMap<Real> dry, exterior, inactive;
+    for (Index i = 0; i < S.getSize(); ++i)
+      exterior[i] = 0;
+    for (auto c = mesh.getCell(); c; ++c)
+    {
+      if (c->getAttribute() == Solid)
+      {
+        for (Index i : S.getDOFs(d, c->getIndex()))
+          exterior.erase(i);
+        for (Index i : V.getDOFs(d, c->getIndex()))
+          dry[i] = 0;
+      }
+      else
+      {
+        for (Index i : D.getDOFs(d, c->getIndex()))
+          inactive[i] = 0;
+      }
+    }
+    // The common trace has d material components and one tangential jump.
+    // Identification applies the transpose to the two virtual works.
+    IndexMap<Real> pinned;
+    for (Index i = 0; i < T.getSize(); ++i)
+      pinned[i] = 0;
+    FaceNormal n(mesh);
+    n.traceOf(Solid);
+    MMG::VectorGridFunction direction(V);
+    direction = Zero(d);
+    for (auto e = mesh.getFace(); e; ++e)
+    {
+      if (e->getAttribute() != Skin)
+        continue;
+      const Point x(*e, Polytope::Traits(e->getGeometry()).getCentroid());
+      const bool wet =
+        mesh.getConnectivity().getIncidence({1, 2}, e->getIndex()).size() == 2;
+      for (Index i : e->getVertices())
+      {
+        const auto& t = T.getDOFs(0, i);
+        const auto& f = V.getDOFs(0, i);
+        for (size_t j = 0; j < d; ++j)
+        {
+          dry.erase(f[j]);
+          if (body->tow)
+            pinned[t[j]] = j ? 0 : (*body->tow + speed[f[j]]) / 2;
+          else
+            pinned.erase(t[j]);
+        }
+        if (wet && body->slip)
+        {
+          pinned.erase(t[d]);
+          const auto normal = e->getMeasure() * n(x);
+          direction[f[0]] -= normal.y();
+          direction[f[1]] += normal.x();
+        }
+      }
+    }
+    const Math::SpatialMatrix<Real> base = Math::SpatialMatrix<Real>::Identity(d, d + 1);
+    const MatrixFunction shared(base);
+    MatrixFunction slide(d, d + 1, [&](const Point& x) {
+      auto P = base;
+      const auto t = direction(x);
+      if (t.norm() > 0)
+      {
+        for (size_t j = 0; j < d; ++j)
+          P(j, d) = t[j] / t.norm();
+      }
+      return P;
+    });
+    form = form + Fixed(u, Zero(d), dry) + Fixed(U, Zero(d), exterior) +
+      Fixed(trace, Zero(d + 1), pinned) + DirichletBC(U, shared * trace).on(Skin) +
+      DirichletBC(u, slide * trace).on(Skin) + Fixed(p, Zero(d + 1), inactive);
+    // A prescribed material trace leaves the solid pressure constant free.
+    if (closed || body->tow)
+    {
+      form =
+        form + Integral(gauge, q.x()).over(Solid) + Integral(p.x(), mean).over(Solid);
+    }
+
+    const Real G = body->shear;
+    const auto A = Jacobian(body->position);
+    RealFunction mass = [&](const Point& x) {
+      return body->material.density * map(x).determinant();
+    };
+    MatrixFunction metric(d, d, [&](const Point& x) {
+      const auto F = map(x).inverse();
+      return (F * F.transpose()) * map(x).determinant();
+    });
+    MatrixFunction stress(d, d, [&](const Point& x) {
+      const auto M = A(x);
+      // Vertex integration of |F|² multiplies the affine fluctuation
+      // about the cell mean by four. Keep the determinant integral exact.
+      const auto& cell = x.getPolytope();
+      const Point center(cell, Polytope::Traits(cell.getGeometry()).getCentroid());
+      return (4 * M - 3 * A(center)) * metric(x) - (M.trace() * I - M.transpose());
+    });
+    VectorFunction loadSolid(d, [&](const Point& x) -> Math::SpatialPoint {
+      auto target = body->velocity(x);
+      if (body->tow)
+        target[0] = (target[0] + *body->tow) / 2;
+      return target / interval + g(x);
+    });
+    auto inertia = Integral(mass * loadSolid, Z);
+    inertia.setOrder(4);
+    auto force0 = Integral(stress, Jacobian(Z));
+    force0.setOrder(2);
+    auto center = Integral(Jacobian(U) * metric, Jacobian(Z));
+    center.setOrder(1);
+    form = form + (1 / interval) * Integral(mass * U, Z).over(Solid) -
+      inertia.over(Solid) + G * force0.over(Solid) +
+      (interval * G) *
+        Integral(4 * Jacobian(U) * metric + Transpose(Jacobian(U)), Jacobian(Z))
+          .over(Solid) -
+      (3 * interval * G) * center.over(Solid) -
+      (interval * G) * Integral(Div(U), Div(Z)).over(Solid);
+    if (body->material.viscosity)
+    {
+      form = form +
+        body->material.viscosity *
+          Integral(Jacobian(U) + Transpose(Jacobian(U)), Jacobian(Z)).over(Solid);
+    }
+    MMG::VectorGridFunction stage(velocity);
+    Quadratic solid(body->velocity);
+    const auto gradient = Jacobian(stage);
+    const auto B = Jacobian(solid);
+    // A discontinuous linear pressure tests the three moments of det F.
+    VectorFunction basis(d + 1, [](const Point& x) -> Math::SpatialPoint {
+      const auto& r = x.getReferenceCoordinates();
+      return {1, r.x() - 1. / 3, r.y() - 1. / 3};
+    });
+    MatrixFunction C(d, d, [&](const Point& x) {
+      const auto M = A(x) + interval * B(x);
+      return M.trace() * I - M.transpose();
+    });
+    auto pressureForce = Integral(Dot(p, basis) * C, Jacobian(Z));
+    auto constraint = Integral(Dot(C, Jacobian(U)), Dot(basis, q));
+    pressureForce.setOrder(3);
+    constraint.setOrder(3);
+    form = form - pressureForce.over(Solid) + constraint.over(Solid);
+    const Math::Vector<Real> up = Math::Vector<Real>::Unit(d, 1);
+    const VectorFunction vertical(up);
+    // Integrate the wall potential on the material skin, using a secant
+    // across activation and release. A purely normal force permits slip.
+    const auto weight = [&](const Point& x) {
+      const auto& edge = x.getPolytope();
+      const auto& ids = edge.getVertices();
+      Math::SpatialPoint t{0, 0};
+      for (size_t j = 0; j < d; ++j)
+        t[j] = labels[V.getDOFs(0, ids[1])[j]] - labels[V.getDOFs(0, ids[0])[j]];
+      return *body->wallStiffness * t.norm() / edge.getMeasure();
+    };
+    const auto negative = [](Real y) { return std::min(y, Real(0)); };
+    RealFunction tangent = [&](const Point& x) {
+      const Real y = x.y(), h = dt * solid(x).y(), b = y + h;
+      if (y <= 0 && b <= 0)
+        return weight(x) / 2;
+      if (y >= 0 && b >= 0)
+        return Real(0);
+      const Real r = y / h;
+      return weight(x) * (b < 0 ? 1 - r * r : r * r) / 2;
+    };
+    RealFunction force = [&](const Point& x) {
+      const Real y = x.y(), h = dt * solid(x).y(), b = y + h;
+      if (y * b >= 0)
+        return weight(x) * negative(y);
+      return weight(x) * (negative(b) * negative(b) - negative(y) * negative(y)) /
+        (2 * h) -
+        tangent(x) * h;
+    };
+    // Update the area gradient and the contact set together.
+    constexpr size_t limit = 20;
+    constexpr Real relative = 1.e-8; // Stage tolerance relative to wave or flow speed.
+    for (;;)
+    {
+      auto system = form;
+      if (body->wallStiffness)
+      {
+        auto contact = FaceIntegral(force, Dot(vertical, Z));
+        contact.setOrder(2);
+        auto wall = FaceIntegral(tangent * Dot(vertical, U), Dot(vertical, Z));
+        wall.setOrder(2);
+        system = system + contact.over(Skin) + dt * wall.over(Skin);
+      }
+      flow = system;
+      Solver::KSP(flow).solve();
+      ++step.iterations;
+      Real change = 0, scale = std::sqrt(G / body->material.density);
+      const auto update = [&](auto& field, const auto& solution) {
+        for (Index i = 0; i < field.getFiniteElementSpace().getSize(); ++i)
+        {
+          const Real value = solution[i];
+          change = std::max(change, std::abs(value - field[i]));
+          scale = std::max(scale, std::abs(value));
+          field[i] = value;
+        }
+      };
+      update(stage, u.getSolution());
+      update(solid, U.getSolution());
+      if (change <= relative * scale)
+        break;
+      if (step.iterations == limit)
+      {
+        Alert::Exception() << "Unconverged stage, change " << change / scale
+                           << Alert::Raise;
+      }
+    }
+
+    MMG::VectorGridFunction motion(speed);
+    for (auto c = mesh.getCell(); c; ++c)
+    {
+      if (c->getAttribute() != Solid)
+        continue;
+      for (Index i : c->getVertices())
+      {
+        const auto& f = V.getDOFs(0, i);
+        for (size_t j = 0; j < d; ++j)
+          motion[f[j]] = solid[S.getDOFs(0, i)[j]];
+        if (dry.count(f[0]))
+          continue;
+        const Real x = stage[f[0]] - motion[f[0]], y = stage[f[1]] - motion[f[1]];
+        const Real tx = direction[f[0]], ty = direction[f[1]];
+        const Real jump = std::hypot(x, y), length = std::hypot(tx, ty);
+        step.jump = std::max(step.jump, jump);
+        step.interfaceError = std::max(
+          step.interfaceError, length ? std::abs(tx * y - ty * x) / length : jump);
+      }
+    }
+    const auto airGradient = Grad(pa.getSolution()),
+               waterGradient = Grad(pw.getSolution());
+    const auto meshGradient = Jacobian(speed), moveGradient = Jacobian(motion);
+    for (auto cell = mesh.getCell(); cell; ++cell)
+    {
+      const bool rubber = cell->getAttribute() == Solid;
+      if (rubber && !body->material.viscosity)
+        continue;
+      const auto& rule = QF::QuadratureFormula::get(2, cell->getGeometry());
+      const auto& points = cell->getQuadrature(rule);
+      for (size_t j = 0; j < points.getSize(); ++j)
+      {
+        const auto& x = points.getPoint(j);
+        const Real w = rule.getWeight(j) * x.getDistortion();
+        const auto L = rubber ? B(x) : gradient(x);
+        step.viscous +=
+          dt * w * material(x).viscosity * (L + L.transpose()).squaredNorm() / 2;
+        if (rubber)
+          continue;
+        const auto uMid = stage(x);
+        const auto conv = L * a(x);
+        const auto dp = cell->getAttribute() == Air ? airGradient(x) : waterGradient(x);
+        const auto rate = (uMid - velocity(x)) / interval + conv;
+        const Real dm = w * rho(x);
+        step.drag += dm * rate.x();
+        step.fluidPressure += dt * w * tau(x) * dp.dot(rate - g(x) + dp / rho(x));
+        step.transport += dt * dm *
+          (body->wallStiffness && cell->getAttribute() == Air
+              ? meshGradient(x).trace() * uMid.squaredNorm() / 2
+              : uMid.dot(conv));
+        step.streamline += dm * (dt * dt / 2) * conv.squaredNorm();
+        step.dilation += dm * (2 * uMid - velocity(x)).squaredNorm() *
+          ((I + dt * moveGradient(x)).determinant() - 1) / 2;
+      }
+    }
+    if (body->wallStiffness)
+    {
+      for (auto e = mesh.getFace(); e; ++e)
+      {
+        if (e->getAttribute() == Outlet)
+        {
+          const auto& rule = QF::QuadratureFormula::get(3, e->getGeometry());
+          const auto& points = e->getQuadrature(rule);
+          for (size_t j = 0; j < points.getSize(); ++j)
+          {
+            const auto& x = points.getPoint(j);
+            step.outflow += dt * rule.getWeight(j) * x.getDistortion() * exitFlux(x) *
+              stage(x).squaredNorm();
+          }
+        }
+        if (e->getAttribute() != Skin)
+          continue;
+        const auto& rule = QF::QuadratureFormula::get(2, e->getGeometry());
+        const auto& points = e->getQuadrature(rule);
+        for (size_t j = 0; j < points.getSize(); ++j)
+        {
+          const auto& x = points.getPoint(j);
+          const Real w = rule.getWeight(j) * x.getDistortion();
+          const Real h = dt * solid(x).y(), b = negative(x.y() + h);
+          step.contactEnergy += w * weight(x) * b * b / 2;
+          step.contactWork += w * (force(x) + tangent(x) * h) * h;
+        }
+      }
+    }
     for (Index i = 0; i < V.getSize(); ++i)
-      velocity[i] = solution[i];
+      velocity[i] += (stage[i] - velocity[i]) / theta;
+    for (Index i = 0; i < S.getSize(); ++i)
+    {
+      body->position[i] += dt * solid[i];
+      body->velocity[i] = 2 * solid[i] - body->velocity[i];
+    }
+    mesh.displace(dt * motion);
     return step;
   }
 }
