@@ -1809,6 +1809,17 @@ namespace Rodin::Assembly
         assert(ierr == PETSC_SUCCESS);
         (void)ierr;
 
+        std::vector<PetscInt> bcIdx;
+        std::vector<PetscScalar> bcVals;
+        for (Index i = 0; i < static_cast<Index>(nrows); i++)
+        {
+          if (constraints.isFixed(i))
+          {
+            bcIdx.push_back(static_cast<PetscInt>(i));
+            bcVals.push_back(constraints.getFixedValue(i));
+          }
+        }
+
         using MatrixEntry = std::tuple<PetscInt, PetscInt, PetscScalar>;
         using VectorEntry = std::pair<PetscInt, PetscScalar>;
 
@@ -2166,6 +2177,18 @@ namespace Rodin::Assembly
           // Assemble A
           if (doMatrix)
           {
+            // A restricted field may have no element contributions on a
+            // prescribed row. Keep its diagonal through AIJ compression so
+            // MatZeroRowsColumns need not grow the assembled pattern.
+            for (PetscInt i : bcIdx)
+            {
+              if (i < static_cast<PetscInt>(ncols))
+              {
+                ierr = MatSetValue(A, i, i, 0, ADD_VALUES);
+                assert(ierr == PETSC_SUCCESS);
+                (void)ierr;
+              }
+            }
             ierr = MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
             assert(ierr == PETSC_SUCCESS);
             (void)ierr;
@@ -2336,17 +2359,6 @@ namespace Rodin::Assembly
             ierr = VecAssemblyEnd(b);
             assert(ierr == PETSC_SUCCESS);
             (void)ierr;
-          }
-        }
-
-        std::vector<PetscInt> bcIdx;
-        std::vector<PetscScalar> bcVals;
-        for (Index i = 0; i < static_cast<Index>(nrows); i++)
-        {
-          if (constraints.isFixed(i))
-          {
-            bcIdx.push_back(static_cast<PetscInt>(i));
-            bcVals.push_back(constraints.getFixedValue(i));
           }
         }
 

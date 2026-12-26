@@ -3,7 +3,9 @@
  * (See accompanying file LICENSE or copy at https://www.boost.org/LICENSE_1_0.txt)
  */
 
+#include <chrono>
 #include <Rodin/PETSc.h>
+#include <Rodin/PETSc/Assembly/MatrixSetup.h>
 #include <Rodin/Solver.h>
 
 #include "Flow.h"
@@ -96,6 +98,28 @@ namespace FreeSurface
         normal[V.getDOFs(0, i)[tag - Wall]] = 0;
     }
 
+    using Clock = std::chrono::steady_clock;
+    // A P1 row couples to all fields on the closed vertex star. Use
+    // the space maps for the rows of each field in the mixed problem.
+    const auto reserve = [&](auto& problem, const auto&... spaces) {
+      if (d != 3)
+        return;
+      std::vector<PetscInt> rows((spaces.getSize() + ...));
+      const size_t components = (spaces.getVectorDimension() + ...);
+      Index offset = 0;
+      const auto add = [&](const auto& space) {
+        for (Index i = 0; i < mesh.getVertexCount(); ++i)
+        {
+          const auto& star = mesh.getConnectivity().getIncidence({0, 0}, i);
+          for (Index j : space.getDOFs(0, i))
+            rows[offset + j] = components * (1 + star.size());
+        }
+        offset += space.getSize();
+      };
+      (add(spaces), ...);
+      PETSc::Assembly::MatrixSetup(problem.getLinearSystem().getOperator())
+        .reserveSequential(rows);
+    };
     Step step{};
     MMG::VectorGridFunction speed(velocity);
     auto fixed = normal;
@@ -123,7 +147,17 @@ namespace FreeSurface
       };
       extension = Integral(stiffness * Jacobian(w), Jacobian(z)) +
         DirichletBC(w, velocity).on(Interface) + Fixed(w, Zero(d), fixed);
-      Solver::KSP(extension).solve();
+      const auto begin = Clock::now();
+      reserve(extension, V);
+      extension.assemble();
+      const auto assembled = Clock::now();
+      Solver::KSP solver(extension);
+      if (d == 3)
+        solver.setPrefix("mesh_");
+      solver.solve();
+      step.meshAssembly = std::chrono::duration<Real>(assembled - begin).count();
+      step.meshSolve = std::chrono::duration<Real>(Clock::now() - assembled).count();
+      step.meshIterations = solver.getIterationNumber();
       for (Index i = 0; i < V.getSize(); ++i)
         speed[i] = w.getSolution()[i];
       if (body)
@@ -307,7 +341,17 @@ namespace FreeSurface
       {
         Problem flow(u, pw, v, qw);
         flow = form;
-        Solver::KSP(flow).solve();
+        const auto begin = Clock::now();
+        reserve(flow, V, Q);
+        flow.assemble();
+        if (d == 3)
+          flow.setFieldSplits();
+        const auto assembled = Clock::now();
+        Solver::KSP solver(flow);
+        solver.solve();
+        step.assembly = std::chrono::duration<Real>(assembled - begin).count();
+        step.solve = std::chrono::duration<Real>(Clock::now() - assembled).count();
+        step.iterations = solver.getIterationNumber();
       }
       else
       {
