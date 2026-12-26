@@ -18,6 +18,7 @@
 #include <petscerror.h>
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -30,6 +31,50 @@
 
 namespace Rodin::Assembly
 {
+  namespace Internal
+  {
+    // Pack the two 32-bit DOF indices in lexicographic order. Flipping the
+    // sign bits preserves signed comparison, including ignored negative DOFs.
+    struct PETScMatrixEntry
+    {
+#ifdef PETSC_USE_64BIT_INDICES
+      std::pair<PetscInt, PetscInt> key;
+      PetscScalar value;
+
+      PETScMatrixEntry(PetscInt i, PetscInt j, PetscScalar a) : key{i, j}, value(a)
+      {}
+
+      PetscInt row() const
+      {
+        return key.first;
+      }
+
+      PetscInt column() const
+      {
+        return key.second;
+      }
+#else
+      static constexpr std::uint64_t sign = std::uint64_t{1} << 31;
+      std::uint64_t key;
+      PetscScalar value;
+
+      PETScMatrixEntry(PetscInt i, PetscInt j, PetscScalar a)
+        : key(((std::uint64_t(i) ^ sign) << 32) | (std::uint32_t(j) ^ sign)), value(a)
+      {}
+
+      PetscInt row() const
+      {
+        return static_cast<PetscInt>((key >> 32) ^ sign);
+      }
+
+      PetscInt column() const
+      {
+        return static_cast<PetscInt>(key ^ sign);
+      }
+#endif
+    };
+  }
+
   /**
    * @brief OpenMP PETSc assembly using a named form's local kernel.
    *
@@ -912,7 +957,7 @@ namespace Rodin::Assembly
         assert(ierr == PETSC_SUCCESS);
         (void)ierr;
 
-        using MatrixEntry = std::tuple<PetscInt, PetscInt, PetscScalar>;
+        using MatrixEntry = Internal::PETScMatrixEntry;
         using VectorEntry = std::pair<PetscInt, PetscScalar>;
 
         auto add_matrix_entries = [&](std::vector<MatrixEntry>& local,
@@ -974,23 +1019,19 @@ namespace Rodin::Assembly
           }
 
           std::sort(entries.begin(), entries.end(),
-            [](const MatrixEntry& a, const MatrixEntry& b) {
-              if (std::get<0>(a) != std::get<0>(b))
-                return std::get<0>(a) < std::get<0>(b);
-              return std::get<1>(a) < std::get<1>(b);
-            });
+            [](const MatrixEntry& a, const MatrixEntry& b) { return a.key < b.key; });
 
           std::vector<PetscInt> cols;
           std::vector<PetscScalar> vals;
           for (size_t pos = 0; pos < entries.size();)
           {
-            const PetscInt row = std::get<0>(entries[pos]);
+            const PetscInt row = entries[pos].row();
             cols.clear();
             vals.clear();
-            while (pos < entries.size() && std::get<0>(entries[pos]) == row)
+            while (pos < entries.size() && entries[pos].row() == row)
             {
-              cols.push_back(std::get<1>(entries[pos]));
-              vals.push_back(std::get<2>(entries[pos]));
+              cols.push_back(entries[pos].column());
+              vals.push_back(entries[pos].value);
               ++pos;
             }
             PetscErrorCode e = MatSetValues(A, 1, &row,
@@ -1820,7 +1861,7 @@ namespace Rodin::Assembly
           }
         }
 
-        using MatrixEntry = std::tuple<PetscInt, PetscInt, PetscScalar>;
+        using MatrixEntry = Internal::PETScMatrixEntry;
         using VectorEntry = std::pair<PetscInt, PetscScalar>;
 
         auto add_matrix_entries = [&](std::vector<MatrixEntry>& local,
@@ -1879,23 +1920,19 @@ namespace Rodin::Assembly
           }
 
           std::sort(entries.begin(), entries.end(),
-            [](const MatrixEntry& a, const MatrixEntry& b) {
-              if (std::get<0>(a) != std::get<0>(b))
-                return std::get<0>(a) < std::get<0>(b);
-              return std::get<1>(a) < std::get<1>(b);
-            });
+            [](const MatrixEntry& a, const MatrixEntry& b) { return a.key < b.key; });
 
           std::vector<PetscInt> cols;
           std::vector<PetscScalar> vals;
           for (size_t pos = 0; pos < entries.size();)
           {
-            const PetscInt row = std::get<0>(entries[pos]);
+            const PetscInt row = entries[pos].row();
             cols.clear();
             vals.clear();
-            while (pos < entries.size() && std::get<0>(entries[pos]) == row)
+            while (pos < entries.size() && entries[pos].row() == row)
             {
-              cols.push_back(std::get<1>(entries[pos]));
-              vals.push_back(std::get<2>(entries[pos]));
+              cols.push_back(entries[pos].column());
+              vals.push_back(entries[pos].value);
               ++pos;
             }
             PetscErrorCode e = MatSetValues(A, 1, &row,

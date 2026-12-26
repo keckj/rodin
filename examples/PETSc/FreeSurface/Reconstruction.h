@@ -8,6 +8,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <functional>
 #include <span>
 #include <Eigen/Cholesky>
 #include <Eigen/SparseCholesky>
@@ -35,13 +36,29 @@ namespace FreeSurface
     size_t pinned = 0, switched = 0;
   };
 
+  constexpr Real tetrahedronFloor = 0.12; // Mean ratio that triggers reconstruction.
+
+  /// @returns Mean ratio for a tetrahedron with vertices @p v in @p x and signed Jacobian @p det.
+  inline Real meanRatio(const PointCloud& x, const auto& v, Real det)
+  {
+    if (det <= 0)
+      return 0;
+    Real sum = 0;
+    for (Index i = 1; i < 4; ++i)
+    {
+      for (Index j = 0; j < i; ++j)
+        sum += (x[v[i]] - x[v[j]]).squaredNorm();
+    }
+    return 12 * std::pow(det / 2, 2. / 3) / sum;
+  }
+
   /// @returns Minimum scaled and signed Jacobians on @p mesh, collecting defects in @p bad.
   inline Pair<Real, Real> quality(
     const MMG::Mesh& mesh, std::vector<SpatialPoint>* bad = nullptr)
   {
     const size_t d = mesh.getSpaceDimension();
     // In 3D use the permutation-invariant mean ratio, one for a regular tetrahedron.
-    const Real qualityFloor = d == 2 ? 0.30 : 0.12;
+    const Real qualityFloor = d == 2 ? 0.30 : tetrahedronFloor;
     Real minimum = 1, determinant = std::numeric_limits<Real>::max();
     for (auto cell = mesh.getCell(); cell; ++cell)
     {
@@ -51,21 +68,8 @@ namespace FreeSurface
       if (!(det > 0))
         Alert::Exception() << "Inverted mesh." << Alert::Raise;
       determinant = std::min(det, determinant);
-      Real q = 2 * det / J.squaredNorm();
-      if (d == 3)
-      {
-        const auto& v = cell->getVertices();
-        Real sum = 0;
-        for (Index i = 1; i <= d; ++i)
-        {
-          for (Index j = 0; j < i; ++j)
-          {
-            sum += (mesh.getVertexCoordinates(v[i]) - mesh.getVertexCoordinates(v[j]))
-                     .squaredNorm();
-          }
-        }
-        q = 12 * std::pow(det / 2, 2. / 3) / sum;
-      }
+      const Real q = d == 2 ? 2 * det / J.squaredNorm()
+                            : meanRatio(mesh.getVertices(), cell->getVertices(), det);
       if (bad && q < qualityFloor)
         bad->push_back(center.getPhysicalCoordinates());
       minimum = std::min(minimum, q);
@@ -195,6 +199,23 @@ namespace FreeSurface
     Flow flow;
     Real h, contact;
     SpatialPoint forcedCentre = {0.5, 0.5};
+    // A case may capture a moving centre. The second argument is distance to
+    // the fitted interface, zero when probing the proposed graph-cut length.
+    std::function<Real(const SpatialPoint&, Real)> spacing;
+    Real ceiling = 3 * h; // Default interior edge ceiling.
+
+    /// @returns Target spacing at @p x, given unsigned interface @p distance.
+    Real pitch(const SpatialPoint& x, Real distance = 0) const
+    {
+      const Real size = spacing ? spacing(x, distance) : h + distance / 2;
+      return std::clamp(size, h, ceiling);
+    }
+
+    /// @returns The geometric fitting tolerance, also used to bound sliver repair.
+    Real hausdorff() const
+    {
+      return h / 40;
+    }
 
     /// @returns Integrated fluid diagnostics for @p state.
     Balance measure(const State& state) const
@@ -383,13 +404,15 @@ namespace FreeSurface
       P1 space(mesh);
       MMG::RealGridFunction size(space);
       Distance::Eikonal(size).setInterior(Water).setInterface(Interface).solve();
-      constexpr Real coarse = 3; // Interior edge ceiling in units of h.
       for (Index i = 0; i < mesh.getVertexCount(); ++i)
-        size[i] = forced ? h / 2 : std::min(coarse * h, h + std::abs(size[i]) / 2);
+      {
+        const auto x = mesh.getVertexCoordinates(i);
+        size[i] = forced ? pitch(x) / 2 : pitch(x, std::abs(size[i]));
+      }
       MMG::Adapt()
         .setHMin(h / 4)
-        .setHMax(coarse * h)
-        .setHausdorff(h / 40)
+        .setHMax(ceiling)
+        .setHausdorff(hausdorff())
         .setAngleDetection(false)
         .adapt(mesh, size);
     }
@@ -406,11 +429,12 @@ namespace FreeSurface
         // Side of the equilateral triangle of the same area.
         const Real length = d == 2 ? face->getMeasure()
                                    : std::sqrt(4 * face->getMeasure() / std::sqrt(3.));
-        if (length > 2 * h || length < h / 8)
+        const Point x(*face, Polytope::Traits(face->getGeometry()).getCentroid());
+        const Real local = spacing ? pitch(x.getPhysicalCoordinates()) : h;
+        if (length > 2 * local || length < local / 8)
         {
-          const Point x(*face, Polytope::Traits(face->getGeometry()).getCentroid());
           bad.push_back(x.getPhysicalCoordinates());
-          unresolved |= length < h / 8;
+          unresolved |= length < local / 8;
         }
       }
       // Two long interfaces cost as much as changing a strip of width contact.
@@ -422,7 +446,14 @@ namespace FreeSurface
         return fixed.count(face.getIndex()) ? 0 : 1;
       };
       auto labels = cut.setParameters(p).classify(
-        [](const Polytope& t) -> Real { return t.getAttribute() == Water ? -1 : 1; });
+        [&](const Polytope& t) -> Real {
+          const Real sign = t.getAttribute() == Water ? -1 : 1;
+          if (!spacing)
+            return sign;
+          // The local cost per switched volume is 2 / (contact * pitch / h).
+          const Point x(t, Polytope::Traits(t.getGeometry()).getCentroid());
+          return sign * h / pitch(x.getPhysicalCoordinates());
+        });
       IndexVector changed;
       std::ranges::copy_if(labels.inside, std::back_inserter(changed),
         [&](Index i) { return mesh.getAttribute(d, i) == Air; });
@@ -442,10 +473,11 @@ namespace FreeSurface
       {
         auto interior = [&](Index j) {
           const auto x = mesh.getVertexCoordinates(j);
+          const Real strip = spacing ? contact * pitch(x) / h : contact;
           return std::ranges::all_of(mesh.getCorners(), [&](Index i) {
             const auto delta = x - mesh.getVertexCoordinates(i);
-            return std::abs(delta.x()) >= contact &&
-              (d == 2 || std::abs(delta.y()) >= contact);
+            return std::abs(delta.x()) >= strip &&
+              (d == 2 || std::abs(delta.y()) >= strip);
           });
         };
         std::erase_if(changed, [&](Index i) {
@@ -525,6 +557,8 @@ namespace FreeSurface
       next->patchCells = patch.getCellCount() - next->pinned;
       const auto transfer = Clock::now();
       next->scale = 1;
+      if (d == 3 && !force)
+        improve(next->mesh);
       const Real width = close.empty() && !extra ? 0 : (3 + extra) * size;
       if (!restore(next->mesh, old.mesh.getMeasure(d, Water), width,
             std::span(centres).subspan(bad.size(), extra ? 0 : close.size())) ||
@@ -750,6 +784,9 @@ namespace FreeSurface
         }
         return image;
       }
+
+      /// Improve remaining slivers of @p mesh within the patch before restoring volume.
+      void improve(MMG::Mesh& mesh) const;
 
       /// @returns Whether every interface vertex of @p mesh has one link, open only on @p walls.
       static bool manifold(const MMG::Mesh& mesh, const IndexMap<size_t>& walls);
