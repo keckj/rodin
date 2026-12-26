@@ -152,12 +152,17 @@ namespace FreeSurface
     const auto a = velocity - speed;
     const auto transport = Mult(Jacobian(u), a);
     const auto load = (1 / dt) * velocity + g;
-    // Pressure residual scale limited by the time and diffusion scales.
+    // A common element time scale for the two residual tests.
+    const auto streamline = Mult(Jacobian(v), a);
     RealFunction tau = [&](const Point& x) {
       const auto f = material(x);
       const Real h2 = std::pow(x.getPolytope().getMeasure(), 2.0 / d);
-      constexpr Real transient = 4, diffusion = 12;
-      return 1 / (transient / dt + diffusion * f.viscosity / (f.density * h2));
+      const auto& cell = x.getPolytope();
+      const Point center(cell, Polytope::Traits(cell.getGeometry()).getCentroid());
+      constexpr Real transient = 4, diffusion = 12, advection = 2;
+      return 1 /
+        (transient / dt + diffusion * f.viscosity / (f.density * h2) +
+          advection * a(center).norm() / std::sqrt(h2));
     };
 
     // The callable density has unknown order. Integrate both P1 mass
@@ -179,19 +184,27 @@ namespace FreeSurface
       }
       form = form - Integral(p, Div(v)).over(phase) + Integral(Div(u), q).over(phase) +
         Integral(gauge, q).over(phase) + Integral(p, mean).over(phase) +
+        Integral(tau * Grad(p), streamline).over(phase) +
         Integral(tau / rho * Grad(p), Grad(q)).over(phase) +
         Integral(tau * ((1 / dt) * u + transport), Grad(q)).over(phase) -
         Integral(tau * load, Grad(q)).over(phase) + Fixed(p, Zero(), inactive);
     };
     pressure(Water, pw, qw);
     pressure(Air, pa, qa);
-    // Streamline diffusion, independent of the physical viscosity.
-    form = form + (dt / 2) * Integral(rho * transport, Mult(Jacobian(v), a));
+    // Test the whole element momentum residual, including the pressure
+    // gradient above. Both the load and streamline test are affine.
+    auto forcing = Integral(tau * rho * load, streamline);
+    forcing.setOrder(2);
+    form = form + Integral(tau * rho * ((1 / dt) * u + transport), streamline) - forcing;
     if (tension > 0)
     {
+      // The mesh has already moved by dt U on the interface. Linearize
+      // the surface term with the remaining trapezoidal increment.
       form = form +
         tension * FaceIntegral(IdentityMatrix(d), Jacobian(v)).over(Interface) +
-        (tension * dt) * FaceIntegral(Jacobian(u), Jacobian(v)).over(Interface);
+        (tension * dt / 2) * FaceIntegral(Jacobian(u), Jacobian(v)).over(Interface) -
+        (tension * dt / 2) *
+          FaceIntegral(Jacobian(velocity).traceOf(Water), Jacobian(v)).over(Interface);
     }
     if (noSlipLids)
       form = form + DirichletBC(u, Zero(d)).on(Wall + d - 1);
