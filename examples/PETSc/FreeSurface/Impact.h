@@ -7,6 +7,8 @@
 #define RODIN_FREESURFACE_IMPACT_H
 
 #include <Eigen/SparseCholesky>
+#include <Eigen/IterativeLinearSolvers>
+#include <functional>
 #include "Entry.h"
 
 namespace FreeSurface
@@ -16,10 +18,10 @@ namespace FreeSurface
    *
    * ## Architecture
    *
-   * Diffuse, then project the predicted velocity by a stabilized pressure
-   * impulse. Eliminate pressure once to obtain the water mobility on the
-   * contact nodes. Enforce equal normal speed under compression and
-   * allow separation at zero load. Back substitute after convergence.
+   * Project the predictor by a stabilized pressure impulse. Constrain
+   * the normal gap on moving faces by supporting planes. Use a restricted
+   * pressure response only for the elastic iteration's derivative. Check
+   * the resulting gap with the global pressure and full material step.
    */
   class Impact
   {
@@ -27,39 +29,29 @@ namespace FreeSurface
       /// Assemble the water response on @p pool for step @p dt.
       Impact(Basin& pool, Real dt);
 
-      /// @returns Water normal velocity minus the material trace of @p U under impulse @p lambda.
-      Vector residual(const Field& U, const Vector& lambda) const;
+      /// Project at @p centre, with ball velocity @p V and inverse translational mass @p inverse. Return the impulse on the ball. Skip contact for @p cavity.
+      Vec solve(Vec centre, Field& V, Real inverse, bool cavity);
 
-      /// @returns Combined mobility using the solid inverse nodal masses @p inverse.
-      Field combined(const std::array<Vector, 3>& inverse) const;
-
-      /// @returns Nonpositive impulse for mobility @p A and free relative speed @p b.
-      static Vector compress(const Field& A, const Vector& b);
-
-      /// @returns Violation of normal contact at relative speed @p r and impulse @p lambda.
-      static Real violation(Real r, Real lambda)
-      {
-        return lambda < 0 ? std::abs(r) : std::max(-r, Real(0));
-      }
-
-      /// @returns Ball nodal impulses from @p lambda on a body with @p n nodes.
-      Field force(const Vector& lambda, Index n) const;
-
-      /// Apply @p lambda to the water and verify work against stage @p U.
-      void apply(const Vector& lambda, const Field& U);
-
-      Field mobility;
-      Real step, diffusion, capillary, pressure, transient, work, mismatch, weight;
+      /**
+       * Material step under a trial impulse. It returns the endpoint
+       * coordinates and records the time mean of each moment arm.
+       */
+      std::function<Field(const Field&)> material;
+      Field start, arms;
+      std::array<Vector, 3> diagonal;
+      Real step, work, mismatch, moment;
       Vec support;
 
     private:
       Basin& m_pool;
       Field m_predictor;
       std::array<Sparse, 3> m_div;
-      Sparse m_stabilization;
       Eigen::SimplicialLDLT<Sparse> m_solver;
-      Vector m_pressure, m_hydro, m_free;
-      Sparse m_trace;
+      Vector m_pressure;
+      Sparse m_system;
+      Eigen::ConjugateGradient<Sparse, Eigen::Lower | Eigen::Upper> m_cg;
+      bool m_iterative = false;
+      Vector pressure(const Vector& rhs) const;
   };
 }
 

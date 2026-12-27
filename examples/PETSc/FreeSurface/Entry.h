@@ -10,6 +10,7 @@
 #include <Rodin/Math/Matrix.h>
 #include <Rodin/Math/Vector.h>
 #include <Rodin/Math/SparseMatrix.h>
+#include <fstream>
 #include <Eigen/Geometry>
 #include <Eigen/Eigenvalues>
 
@@ -29,6 +30,10 @@ namespace FreeSurface
   constexpr Real radius = 0.0262, density = 937, shear = 12300;
   const Real wave = std::sqrt(shear / density);
   constexpr Real rho = 1000 / density, gravity = 9.81 * radius * density / shear;
+  // Accuracy of the material/mesh contact solve as a fraction of pitch.
+  constexpr Real gapTolerance = 0.001;
+  // Test quarter steps including the endpoint to capture reclosures.
+  constexpr Index stations = 4;
   constexpr Real tension = 0.072 / (shear * radius);
   const Real viscosity = 0.001 * wave / (shear * radius);
 
@@ -48,51 +53,76 @@ namespace FreeSurface
     std::vector<Tri> skin;
   };
 
+  /// Supporting plane at a closest point of the two triangular faces.
   struct Trace
   {
-    Index node, i, j;
-    Real r;
-    Vec normal;
-
-    /// @returns Material trace of @p v at the cut.
-    Vec operator()(const Field& v) const
-    {
-      return (1 - r) * v.col(i) + r * v.col(j);
-    }
+    Tri water, face;
+    Vec hat, weight, normal;
+    Real offset;
   };
 
   /**
-   * @brief A water mesh clipped from the graded exterior of an intact ball.
+   * @brief A tetrahedral water domain with a moving triangulated boundary.
    *
    * ## Architecture
    *
-   * Move wet sites with the water and preserve their nodal data across
-   * changes of connectivity. Transport new sites by characteristics.
-   * Correct volume on the uncut grid, then split crossing edges in global
-   * order. The two sides of the skin carry independent velocities.
+   * Move the surface with the water and smooth the interior velocity.
+   * Transport across moving dual volumes and repair low-quality stars.
    */
   struct Basin
   {
-    const Body& body;
-    Real h, film;
+    Real h, g;
     Vec low, high;
-    Points x, anchor;
-    std::vector<Tet> background, wet, dry;
-    std::vector<Tri> surface, contact;
-    std::vector<Trace> trace, cuts;
+    Points x;
+    std::vector<Tet> wet;
+    std::vector<Tri> surface;
+    std::vector<Trace> trace;
+    Vector mass;
+    IndexSet mobile, held;
+    Optional<Vec> obstacle;
+    Real repair, couple = 0;
+    Index interval = 0;
+    const Body* solid = nullptr;
+    Field end;
+    std::ofstream leaks{"faces.csv"}, ledger{"transfer.csv"}, reactions{"cuts.csv"};
+    // Without a midpoint donor fraction, use explicit donor subcycles.
+    Optional<Real> flux;
+    bool minmod = false;
+    Real rounding = 1, contraction = 0;
+    bool height = true;
 
-    /// Write film frame @p step with material velocities @p V and maximum principal stretches @p stretch.
-    void save(Index step, const Field& V, const Vector& stretch) const;
-    Vector phi, mass;
-    Field velocity;
-    Real volume, shift, minimum, area, depth, width, scale, raw, transfer;
+    /// Add cuts for the material skin from @p X to end, along the trial motion @p u over @p dt.
+    void contact(const Field& u, Real dt, const Field& X);
+
+    /// @returns Maximum face penetration at water positions @p y against material positions @p Y. Use @p fraction of the interval when adding cuts from @p X. Optionally correct with @p project.
+    Real mortar(
+      const Points& y, const Field& Y, Real fraction, const Field* X, bool project);
+
+    /// @returns Largest penetration after mesh motion. Optionally correct penetrations with @p project.
+    Real check(bool project);
+    Real quality, coverage;
     Index fits;
 
-    /// Initialize with @p solid, positions @p X, pitch @p spacing, wetting distance @p offset and box corners @p a and @p b.
-    Basin(const Body& solid, const Field& X, Real spacing, Real offset, Vec a, Vec b);
+    /// Repair low-quality cells at the indices in @p bad with @p rings free neighbour rings.
+    void remesh(const IndexVector& bad, Index rings = 2);
+    Field velocity;
+    Real depth, minimum, transfer, defect, torque, shift, contactArea, penetration,
+      swept;
 
-    /// Advance through @p dt to material coordinates @p X.
-    void move(const Field& X, Real dt);
+    /// Create a tank between @p a and @p b at pitch @p spacing, with @p seed for grading perturbations and @p cavity for the free pulse.
+    Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity);
+
+    /**
+     * Advance for @p dt using the pressure correction @p pressure and its continuous gradient @p gradient.
+     * Remove any @p excess projection work left over after mixing.
+     */
+    void move(Real dt, const Vector& pressure, const Field& gradient, Real excess);
+
+    /// Add separating planes for submerged triangles along a step @p dt with trial speeds @p u, sphere centre @p centre and velocity @p U.
+    void sweep(const Field& u, Real dt, Vec centre, Vec U);
+
+    /// Write the two fitted surfaces at @p step for solid @p body at @p X.
+    void save(Index step, const Body& body, const Field& X) const;
 
     /// @returns Water kinetic energy of @p u on the fitted grid.
     Real kinetic(const Field& u) const
@@ -100,11 +130,26 @@ namespace FreeSurface
       return u.colwise().squaredNorm().dot(mass) / 2;
     }
 
+    /// @returns Whether component @p j is fixed at node @p i.
+    bool fixed(Index i, Index j) const
+    {
+      return x[i][j] == low[j] || (j != 2 && x[i][j] == high[j]);
+    }
+
+    /// @returns First mass moment.
+    Vec moment() const;
+
+    /// @returns Angular momentum about the y axis.
+    Real angular() const;
+
     private:
-      /// @returns Old indices of surviving sites after remeshing around the first @p n material nodes.
-      IndexMap<Index> generate(Index n);
-      void cut();
+      void measure();
+      void balance(const Vec& impulse, Real spin, Real budget);
   };
+
+  /// Limit the symmetric edge weights @p weight using the stars of @p wet at @p x and velocity @p u.
+  void limit(
+    Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u);
 
   /// Stop if a non-neighbouring triangle of @p ball is pierced at @p X.
   void checkSkin(const Body& ball, const Field& X);

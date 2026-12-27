@@ -7,9 +7,12 @@
  * @example PETSc/FreeSurface/Entry.cpp
  * @brief A half ball at a fitted water surface with ambient pressure.
  *
- * Arguments are half-ball mesh, case (plunge, rigid, drop, skip), water pitch
- * in radii, step and duration in microseconds, speed in m/s, wetting distance
+ * Arguments are half-ball mesh, case (cavity, plunge, rigid, skim, skip), water pitch
+ * in radii, step and duration in microseconds, speed in m/s, grid seed
  * and initial gap in mm, viscosity in Pa s and solid step limit in microseconds.
+ * Optional arguments are the off-centring (-1 for donor, minmod for limiting), rounding
+ * multiplier, switch for the bounded vertical moment correction, and initial
+ * backspin in rad/s for skip (default zero, positive about the negative y axis).
  * Fractional step limits are rounded to the nearest nanosecond.
  */
 #include "Ball.h"
@@ -22,33 +25,52 @@ namespace FreeSurface
    *
    * ## Architecture
    *
-   * Hold impulse rate constant during the material substeps. Match the
-   * resulting average normal speed to the water endpoint on compressed
-   * nodes. At zero load the surfaces can separate. Recut after convergence.
+   * Recompute the midpoint material trajectory at each trial normal load.
+   * Check its moving skin against the independently advected water faces.
    */
   class Entry
   {
     public:
-      /// Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration in nanoseconds, speed @p speed, film @p film and gap @p gap.
+      /**
+       * Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration in nanoseconds, speed @p speed, seed @p seed and gap @p gap.
+       * Use @p flux for the midpoint donor fraction (negative for explicit donor),
+       * @p minmod for the slope limiter, @p rounding for crest relaxation and @p height for vertical moment control.
+       * Set @p backspin in rad/s about the negative y axis for elastic entry.
+       */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
-        Real speed, Real film, Real gap, Index substep)
+        Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
+        Real rounding, bool height, Real backspin)
       {
         const auto begin = std::chrono::steady_clock::now();
-        constexpr Real angle = 32 * std::numbers::pi_v<Real> / 180;
+        const Real angle = (mode == "skim" ? 10 : 32) * std::numbers::pi_v<Real> / 180;
         constexpr Real energy = shear * radius * radius * radius;
         const Real momentum = energy / wave;
-        const bool shot = mode == "skip", fixed = mode == "plunge",
-                   rigid = mode == "rigid";
-        if (!shot && !rigid && !fixed && mode != "drop")
+        const bool fixed = mode == "plunge", rigid = mode == "rigid" || mode == "skim";
+        const bool shot = rigid || mode == "skip", cavity = mode == "cavity";
+        if (!shot && !fixed && !cavity)
           Alert::Exception() << "Unknown entry mode." << Alert::Raise;
         Field X = ball.m_X;
         X.row(2).array() += 1 + gap;
         const auto& m = ball.m_mass;
         const Real mass = m.sum();
+        const Real reference = ball.m_X.colwise().squaredNorm().dot(m) / 3;
+        Vec loadImpulse = Vec::Zero();
         Field V = Field::Zero(3, X.cols());
         V.row(2).setConstant(-speed * (shot ? std::sin(angle) : 1) / wave);
         if (shot)
           V.row(0).setConstant(speed * std::cos(angle) / wave);
+        if (backspin != 0)
+        {
+          if (mode != "skip" || !std::isfinite(backspin))
+          {
+            Alert::Exception() << "Expected finite initial backspin for skip."
+                               << Alert::Raise;
+          }
+          const Vec centre = X * m / mass;
+          const Vec omega = -backspin * radius / wave * Vec::UnitY();
+          for (Index i = 0; i < X.cols(); ++i)
+            V.col(i) += omega.cross(Vec(X.col(i) - centre));
+        }
         Body body;
         for (const auto& K : ball.m_cells)
           body.cells.push_back(K.nodes);
@@ -60,251 +82,250 @@ namespace FreeSurface
             std::swap(t[1], t[2]);
           body.skin.push_back(t);
         }
-        checkSkin(body, X);
-        const Vec low = shot ? Vec(-8, 0, -10) : Vec(-6, 0, mode == "drop" ? -12 : -6);
-        const Vec high = shot ? Vec(24, 10, 18) : Vec(6, 6, 6);
-        Basin pool(body, X, h, film, low, high);
-        std::ofstream positions("position.bin", std::ios::binary);
+        if (cavity)
+        {
+          body = {};
+          X.resize(3, 0);
+          V.resize(3, 0);
+        }
+        else
+          checkSkin(body, X);
+        const Vec low = shot ? Vec(-8, 0, -10)
+          : cavity           ? Vec(0, 0, -4.8)
+                             : Vec(-3, 0, -3);
+        const Vec high = shot ? Vec(24, 10, 18)
+          : cavity            ? Vec(3.6, 3.6, 2.4)
+                              : Vec(3, 3, 3);
+        Basin pool(h, low, high, seed, cavity);
+        if (flux >= 0)
+          pool.flux = flux;
+        pool.minmod = minmod;
+        pool.rounding = rounding;
+        pool.height = height;
+        if (mode == "skip")
+          pool.solid = &body;
+        if (fixed)
+          pool.g = 0;
+        const Vec origin = pool.moment();
+        const auto spin = [&]() {
+          Real value = pool.angular();
+          for (Index i = 0; i < X.cols(); ++i)
+            value += m[i] * (X(2, i) * V(0, i) - X(0, i) * V(2, i));
+          return value;
+        };
+        Real angular = spin();
+        Vec integral = Vec::Zero(), impulse = Vec::Zero();
+        Vec total = pool.velocity * pool.mass;
+        if (!cavity)
+          total += V * m;
         std::ofstream out("history.csv");
-        out
-          << "step,time,x,z,vx,vz,bottom,wet,projected,depth,lambda,stretch,jmin,jmax,"
-             "volume,det,wet_cells,fits,umax,iterations,substeps,residual,work,ix,iz,"
-             "kinetic,elastic,fluid,solid_loss,fluid_loss,pressure,transient,capillary,"
-             "gravity,actuator,raw,transfer,closure,px,pz,wall,scale,shift,attack,aspect"
-          << std::endl
-          << std::setprecision(16);
-        Real diss = 0, diff = 0, pressure = 0, transient = 0, cap = 0, grav = 0,
-             drive = 0, raw = 0, remap = 0;
-        Real defect = 0, work = 0;
-        Vec impulse = Vec::Zero(), external = Vec::Zero();
-        const Vec start = V * m;
-        const Real initial = V.colwise().squaredNorm().dot(m) / 2;
-        Index time = 0, iterations = 0, steps = 0;
-        constexpr Index cadence = 50000; // 50 microseconds in nanoseconds.
+        out << "step,time,x,z,vx,vz,bottom,wet,depth,volume,det,umax,fluid,ix,iz,"
+               "mx,my,mz,tx,ty,tz,angular,torque,px,pz,transfer,work,slip,defect,"
+               "penetration,shift,wall,jmin,solid,self,loss,swept,qmin,fits,coverage,"
+               "repair,attack,ballmass,stretch,tilt,backspin"
+            << std::endl
+            << std::setprecision(16);
+        Real transfer = 0, work = 0, slip = 0, loss = 0;
+        std::ofstream peak("peak.csv");
+        peak << "step,i,local,x,y,z,u,v,w,m,dx,dz,boundary\n" << std::setprecision(16);
+        Index time = 0;
+        constexpr Index cadence = 1000000; // Save meshes every millisecond.
         for (Index step = 0;; ++step)
         {
-          const Vec centre = X * m / mass, mean = V * m / mass;
-          Real jmin = std::numeric_limits<Real>::max(), jmax = 0, elastic = 0;
-          for (const auto& K : ball.m_cells)
+          Vec centre = Vec::Zero(), mean = Vec::Zero(),
+              dp = pool.velocity * pool.mass - total;
+          Real jmin = 1, solid = 0;
+          if (!cavity)
           {
-            const Tensor F = K.deformation(X);
-            const Real J = F.determinant();
-            if (!(J > 0))
-              Alert::Exception() << "Invalid solid endpoint." << Alert::Raise;
-            jmin = std::min(jmin, J);
-            jmax = std::max(jmax, J);
-            elastic += K.volume *
-              ((F.squaredNorm() - 3) / 2 - std::log(J) +
-                ball.m_bulk * (J - 1) * (J - 1) * (1 + 1 / J) / 4);
-          }
-          // Reflect the second mass moment across y = 0. For an ellipsoid the
-          // two largest eigenvalues scale like the squared equatorial radii.
-          Tensor covariance = Tensor::Zero();
-          for (Index j = 0; j < X.cols(); ++j)
-          {
-            Vec a = X.col(j) - centre;
-            a.y() = X(1, j);
-            covariance += m[j] * a * a.transpose();
-          }
-          covariance(0, 1) = covariance(1, 0) = covariance(1, 2) = covariance(2, 1) = 0;
-          const Vec eigen =
-            Eigen::SelfAdjointEigenSolver<Tensor>(covariance).eigenvalues();
-          const Real stretch =
-            std::sqrt(eigen[2] * 3 / ball.m_X.colwise().squaredNorm().dot(m));
-          const Real equivalent = std::pow(eigen[2] * eigen[1], 0.25) *
-            std::sqrt(3 / ball.m_X.colwise().squaredNorm().dot(m));
-          // Direction and anisotropy of the major axis in side view.
-          const Real off = 2 * covariance(0, 2);
-          const Real spread = covariance(0, 0) - covariance(2, 2);
-          const Real attack = std::atan2(off, spread) * 90 / std::numbers::pi_v<Real>;
-          const Real aspect =
-            std::hypot(off, spread) / (covariance(0, 0) + covariance(2, 2));
-          const Real kinetic = V.colwise().squaredNorm().dot(m) / 2;
-          const Real fluid = pool.kinetic(pool.velocity);
-          const Real closure = kinetic + elastic + fluid - initial + diss + diff +
-            pressure + transient - cap - grav - drive - remap;
-          const Vec dp = V * m + pool.velocity * pool.mass - start - external;
-          if (!std::isfinite(closure) || !dp.allFinite())
-            Alert::Exception() << "Nonfinite entry balance." << Alert::Raise;
-          out << step << ',' << (time / 1000.) * 1.e-6 << ',' << radius * centre.x()
-              << ',' << radius * centre.z() << ',' << wave * mean.x() << ','
-              << wave * mean.z() << ',' << radius * X.row(2).minCoeff() << ','
-              << pool.area * radius * radius << ',' << pool.width * radius * radius << ','
-              << pool.depth * radius << ',' << equivalent << ',' << stretch << ',' << jmin
-              << ',' << jmax << ',' << pool.mass.sum() / rho * radius * radius * radius
-              << ',' << pool.minimum * radius * radius * radius << ',' << pool.wet.size()
-              << ',' << pool.fits << ','
-              << wave * pool.velocity.colwise().norm().maxCoeff() << ',' << iterations
-              << ',' << steps << ',' << defect * wave << ',' << work * energy << ','
-              << impulse.x() * momentum << ',' << impulse.z() * momentum << ','
-              << kinetic * energy << ',' << elastic * energy << ',' << fluid * energy
-              << ',' << diss * energy << ',' << diff * energy << ',' << pressure * energy
-              << ',' << transient * energy << ',' << cap * energy << ',' << grav * energy
-              << ',' << drive * energy << ',' << raw * energy << ',' << remap * energy
-              << ',' << closure * energy << ',' << dp.x() * momentum << ','
-              << dp.z() * momentum << ','
-              << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
-                   .count()
-              << ',' << pool.scale << ',' << pool.shift * radius << ',' << attack << ','
-              << aspect << std::endl;
-          if (time % cadence == 0)
-          {
-            positions.write(
-              reinterpret_cast<const char*>(X.data()), X.size() * sizeof(Real));
-            if (shot)
+            centre = X * m / mass;
+            mean = V * m / mass;
+            dp += V * m;
+            solid = V.colwise().squaredNorm().dot(m) / 2;
+            for (const auto& K : ball.m_cells)
             {
-              Vector principal(body.cells.size());
-              for (Index i = 0; i < body.cells.size(); ++i)
-              {
-                const Tensor F = ball.m_cells[i].deformation(X);
-                principal[i] =
-                  std::sqrt(Eigen::SelfAdjointEigenSolver<Tensor>(F.transpose() * F)
-                              .eigenvalues()
-                              .maxCoeff());
-              }
-              pool.save(step, V, principal);
+              const Tensor F = K.deformation(X);
+              const Real J = F.determinant();
+              if (!(J > 0))
+                Alert::Exception() << "Invalid solid endpoint." << Alert::Raise;
+              jmin = std::min(jmin, J);
+              solid += K.volume *
+                ((F.squaredNorm() - 3) / 2 - std::log(J) +
+                  ball.m_bulk * (J - 1) * (J - 1) * (1 + 1 / J) / 4);
             }
           }
-          if (!out || !positions)
-            Alert::Exception() << "History write failed." << Alert::Raise;
+          Real attack = 0, stretch = 0, rotation = 0;
+          if (!cavity)
+          {
+            // Angular momentum about the centre divided by current inertia.
+            // This includes contributions from deformational velocity.
+            for (Index i = 0; i < X.cols(); ++i)
+              rotation -= m[i] * Vec(X.col(i) - centre).cross(Vec(V.col(i) - mean)).y();
+            // Reflect the second moment in the symmetry plane, as in Ball.
+            Vec origin = centre;
+            origin.y() = 0;
+            const Field D = X.colwise() - origin;
+            Tensor C = D * m.asDiagonal() * D.transpose();
+            C(0, 1) = C(1, 0) = C(1, 2) = C(2, 1) = 0;
+            const Vec axes =
+              Eigen::SelfAdjointEigenSolver<Tensor>(C, Eigen::EigenvaluesOnly)
+                .eigenvalues();
+            stretch = std::pow(axes[2] * axes[1], 0.25) / std::sqrt(reference);
+            rotation *= wave / (radius * (C(0, 0) + C(2, 2)));
+            attack =
+              std::atan2(2 * C(0, 2), C(0, 0) - C(2, 2)) * 90 / std::numbers::pi_v<Real>;
+          }
+          // Record the complete one-ring around the fastest water vertex.
+          Eigen::Index vertex;
+          const Real fastest = pool.velocity.colwise().norm().maxCoeff(&vertex);
+          const Index top = vertex;
+          IndexSet star;
+          for (const auto& t : pool.wet)
+          {
+            if (std::ranges::find(t, top) != t.end())
+              star.insert(t.begin(), t.end());
+          }
+          for (Index i : star)
+          {
+            const Vec mm = pool.x[i] * (1000 * radius);
+            const Vec v = pool.velocity.col(i) * wave;
+            peak << step << ',' << i << ',' << (i == top) << ',' << mm.x() << ','
+                 << mm.y() << ',' << mm.z() << ',' << v.x() << ',' << v.y() << ','
+                 << v.z() << ',' << pool.mass[i] * density * radius * radius * radius
+                 << ',' << mm.x() - centre.x() * 1000 * radius << ','
+                 << mm.z() - centre.z() * 1000 * radius << ',' << pool.mobile.count(i)
+                 << '\n';
+          }
+          const Vec dm = pool.moment() - origin;
+          const Real volume = radius * radius * radius;
+          const Real first = density * volume * radius;
+          out << step << ',' << time * 1.e-9 << ',' << centre.x() * radius << ','
+              << centre.z() * radius << ',' << mean.x() * wave << ',' << mean.z() * wave
+              << ',' << (cavity ? 0 : X.row(2).minCoeff() * radius) << ','
+              << pool.contactArea * radius * radius << ',' << pool.depth * radius << ','
+              << pool.mass.sum() * volume / rho << ',' << pool.minimum * volume << ','
+              << wave * fastest << ',' << energy * pool.kinetic(pool.velocity) << ','
+              << momentum * impulse.x() << ',' << momentum * impulse.z();
+          for (Index i = 0; i < 3; ++i)
+            out << ',' << dm[i] * first;
+          for (Index i = 0; i < 3; ++i)
+            out << ',' << integral[i] * first;
+          out << ',' << (spin() - angular) * momentum * radius << ','
+              << pool.torque * momentum * radius << ',' << dp.x() * momentum << ','
+              << dp.z() * momentum << ',' << transfer * energy << ',' << work * energy
+              << ',' << slip * wave << ',' << pool.defect * first / radius << ','
+              << pool.penetration * radius << ',' << pool.shift * radius << ','
+              << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
+                   .count()
+              << ',' << jmin << ',' << solid * energy << ',' << ball.m_selfEnergy * energy
+              << ',' << loss * energy << ',' << pool.swept * first << ',' << pool.quality
+              << ',' << pool.fits << ',' << pool.coverage << ',' << pool.repair * radius
+              << ',' << attack << ',' << mass * density * volume << ',' << stretch << ',';
+          if (loadImpulse.x() != 0 || loadImpulse.z() != 0)
+          {
+            out << std::atan2(-loadImpulse.x(), loadImpulse.z()) * 180 /
+                std::numbers::pi_v<Real>;
+          }
+          out << ',' << rotation << std::endl;
+          if (time % cadence == 0 || time == duration)
+            pool.save(time / 1000, body, X);
+          if (!out || !dp.allFinite())
+            Alert::Exception() << "Invalid history." << Alert::Raise;
           if (time == duration)
             break;
           const Index ticks = std::min({dt, duration - time, cadence - time % cadence});
-          const Real delta = (ticks / 1000.) * 1.e-6 * wave / radius;
+          const Real delta = ticks * 1.e-9 * wave / radius;
+          if (rigid)
+            V.row(2).array() -= gravity * delta / 2;
           Impact water(pool, delta);
-          Field U = V, Y = X, W = V;
-          Vector lambda = Vector::Zero(pool.trace.size());
-          Real loss = 0;
-          iterations = 0;
-          steps = 1;
-          // A free vertical degree of freedom adds a rank-one compliance.
-          if (fixed || rigid)
+          Field W;
+          Real dissipated = 0;
+          if (pool.solid)
           {
-            if (rigid)
-              U.row(2).array() -= gravity * delta / 2;
-            if (lambda.size())
+            water.diagonal = ball.m_inverse;
+            // Approximate only the derivative of the contact response
+            // by the diagonal of the viscous midpoint system.
+            Vector weight = m;
+            for (const auto& K : ball.m_cells)
             {
-              Field A = water.mobility;
-              if (rigid)
-              {
-                Vector z(lambda.size());
-                for (Index j = 0; j < lambda.size(); ++j)
-                  z[j] = pool.trace[j].normal.z();
-                A += z * z.transpose() / (2 * mass);
-              }
-              lambda = Impact::compress(A, water.residual(U, lambda));
-              if (rigid)
-              {
-                U.row(2).array() +=
-                  water.force(lambda, V.cols()).row(2).sum() / (2 * mass);
-              }
+              const Tensor F = K.deformation(X);
+              const Tensor G = F.inverse().transpose();
+              const Real scale =
+                4 * delta * ball.m_viscosity * K.volume * F.determinant() / 9;
+              for (Index j = 0; j < 4; ++j)
+                weight[K.nodes[j]] += scale * (G * K.gradient.col(j)).squaredNorm();
             }
-            W = 2 * U - V;
-            Y = X + delta * U;
-          }
-          else
-          {
-            const Index n = lambda.size();
-            constexpr Index depth = 18, limit = 96;
-            constexpr Real tolerance = 1.e-8; // Absolute speed in shear-wave units.
-            Field residuals(n, depth), updates(n, depth);
-            Vector last, previous;
-            steps = (ticks + substep - 1) / substep;
-            const Field A = water.combined(ball.m_inverse);
-            if (n)
-              lambda = Impact::compress(A, water.residual(V, lambda));
-            while (true)
-            {
-              ++iterations;
-              Field load = water.force(lambda, V.cols());
-              for (Index j = 0; j < 3; ++j)
-                load.row(j).array() *= ball.m_inverse[j].transpose().array() / delta;
+            for (auto& d : water.diagonal)
+              d.array() *= m.array() / weight.array();
+            water.start = X;
+            water.material = [&](const Field& impulse) {
+              Field load = impulse;
+              for (Index d = 0; d < 3; ++d)
+                load.row(d).array() *= ball.m_inverse[d].transpose().array() / delta;
               load.row(2).array() -= gravity;
+              const Index steps = (ticks + substep - 1) / substep;
+              Field Y = X;
               W = V;
-              Y = X;
-              loss = 0;
-              U.setZero();
+              dissipated = 0;
+              water.arms = Field::Zero(3, V.cols());
               for (Index j = 0; j < steps; ++j)
               {
                 Field stage;
                 Index count;
                 Real change;
-                if (!ball.advance(Y, W, load, delta / steps, loss, count, change, stage))
+                if (!ball.advance(
+                      Y, W, load, delta / steps, dissipated, count, change, stage))
                   Alert::Exception() << "Material iteration failed." << Alert::Raise;
+                water.arms += (Y - delta / (2 * steps) * stage) / steps;
                 for (const auto& K : ball.m_cells)
                 {
                   if (!(K.deformation(Y).determinant() > 0))
                     Alert::Exception() << "Invalid solid substep." << Alert::Raise;
                 }
                 checkSkin(body, Y);
-                U += stage / steps;
               }
-              const Vector r = water.residual(U, lambda);
-              if (!r.allFinite())
-                Alert::Exception() << "Nonfinite slip residual." << Alert::Raise;
-              Real error = 0;
-              for (Index i = 0; i < n; ++i)
-                error = std::max(error, Impact::violation(r[i], lambda[i]));
-              if (error <= tolerance)
-                break;
-              if (iterations >= limit)
-                Alert::Exception() << "Slip residual " << r.norm() << Alert::Raise;
-              const Vector correction = Impact::compress(A, r + A * lambda) - lambda;
-              const Vector update = lambda + correction;
-              lambda = update;
-              // Minimize the preconditioned interface residual over recent
-              // impulse differences. Each evaluation restarts the entire step.
-              if (iterations > 1)
-              {
-                const Index slot = (iterations - 2) % depth,
-                            count = std::min(depth, iterations - 1);
-                residuals.col(slot) = correction - last;
-                updates.col(slot) = update - previous;
-                const Vector weights =
-                  residuals.leftCols(count).colPivHouseholderQr().solve(correction);
-                lambda -= updates.leftCols(count) * weights;
-              }
-              // Keep a newly open node unloaded. Discard extrapolation
-              // at any node where it would produce tension.
-              for (Index i = 0; i < n; ++i)
-              {
-                if (update[i] >= 0 || lambda[i] > 0)
-                  lambda[i] = std::min(Real(0), update[i]);
-              }
-              last = correction;
-              previous = update;
-            }
+              return Y;
+            };
           }
-          water.apply(lambda, U);
-          defect = water.mismatch;
-          work = water.work;
-          const Vec force = water.force(lambda, V.cols()).rowwise().sum();
+          const Vec force = water.solve(centre, V, rigid ? 1 / mass : 0, cavity);
+          loadImpulse = force;
           impulse += force;
-          external += water.support;
-          external.z() -= gravity * delta * pool.mass.sum();
-          grav += water.weight;
           if (fixed)
           {
-            external -= force;
-            drive -= force.dot(U.col(0));
+            total -= force;
+            angular -= Vec::UnitY().cross(centre).dot(force);
           }
-          else
+          total += water.support;
+          total.z() -= pool.g * delta * pool.mass.sum();
+          angular += water.moment;
+          integral += delta * (pool.velocity * pool.mass);
+          transfer += pool.transfer;
+          work += water.work;
+          slip = water.mismatch;
+
+          if (!cavity)
           {
-            external.z() -= gravity * delta * mass;
-            grav -= gravity * delta * U.row(2).dot(m);
-            if (rigid)
-              external.x() -= force.x();
+            if (!fixed)
+            {
+              total.z() -= gravity * delta * mass;
+              angular += gravity * delta * mass * centre.x();
+            }
+            if (fixed || rigid)
+            {
+              X += delta * V;
+              if (rigid)
+              {
+                V.row(2).array() -= gravity * delta / 2;
+                angular += gravity * delta * delta / 2 * V.row(0).dot(m);
+              }
+            }
+            else
+            {
+              X = pool.end;
+              V = W;
+              loss += dissipated;
+              angular += gravity * delta * (water.arms.row(0).dot(m) - centre.x() * mass);
+            }
           }
-          cap += water.capillary;
-          diss += loss;
-          diff += water.diffusion;
-          pressure += water.pressure;
-          transient += water.transient;
-          X = Y;
-          V = W;
-          pool.move(X, delta);
-          raw += pool.raw;
-          remap += pool.transfer;
           time += ticks;
         }
       }
@@ -316,17 +337,25 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc != 11)
+    if (argc < 11 || argc > 15)
     {
-      Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed film_mm gap_mm "
-                            "viscosity substep_us."
-                         << Alert::Raise;
+      Alert::Exception()
+        << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
+           "viscosity substep_us [off-centering [rounding [height [backspin_rad_s]]]]."
+        << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
     const auto ticks = [](const char* s) {
       const auto value = std::stod(s);
       return value > 0 ? static_cast<Index>(std::llround(1000 * value)) : Index(0);
     };
+    const bool minmod = argc > 11 && StringView(argv[11]) == "minmod";
+    const Real flux = minmod ? 0
+      : argc > 11            ? std::stod(argv[11])
+                             : -1,
+               rounding = argc > 12 ? std::stod(argv[12]) : 1;
+    if (!((flux == -1 || (flux >= 0 && flux <= 1)) && rounding >= 0))
+      Alert::Exception() << "Invalid transport parameters." << Alert::Raise;
     const auto dt = ticks(argv[4]), substep = ticks(argv[10]);
     if (!(h > 0 && dt && substep && speed >= 0))
     {
@@ -338,8 +367,9 @@ int main(int argc, char** argv)
     mesh.load(argv[1], IO::FileFormat::MEDIT);
     FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
-      std::stod(argv[7]) * 0.001 / FreeSurface::radius,
-      std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep);
+      std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
+      flux, minmod, rounding, argc <= 13 || std::stoi(argv[13]),
+      argc > 14 ? std::stod(argv[14]) : 0);
   }
   catch (const std::exception& e)
   {

@@ -23,6 +23,7 @@ namespace FreeSurface
    */
   class BallContact
   {
+    friend struct Basin;
     using Weights = Math::FixedSizeMatrix<Real, 4, 1>;
     using Patch = Math::FixedSizeMatrix<Real, 3, 4>;
 
