@@ -61,6 +61,8 @@ namespace FreeSurface
     }
   };
 
+  class Columns;
+
   /**
    * @brief A water mesh clipped from the graded exterior of an intact ball.
    *
@@ -73,6 +75,10 @@ namespace FreeSurface
    */
   struct Basin
   {
+    // Q3a volume and energy allowances in solver units.
+    static constexpr Real tolerance = 1.e-13 / (radius * radius * radius);
+    static constexpr Real allowance = 1.e-11 / (shear * radius * radius * radius);
+
     const Body& body;
     Real h, film;
     Vec low, high;
@@ -86,13 +92,14 @@ namespace FreeSurface
     Vector phi, mass;
     Field velocity;
     Real volume, shift, minimum, area, depth, width, scale, raw, transfer;
+    Real unresolved = 0; ///< Vertical volume moment pending a nonflat free surface.
     Index fits;
 
     /// Initialize with @p solid, positions @p X, pitch @p spacing, wetting distance @p offset and box corners @p a and @p b.
     Basin(const Body& solid, const Field& X, Real spacing, Real offset, Vec a, Vec b);
 
-    /// Advance through @p dt to material coordinates @p X.
-    void move(const Field& X, Real dt);
+    /// Advance through @p dt to material coordinates @p X, using a common mass flux when @p conservative.
+    void move(const Field& X, Real dt, bool conservative);
 
     /// @returns Water kinetic energy of @p u on the fitted grid.
     Real kinetic(const Field& u) const
@@ -101,9 +108,10 @@ namespace FreeSurface
     }
 
     private:
-      /// @returns Old indices of surviving sites after remeshing around the first @p n material nodes.
-      IndexMap<Index> generate(Index n);
-      void cut();
+      /// @returns Old indices of sites retained around the first @p n material nodes, excluding @p omit on a retry.
+      IndexMap<Index> generate(Index n, Points omit = {});
+      /// Refit the water to the volume or to the transported mass in @p flux.
+      void cut(const Columns* flux = nullptr);
   };
 
   /// Stop if a non-neighbouring triangle of @p ball is pierced at @p X.

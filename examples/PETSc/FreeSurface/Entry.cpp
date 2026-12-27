@@ -11,6 +11,8 @@
  * in radii, step and duration in microseconds, speed in m/s, wetting distance
  * and initial gap in mm, viscosity in Pa s and solid step limit in microseconds.
  * Fractional step limits are rounded to the nearest nanosecond.
+ * Append p0 to impose zero gauge pressure strongly on the free surface
+ * or flux for a common transport of water mass and momentum.
  */
 #include "Ball.h"
 #include "Impact.h"
@@ -29,9 +31,9 @@ namespace FreeSurface
   class Entry
   {
     public:
-      /// Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration in nanoseconds, speed @p speed, film @p film and gap @p gap.
+      /// Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration in nanoseconds, speed @p speed, film @p film and gap @p gap. Select the water variant with @p option.
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
-        Real speed, Real film, Real gap, Index substep)
+        Real speed, Real film, Real gap, Index substep, StringView option)
       {
         const auto begin = std::chrono::steady_clock::now();
         constexpr Real angle = 32 * std::numbers::pi_v<Real> / 180;
@@ -70,12 +72,13 @@ namespace FreeSurface
           << "step,time,x,z,vx,vz,bottom,wet,projected,depth,lambda,stretch,jmin,jmax,"
              "volume,det,wet_cells,fits,umax,iterations,substeps,residual,work,ix,iz,"
              "kinetic,elastic,fluid,solid_loss,fluid_loss,pressure,transient,capillary,"
-             "gravity,actuator,raw,transfer,closure,px,pz,wall,scale,shift,attack,aspect"
+             "gravity,actuator,raw,transfer,closure,px,pz,wall,scale,shift,attack,aspect,"
+             "self,peak_self,pending_z"
           << std::endl
           << std::setprecision(16);
         Real diss = 0, diff = 0, pressure = 0, transient = 0, cap = 0, grav = 0,
              drive = 0, raw = 0, remap = 0;
-        Real defect = 0, work = 0;
+        Real defect = 0, work = 0, peak = 0;
         Vec impulse = Vec::Zero(), external = Vec::Zero();
         const Vec start = V * m;
         const Real initial = V.colwise().squaredNorm().dot(m) / 2;
@@ -121,8 +124,8 @@ namespace FreeSurface
             std::hypot(off, spread) / (covariance(0, 0) + covariance(2, 2));
           const Real kinetic = V.colwise().squaredNorm().dot(m) / 2;
           const Real fluid = pool.kinetic(pool.velocity);
-          const Real closure = kinetic + elastic + fluid - initial + diss + diff +
-            pressure + transient - cap - grav - drive - remap;
+          const Real closure = kinetic + elastic + ball.m_selfEnergy + fluid - initial +
+            diss + diff + pressure + transient - cap - grav - drive - remap;
           const Vec dp = V * m + pool.velocity * pool.mass - start - external;
           if (!std::isfinite(closure) || !dp.allFinite())
             Alert::Exception() << "Nonfinite entry balance." << Alert::Raise;
@@ -146,7 +149,9 @@ namespace FreeSurface
               << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
                    .count()
               << ',' << pool.scale << ',' << pool.shift * radius << ',' << attack << ','
-              << aspect << std::endl;
+              << aspect << ',' << ball.m_selfEnergy * energy << ',' << peak * energy
+              << ',' << pool.unresolved * rho * density * std::pow(radius, 4)
+              << std::endl;
           if (time % cadence == 0)
           {
             positions.write(
@@ -171,7 +176,7 @@ namespace FreeSurface
             break;
           const Index ticks = std::min({dt, duration - time, cadence - time % cadence});
           const Real delta = (ticks / 1000.) * 1.e-6 * wave / radius;
-          Impact water(pool, delta);
+          Impact water(pool, delta, option == "p0");
           Field U = V, Y = X, W = V;
           Vector lambda = Vector::Zero(pool.trace.size());
           Real loss = 0;
@@ -223,6 +228,7 @@ namespace FreeSurface
               W = V;
               Y = X;
               loss = 0;
+              peak = 0;
               U.setZero();
               for (Index j = 0; j < steps; ++j)
               {
@@ -231,6 +237,7 @@ namespace FreeSurface
                 Real change;
                 if (!ball.advance(Y, W, load, delta / steps, loss, count, change, stage))
                   Alert::Exception() << "Material iteration failed." << Alert::Raise;
+                peak = std::max(peak, ball.m_selfEnergy);
                 for (const auto& K : ball.m_cells)
                 {
                   if (!(K.deformation(Y).determinant() > 0))
@@ -302,7 +309,7 @@ namespace FreeSurface
           transient += water.transient;
           X = Y;
           V = W;
-          pool.move(X, delta);
+          pool.move(X, delta, option == "flux");
           raw += pool.raw;
           remap += pool.transfer;
           time += ticks;
@@ -316,10 +323,12 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc != 11)
+    const StringView option = argc == 12 ? argv[11] : "";
+    if ((argc != 11 && argc != 12) ||
+      (!option.empty() && option != "p0" && option != "flux"))
     {
       Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed film_mm gap_mm "
-                            "viscosity substep_us."
+                            "viscosity substep_us [p0|flux]."
                          << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
@@ -339,7 +348,7 @@ int main(int argc, char** argv)
     FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stod(argv[7]) * 0.001 / FreeSurface::radius,
-      std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep);
+      std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep, option);
   }
   catch (const std::exception& e)
   {

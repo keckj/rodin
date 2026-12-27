@@ -24,8 +24,8 @@ namespace FreeSurface
   class Impact
   {
     public:
-      /// Assemble the water response on @p pool for step @p dt.
-      Impact(Basin& pool, Real dt);
+      /// Assemble the response on @p pool for step @p dt. With @p ambient enforce zero gauge pressure on free faces.
+      Impact(Basin& pool, Real dt, bool ambient);
 
       /// @returns Water normal velocity minus the material trace of @p U under impulse @p lambda.
       Vector residual(const Field& U, const Vector& lambda) const;

@@ -7,7 +7,7 @@
 
 namespace FreeSurface
 {
-  Impact::Impact(Basin& pool, Real dt)
+  Impact::Impact(Basin& pool, Real dt, bool ambient)
     : step(dt),
       m_pool(pool)
   {
@@ -116,15 +116,30 @@ namespace FreeSurface
       m_hydro[i] = -rho * gravity * dt * x[i].z();
     Sparse A = m_stabilization;
     Vector b = m_stabilization * m_hydro;
-    Vector inactive = Vector::Zero(n);
+    Vector interior = Vector::Ones(n);
+    if (ambient)
+    {
+      // Restrict both the pressure and its test space. The surface
+      // tension load is already included in the velocity predictor.
+      for (const Tri& t : pool.surface)
+      {
+        for (Index i : t)
+          interior[i] = 0;
+      }
+      A = interior.asDiagonal() * m_stabilization * interior.asDiagonal();
+      b.array() *= interior.array();
+    }
+    Vector inactive(n);
     for (Index i = 0; i < n; ++i)
-      inactive[i] = mass[i] ? 0 : 1;
+      inactive[i] = mass[i] ? 1 - interior[i] : 1;
     A += Sparse(inactive.asDiagonal());
     for (Index j = 0; j < 3; ++j)
     {
       auto& D = m_div[j];
       D.resize(n, n);
       D.setFromTriplets(divergence[j].begin(), divergence[j].end());
+      if (ambient)
+        D = Sparse(interior.asDiagonal() * D);
       Vector inverse = Vector::Zero(n), u = m_predictor.row(j).transpose();
       for (Index i = 0; i < n; ++i)
       {
@@ -162,7 +177,13 @@ namespace FreeSurface
     if (m)
     {
       m_free += m_trace.transpose() * m_pressure;
-      const Field response = m_solver.solve(Field(m_trace));
+      const Field rhsTrace(m_trace);
+      Field response(n, m);
+#ifdef _OPENMP
+#pragma omp parallel for
+#endif
+      for (Index k = 0; k < m; ++k)
+        response.col(k) = m_solver.solve(rhsTrace.col(k));
       mobility -= m_trace.transpose() * response;
     }
   }

@@ -9,6 +9,7 @@
 #include <iomanip>
 #include <random>
 #include "Entry.h"
+#include "Columns.h"
 
 namespace FreeSurface
 {
@@ -85,7 +86,7 @@ namespace FreeSurface
     }
   }
 
-  IndexMap<Index> Basin::generate(Index n)
+  IndexMap<Index> Basin::generate(Index n, Points omit)
   {
     // TetGen runs separately on the exterior PLC. Keep each triangular facet.
     Points advected;
@@ -134,6 +135,8 @@ namespace FreeSurface
     const Tree boundary = boxes(x, body.skin);
     Tree sites;
     const auto insert = [&](const Vec& p, Real spacing) {
+      if (std::ranges::find(omit, p) != omit.end())
+        return false;
       const Vec d = Vec::Constant(h / 3);
       if (boundary.qbegin(bi::intersects(Box3(point(p - d), point(p + d)))) !=
         boundary.qend())
@@ -209,6 +212,7 @@ namespace FreeSurface
     if (std::system("timeout 5 tetgen -pcYQz pool.poly > tetgen.log 2>&1") != 0)
       Alert::Exception() << "Exterior tetrahedralization failed." << Alert::Raise;
     std::ifstream nodes("pool.1.node"), cells("pool.1.ele");
+    const Index supplied = x.size();
     Index count, dim, attr, marker;
     if (!(nodes >> count >> dim >> attr >> marker) || attr || count < ids.size())
       Alert::Exception() << "Unexpected exterior node list." << Alert::Raise;
@@ -299,8 +303,26 @@ namespace FreeSurface
     for (Tri s : body.skin)
     {
       std::sort(s.begin(), s.end());
-      if (face.count(s))
-        Alert::Exception() << "Lost a skin triangle." << Alert::Raise;
+      if (!face.count(s))
+        continue;
+      // TetGen can split a skin edge on the mirror even with -Y.
+      // Retry without the nearest movable mirror site. Never split the skin.
+      constexpr Index retries = 4; // Bound the extra tetrahedralizations per fit.
+      for (Index j = supplied; j < x.size() && omit.size() < retries; ++j)
+      {
+        if (x[j].y() != 0)
+          continue;
+        const auto mirror = bi::satisfies(
+          [&](const auto& site) { return x[site.second].y() == 0; });
+        const auto it = sites.qbegin(mirror && bi::nearest(point(x[j]), 1));
+        if (it != sites.qend())
+        {
+          omit.push_back(x[it->second]);
+          x.swap(advected);
+          return generate(n, std::move(omit));
+        }
+      }
+      Alert::Exception() << "Lost a skin triangle." << Alert::Raise;
     }
     IndexVector image(x.size());
     for (const Tet& t : background)
@@ -379,14 +401,14 @@ namespace FreeSurface
     velocity = Field::Zero(3, x.size());
   }
 
-  void Basin::cut()
+  void Basin::cut(const Columns* flux)
   {
-    constexpr Real tolerance =
-      1.e-13 / (radius * radius * radius); // Q3a volume tolerance.
     const Index n = x.size();
     Vector d = phi;
     std::vector<Real> volumes;
-    Real total = 0;
+    // Fine solid cells can be much smaller than the accumulated tank
+    // volume. Keep guard digits in this geometric closure check.
+    long double total = 0;
     for (const auto& t : background)
     {
       const Real v = edges(x, t).determinant() / 6;
@@ -412,7 +434,9 @@ namespace FreeSurface
     constexpr Real snap = 0.01; // In local pitches, protects tiny child cells.
     constexpr Index limit = 64; // Enough halvings for double precision.
     shift = 0;
-    for (Index pass = 0; pass <= n; ++pass)
+    if (flux)
+      flux->fit(*this, d, snap * h, tolerance, limit);
+    for (Index pass = 0; !flux && pass <= n; ++pass)
     {
       for (Real& v : d)
       {
@@ -653,7 +677,174 @@ namespace FreeSurface
     return donor;
   }
 
-  void Basin::move(const Field& X, Real dt)
+
+  /// Transfer the mass of @p old through @p flux to @p pool, preserving the sites in @p kept.
+  static void remap(Basin& pool, const Basin& old, const Columns& flux,
+    const IndexMap<Index>& kept)
+  {
+    const Index n = pool.x.size(), m = old.x.size();
+    const auto& x = pool.x;
+    const auto& y = flux.image;
+    const auto& source = flux.source;
+    const Field dest = flux.portions(pool, x);
+    const Tree water = boxes(x, pool.wet, 1.e-12); // Same padding as for scalar samples.
+    std::vector<Optional<Stencil>> shapes(m);
+    for (const auto& [j, i] : kept)
+    {
+      if (pool.mass[j] && old.mass[i])
+        shapes[i] = Stencil{{j}, {1}};
+    }
+    for (Index i = 0; i < m; ++i)
+    {
+      if (old.mass[i] && !shapes[i])
+        shapes[i] = sample(water, pool.wet, x, y[i]);
+    }
+
+    // The three rows give x and z momentum and the y moment. The
+    // transpose gives rigid velocities with blocked wall normals removed.
+    const auto axes = [&](Index j) {
+      Tensor B = Tensor::Zero();
+      if (x[j].x() != pool.low.x() && x[j].x() != pool.high.x())
+        B.col(0) = Vec(1, 0, x[j].z());
+      if (x[j].z() != pool.low.z() && x[j].z() != pool.high.z())
+        B.col(2) = Vec(0, 1, -x[j].x());
+      return B;
+    };
+    Field free = Field::Zero(3, n), rigid = free;
+    Real minimum = 0, deviation = 0;
+    for (Index k = 0; k < source.cols(); ++k)
+    {
+      const auto supply = source.col(k), demand = dest.col(k);
+      Vector left = supply, need = demand;
+      Field impulse = Field::Zero(3, n);
+      const auto send = [&](Index i, Index j, Real amount) {
+        const Real flow = std::min({amount, left[i], need[j]});
+        if (flow <= 0)
+          return;
+        impulse.col(j) += flow * old.velocity.col(i);
+        left[i] -= flow;
+        need[j] -= flow;
+      };
+      // Lumped P1 overlap. Integrate at moving donor vertices, with
+      // priority to retained sites, up to each fitted star's capacity.
+      for (const auto& [j, i] : kept)
+        send(i, j, supply[i]);
+      for (Index i = 0; i < m; ++i)
+      {
+        if (!left[i] || !shapes[i])
+          continue;
+        const auto& [nodes, weight] = *shapes[i];
+        for (Index r = 0; r < 4; ++r)
+          send(i, nodes[r], supply[i] * weight[r]);
+      }
+      // The material image and the recut mesh need not coincide.
+      // Complete the exchange from the closest supply in this patch.
+      Tree donors;
+      for (Index i = 0; i < m; ++i)
+      {
+        if (left[i] > 0)
+          donors.insert({Box3(point(y[i]), point(y[i])), i});
+      }
+      for (Index j = 0; j < n; ++j)
+      {
+        while (need[j] > 0 && !donors.empty())
+        {
+          const auto entry = *donors.qbegin(bi::nearest(point(x[j]), 1));
+          const Index i = entry.second;
+          send(i, j, left[i]);
+          if (!left[i])
+            donors.remove(entry);
+        }
+      }
+      if ((left.sum() + need.sum()) / rho > Basin::tolerance)
+        Alert::Exception() << "Unbalanced mass exchange." << Alert::Raise;
+
+      Vec target = Vec::Zero(), projected = target, sampled = target;
+      Real energy = 0;
+      for (Index i = 0; i < m; ++i)
+      {
+        if (supply[i])
+        {
+          const Vec p = supply[i] * old.velocity.col(i);
+          energy += supply[i] * old.velocity.col(i).squaredNorm() / 2;
+          target += Vec(p.x(), p.z(), y[i].z() * p.x() - y[i].x() * p.z());
+        }
+      }
+      Tensor gram = Tensor::Zero();
+      for (Index j = 0; j < n; ++j)
+      {
+        if (!demand[j])
+          continue;
+        const Tensor B = axes(j);
+        for (Index r = 0; r < 3; ++r)
+        {
+          if (x[j][r] == pool.low[r] || x[j][r] == pool.high[r])
+            impulse(r, j) = 0;
+        }
+        projected += B * impulse.col(j);
+        sampled += demand[j] * (B * pool.velocity.col(j));
+        gram += demand[j] * B * B.transpose();
+      }
+      const auto factor = gram.ldlt();
+      if (factor.info() != Eigen::Success || factor.vectorD().minCoeff() <= 0)
+        Alert::Exception() << "Singular column inertia." << Alert::Raise;
+      const Vec a = factor.solve(target), b = factor.solve(projected),
+                c = factor.solve(sampled);
+      minimum += target.dot(a) / 2;
+      // Remove the rigid part of both approximations. The line from
+      // the lumped overlap to the characteristic sample now changes
+      // neither linear nor angular momentum in this patch.
+      Real quadratic = 0, linear = 0, excess = target.dot(a) / 2 - energy;
+      Field correction(3, n);
+      for (Index j = 0; j < n; ++j)
+      {
+        if (!demand[j])
+          continue;
+        const Tensor B = axes(j);
+        const Vec u = impulse.col(j) / demand[j] - B.transpose() * b;
+        const Vec du = pool.velocity.col(j) - B.transpose() * c - u;
+        impulse.col(j) = u;
+        correction.col(j) = du;
+        quadratic += demand[j] * du.squaredNorm() / 2;
+        linear += demand[j] * du.dot(u);
+        excess += demand[j] * u.squaredNorm() / 2;
+        rigid.col(j) += demand[j] * (B.transpose() * a);
+      }
+      Real alpha = 1;
+      if (quadratic > 0 && quadratic + linear + excess > 0)
+      {
+        const Real disc = linear * linear - 4 * quadratic * excess;
+        // If the whole segment exceeds the budget, take its minimum.
+        alpha = std::clamp((std::sqrt(std::max(Real(0), disc)) - linear) /
+            (2 * quadratic), Real(0), Real(1));
+      }
+      for (Index j = 0; j < n; ++j)
+      {
+        if (!demand[j])
+          continue;
+        const Vec v = impulse.col(j) + alpha * correction.col(j);
+        deviation += demand[j] * v.squaredNorm() / 2;
+        free.col(j) += demand[j] * v;
+      }
+    }
+    // Orthogonal on each patch. Merging patch velocities at a vertex
+    // can only decrease this upper bound on the final kinetic energy.
+    const Real budget = old.kinetic(old.velocity);
+    const Real available = budget - minimum;
+    if (available < -Basin::allowance)
+      Alert::Exception() << "Infeasible angular exchange." << Alert::Raise;
+    pool.scale = deviation > 0 ?
+      std::sqrt(std::clamp(available / deviation, Real(0), Real(1))) : 1;
+    pool.velocity = rigid + pool.scale * free;
+    for (Index j = 0; j < n; ++j)
+    {
+      if (pool.mass[j])
+        pool.velocity.col(j) /= pool.mass[j];
+    }
+    pool.transfer = pool.kinetic(pool.velocity) - budget;
+  }
+
+  void Basin::move(const Field& X, Real dt, bool conservative)
   {
     Basin old = *this;
     x.resize(phi.size());
@@ -732,7 +923,10 @@ namespace FreeSurface
       }
       phi[i] = u.squaredNorm() ? level(clamp(p - dt * u)) : a;
     }
-    cut();
+    Optional<Columns> flux;
+    if (conservative)
+      flux.emplace(old, dt);
+    cut(flux ? &*flux : nullptr);
     old.contact.insert(old.contact.end(), old.surface.begin(), old.surface.end());
     const Tree wall = boxes(old.x, old.contact);
     velocity = Field::Zero(3, x.size());
@@ -786,6 +980,11 @@ namespace FreeSurface
     transport();
     const Real budget = old.kinetic(old.velocity);
     raw = kinetic(velocity) - budget;
+    if (flux)
+    {
+      remap(*this, old, *flux, kept);
+      return;
+    }
     // A trace on a tiny cut may supply a much larger star after a fit.
     // By convexity, its contribution is bounded by demand times speed
     // squared. Scale down donors supplying more mass than their own.
@@ -823,8 +1022,6 @@ namespace FreeSurface
       }
     }
     const Real available = budget - kinetic(lift);
-    constexpr Real allowance =
-      1.e-11 / (shear * radius * radius * radius); // Q3a joule allowance.
     if (available < -allowance)
       Alert::Exception() << "Infeasible transfer." << Alert::Raise;
     const Real k = kinetic(velocity);

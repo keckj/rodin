@@ -68,6 +68,12 @@ namespace FreeSurface
       }
     };
 
+    struct Stress
+    {
+      Tensor P, C;
+      Real J;
+    };
+
     struct Sample
     {
       std::array<Index, 3> nodes;
@@ -156,11 +162,17 @@ namespace FreeSurface
         for (auto& B : m_B)
           B = pattern;
         m_volume = Vector::Zero(groups);
-        for (auto& K : m_cells)
+        m_stress.resize(m_cells.size());
+        m_star.resize(n);
+        for (Index k = 0; k < m_cells.size(); ++k)
         {
+          auto& K = m_cells[k];
           m_volume[K.group] += K.volume;
           for (Index i = 0; i < 4; ++i)
+          {
             K.entries[i] = &pattern.coeffRef(K.nodes[i], K.group) - pattern.valuePtr();
+            m_star[K.nodes[i]].emplace_back(k, i);
+          }
         }
         if (!groups || m_volume.minCoeff() <= 0)
         {
@@ -221,28 +233,48 @@ namespace FreeSurface
         const bool first = !impulse.size();
         for (auto& B : m_B)
           std::fill_n(B.valuePtr(), B.nonZeros(), 0.);
-        for (const auto& K : m_cells)
+        bool invalid = false;
+#ifdef _OPENMP
+#pragma omp parallel for reduction(|| : invalid)
+#endif
+        for (Index k = 0; k < m_cells.size(); ++k)
         {
+          const auto& K = m_cells[k];
           const Tensor F = K.deformation(X), H = K.deformation(Y);
           const Real J = F.determinant(), L = H.determinant();
           if (!(L > 0 && ((F + H) / 2).determinant() > 0))
-            return {};
+          {
+            invalid = true;
+            continue;
+          }
           const Real secant = J == L ? 1 / J : std::log1p((L - J) / J) / (L - J);
           const Tensor C = volumeGradient(F, H);
           Tensor P = (F + H) / 2 + (m_bulk * (J + L - 1 - 1 / (J * L)) / 4 - secant) * C;
           if (m_viscosity > 0)
             P += viscous((F + H) / 2, K.deformation(W));
-          for (Index i = 0; i < 4; ++i)
+          m_stress[k] = {P, C, J};
+        }
+        if (invalid)
+          return {};
+        // Each vertex owns one residual column and one row of each B.
+        // Gather its incident cells in the original order at any thread count.
+#ifdef _OPENMP
+#pragma omp parallel for
+#endif
+        for (Index v = 0; v < m_star.size(); ++v)
+        {
+          for (const auto& [k, i] : m_star[v])
           {
+            const auto& K = m_cells[k];
+            const auto& [P, C, J] = m_stress[k];
             const Vec g = K.volume * K.gradient.col(i);
-            r.col(K.nodes[i]) += P * g;
+            r.col(v) += P * g;
             const Vec b = C * g;
             // Approximate the mean diagonal of the viscous block
             // eta J (|grad N|^2 I + grad N grad N^T) using the volume secant.
             if (first)
             {
-              weight[K.nodes[i]] +=
-                (2 * h / 3) * m_viscosity * b.squaredNorm() / (J * K.volume);
+              weight[v] += (2 * h / 3) * m_viscosity * b.squaredNorm() / (J * K.volume);
             }
             for (Index j = 0; j < 3; ++j)
               m_B[j].valuePtr()[K.entries[i]] += b[j];
@@ -404,6 +436,8 @@ namespace FreeSurface
       Eigen::SimplicialLDLT<Sparse> m_solver;
       bool m_analyzed;
       std::vector<Cell> m_cells;
+      std::vector<Stress> m_stress;
+      std::vector<std::vector<std::pair<Index, Index>>> m_star;
       std::vector<Sample> m_skin;
       std::vector<Tri> m_faces;
   };
