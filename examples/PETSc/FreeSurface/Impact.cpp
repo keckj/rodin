@@ -570,7 +570,13 @@ namespace FreeSurface
     }
     // Discrete work on the two bodies. The velocity projection is a
     // backward Euler impulse, unlike the midpoint material substeps.
-    const Real kinetic = pool.kinetic(u - m_predictor);
+    // Preserve the original fused mass reduction even when the changed
+    // contact loop causes the compiler to outline the kinetic energy.
+    const Field change = u - m_predictor;
+    Real kinetic = 0;
+    for (Index i = 0; i < n; ++i)
+      kinetic = std::fma(change.col(i).squaredNorm(), mass[i], kinetic);
+    kinetic /= 2;
     Real constraint = 0;
     for (Index d = 0; d < 3; ++d)
       constraint += p.dot(m_div[d] * u.row(d).transpose());
