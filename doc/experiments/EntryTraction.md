@@ -21,3 +21,17 @@ For the requested smooth screen use .0045. The rough values .00645 and .00897 us
 ## Repeat checks
 
 Use a fresh directory per run. With a half mesh as first argument the V2 controls use `skip .20 100 30000 21.32 0 2 6 12.5 -1 1 0 0 31.9 off`. For A replace 21.32 and 31.9 by 16.35 and 15.6, and for B by 13.2 and 24.2. Compare the disabled histories column by column excluding the wall clock, and compare cuts.csv byte for byte with the unilateral solution. The three 301-row comparisons passed. A shorter 2000 µs V2 run checks zero, .01 and .5 for both laws. Zero must leave the traction ledger absent. For positive coefficients check every allowed slip, work and torque residual, and reconstruct cumulative impulse by adding traction.csv to the sum of cuts.csv at each step. Multiply half-body loads and work by two when reporting the full shot.
+
+## Result on the three fixed shots
+
+At N4, water spacing .20 R and 100 µs, a mass-centre fit at 25 half-ms stations from +16 to +28 ms gave the following V2 exits. Angles are upward. The graph-based A comparison uses first dry velocity. B has no measured exit components, so use the time of last load and the time to 99% of scalar normal impulse, in ms from nominal tangency.
+
+| Law | V2 vx, vz (m/s) | V2 speed (m/s), angle | A horizontal, vertical retention | B last, 99% |
+|---|---:|---:|---:|---:|
+| Off | 10.350, 5.883 | 11.905, 29.61° | .883, .677 | 17.93, 15.33 |
+| Quadratic .00897 | 10.171, 5.846 | 11.731, 29.89° | .877, .676 | 18.03, 15.43 |
+| Ratio .06 | 9.096, 5.532 | 10.647, 31.31° | .853, .676 | 19.13, 15.63 |
+| Ratio .12 | 8.505, 5.317 | 10.030, 32.01° | .832, .681 | 19.63, 15.83 |
+| Ratio .18 | 8.261, 5.233 | 9.779, 32.35° | .806, .686 | 19.43, 15.93 |
+
+The V2 film outline gives 8.597 and 6.453 m/s. The pressure law can match the speed but takes away vertical impulse. The .12 case delivers 74% of its requested scalar traction on V2 and nearly all of it on A. The measured B contact lasts about 15 ms. The unfitted screen provides no coefficient that improves all three comparisons. Keep the term disabled by default.
