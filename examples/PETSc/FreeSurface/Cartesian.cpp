@@ -59,6 +59,10 @@ namespace
     Field area, u, next, jump;
     std::vector<int> liquid, cut;
     std::vector<unsigned char> water, solid, valid;
+    // Signed normal-pressure load on full polar annuli, grouped by the
+    // cut-cell centre relative to the downward pole.
+    static constexpr int sectors = 36;
+    std::array<double, sectors> verticalImpulse{}, projectedArea{};
     double ix = 0, iz = 0, worst = 0, fastest = 0, pressureError = 0;
     double balance = 0, growth = 0, work = 0, rear = 1, front = -1;
     int iterations = 0;
@@ -279,6 +283,12 @@ namespace
         if (pressure[p] > 0)
         {
           const double x = (p % sx - .5 - side) * h;
+          const double z = centre(p % sx, (p / sx) % sy, p / (sx * sy))[2];
+          const double angle = std::acos(std::clamp(-z / (1 + distance[p]), -1., 1.));
+          const int bin = std::min(sectors - 1, int(sectors * angle / std::acos(-1.)));
+          const double weight = area[2][p] - area[2][p + stride[2]];
+          verticalImpulse[bin] += pressure[p] * weight;
+          projectedArea[bin] += std::abs(weight);
           rear = std::min(rear, x);
           front = std::max(front, x);
         }
@@ -385,6 +395,8 @@ int main(int argc, char** argv)
     return 1;
   Tank tank(n, steps, width, vertical, tol, std::stod(argv[6]), samples > 15);
   const double conversion = 2 * unit * tank.h * tank.h * tank.h;
+  std::ofstream bands("sectors.csv");
+  bands << "ms,lower_deg,upper_deg,dIz_Ns,projected_m2\n" << std::setprecision(16);
   std::ofstream out("entry.csv");
   out << "n,steps,width,vertical,tol,ms,Ix_Ns,Iz_Ns,tilt,peak,CFL,iterations,update,"
          "contact,"
@@ -409,6 +421,16 @@ int main(int argc, char** argv)
         << ',' << tank.rear * radius * 1000 << ',' << tank.front * radius * 1000 << ','
         << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count()
         << std::endl;
+      for (int j = 0; j < Tank::sectors; ++j)
+      {
+        bands << k / (10. * steps) << ',' << 180. * j / Tank::sectors << ','
+              << 180. * (j + 1) / Tank::sectors << ','
+              << conversion * tank.verticalImpulse[j] << ','
+              << 2 * radius * radius * tank.h * tank.h * tank.projectedArea[j] / steps
+              << '\n';
+      }
+      tank.verticalImpulse.fill(0);
+      tank.projectedArea.fill(0);
       tank.rear = 1;
       tank.front = -1;
     }
