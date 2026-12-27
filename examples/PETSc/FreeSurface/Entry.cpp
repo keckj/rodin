@@ -13,7 +13,9 @@
  * Optional arguments are the off-centring (-1 for donor, minmod for limiting), rounding
  * multiplier, switch for the bounded vertical moment correction, initial backspin
  * in rad/s for skip (default zero, positive about the negative y axis) and
- * incidence below horizontal in degrees (default 32, or 10 for skim).
+ * incidence below horizontal in degrees (default 32, or 10 for skim),
+ * and suction for skip or faceted (off, probe, sealed or bound).
+ * Probe discards the wet trial and advances the original unilateral solution.
  * Fractional step limits are rounded to the nearest nanosecond.
  */
 #include "Ball.h"
@@ -38,10 +40,11 @@ namespace FreeSurface
        * @p minmod for the slope limiter, @p rounding for crest relaxation and @p height for vertical moment control.
        * Set @p backspin in rad/s about the negative y axis for elastic entry.
        * Measure @p incidence in degrees down from the horizontal.
+       * Use @p suction for opening contacts on the triangulated skin.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
-        Real rounding, bool height, Real backspin, Real incidence)
+        Real rounding, bool height, Real backspin, Real incidence, Suction suction)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -110,6 +113,8 @@ namespace FreeSurface
         pool.height = height;
         if (mode == "skip" || faceted)
           pool.solid = &body;
+        if (suction != Suction::Off && !pool.solid)
+          Alert::Exception() << "Suction requires a triangulated skin." << Alert::Raise;
         if (fixed)
           pool.g = 0;
         const Vec origin = pool.moment();
@@ -308,7 +313,7 @@ namespace FreeSurface
               return Y;
             };
           }
-          const Vec force = water.solve(centre, V, rigid ? 1 / mass : 0, cavity);
+          const Vec force = water.solve(centre, V, rigid ? 1 / mass : 0, cavity, suction);
           loadImpulse = force;
           impulse += force;
           if (fixed)
@@ -359,11 +364,11 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc < 11 || argc > 16)
+    if (argc < 11 || argc > 17)
     {
       Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
                             "viscosity substep_us [off-centering [rounding [height "
-                            "[backspin_rad_s [incidence_deg]]]]]."
+                            "[backspin_rad_s [incidence_deg [off|probe|sealed|bound]]]]]]."
                          << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
@@ -390,13 +395,24 @@ int main(int argc, char** argv)
                                       : 32;
     if (!(incidence >= 0 && incidence <= 90))
       Alert::Exception() << "Expected incidence in [0, 90] degrees." << Alert::Raise;
+    const StringView rule = argc > 16 ? argv[16] : "off";
+    using FreeSurface::Suction;
+    Suction suction = Suction::Off;
+    if (rule == "sealed")
+      suction = Suction::Sealed;
+    else if (rule == "bound")
+      suction = Suction::Bound;
+    else if (rule == "probe")
+      suction = Suction::Probe;
+    else if (rule != "off")
+      Alert::Exception() << "Unknown suction rule." << Alert::Raise;
     MMG::Mesh mesh;
     mesh.load(argv[1], IO::FileFormat::MEDIT);
     FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, rounding, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction);
   }
   catch (const std::exception& e)
   {

@@ -198,7 +198,30 @@ namespace FreeSurface
     return peak;
   }
 
-  void Basin::contact(const Field& u, Real dt, const Field& X)
+  bool Trace::coincides(const Trace& other) const
+  {
+    constexpr Real coincident = 1.e-9; // Scaled coordinates and barycentric weights.
+    const auto same = [](Tri p, Vec a, Tri q, Vec b) {
+      for (Index i = 0; i < 3; ++i)
+      {
+        Real r = a[i];
+        for (Index j = 0; j < 3; ++j)
+        {
+          if (p[i] == q[j])
+            r -= b[j];
+        }
+        if (std::abs(r) > coincident)
+          return false;
+      }
+      return true;
+    };
+    return (normal - other.normal).squaredNorm() < coincident * coincident &&
+      std::abs(offset - other.offset) < coincident &&
+      same(water, hat, other.water, other.hat) &&
+      same(face, weight, other.face, other.weight);
+  }
+
+  void Basin::contact(const Field& u, Real dt, const Field& X, Index firstCut)
   {
     penetration = 0;
     skinStart = X;
@@ -208,14 +231,16 @@ namespace FreeSurface
       const Real s = Real(k) / stations;
       for (Index i : mobile)
         y[i] = x[i] + s * dt * u.col(i);
-      penetration = std::max(penetration, mortar(x, y, X + s * (end - X), s, Gap::Cut));
+      penetration = std::max(
+        penetration, mortar(x, y, X + s * (end - X), s, Gap::Cut, firstCut));
       if (penetration > gapTolerance * h)
         break;
     }
   }
 
   Real Basin::mortar(
-    const Points& start, const Points& y, const Field& Y, Real fraction, Gap action)
+    const Points& start, const Points& y, const Field& Y, Real fraction, Gap action,
+    Index firstCut)
   {
     // The projected overlap polygon has only three kinds of vertices.
     // The signed height is affine there, so one of these witnesses
@@ -234,6 +259,8 @@ namespace FreeSurface
       const Box3 box(point(a.rowwise().minCoeff()), point(a.rowwise().maxCoeff()));
       const Vec up = (a.col(1) - a.col(0)).cross(a.col(2) - a.col(0)).normalized();
       Real deepest = 0;
+      Optional<Trace> touch;
+      Real distance = gapTolerance * h;
       Tensor shift = Tensor::Zero();
       for (auto it = tree.qbegin(bi::intersects(box)); it != tree.qend(); ++it)
       {
@@ -285,15 +312,32 @@ namespace FreeSurface
           {
             if (Q(l, j) * Q(l, k) >= 0)
               continue;
+            // Coplanar reflection edges can appear to cross in projection
+            // through roundoff. Their cross product is the fixed y direction,
+            // with zero normal mobility. Keep the vertex witnesses instead.
+            if (action == Gap::Touch && a(1, j) == 0 && a(1, k) == 0 &&
+              b(1, (l + 1) % 3) == 0 && b(1, (l + 2) % 3) == 0)
+              continue;
             const Real s = Q(l, j) / (Q(l, j) - Q(l, k));
             const Vec p = (1 - s) * Vec::Unit(j) + s * Vec::Unit(k);
             const Vec edge =
               (a.col(k) - a.col(j)).cross(b.col((l + 2) % 3) - b.col((l + 1) % 3));
+            if (action == Gap::Touch && !edge.squaredNorm())
+              continue;
             witness(p, Q * p, edge.normalized());
           }
         }
         if (!std::isfinite(gap))
           continue;
+        if (action == Gap::Touch)
+        {
+          if (std::abs(gap) <= distance)
+          {
+            distance = std::abs(gap);
+            touch = Trace{f, t, hat, weight, axis, 0};
+          }
+          continue;
+        }
         const Real depth = axis.dot(b * weight - a * hat);
         // On a folded surface a remote back face can project onto the
         // same patch. Discard it only with a separating axis throughout
@@ -336,29 +380,10 @@ namespace FreeSurface
             old += hat[j] * start[f[j]] - weight[j] * skinStart.col(t[j]);
           const Real offset = axis.dot(old) / fraction;
           // Adjacent triangle pairs share vertices and edges.
-          constexpr Real coincident =
-            1.e-9; // Duplicate cuts in scaled coordinates and weights.
-          const auto same = [](Tri p, Vec a, Tri q, Vec b) {
-            for (Index i = 0; i < 3; ++i)
-            {
-              Real r = a[i];
-              for (Index j = 0; j < 3; ++j)
-              {
-                if (p[i] == q[j])
-                  r -= b[j];
-              }
-              if (std::abs(r) > coincident)
-                return false;
-            }
-            return true;
-          };
-          const auto duplicate = [&](const Trace& c) {
-            return (axis - c.normal).squaredNorm() < coincident * coincident &&
-              std::abs(c.offset - offset) < coincident && same(f, hat, c.water, c.hat) &&
-              same(t, weight, c.face, c.weight);
-          };
-          if (std::ranges::none_of(trace, duplicate))
-            trace.push_back({f, t, hat, weight, axis, offset});
+          const Trace cut{f, t, hat, weight, axis, offset};
+          if (std::none_of(trace.begin() + firstCut, trace.end(),
+                [&](const Trace& c) { return cut.coincides(c); }))
+            trace.push_back(cut);
         }
         else if (action == Gap::Record)
         {
@@ -384,6 +409,8 @@ namespace FreeSurface
           }
         }
       }
+      if (touch)
+        trace.push_back(*touch);
       if (deepest > 0)
       {
         for (Index j = 0; j < 3; ++j)

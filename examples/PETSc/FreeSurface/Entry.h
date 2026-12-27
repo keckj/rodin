@@ -59,6 +59,18 @@ namespace FreeSurface
     Tri water, face;
     Vec hat, weight, normal;
     Real offset;
+
+    /// @returns Whether @p other represents the same plane on the two meshes.
+    bool coincides(const Trace& other) const;
+  };
+
+  /// Contact-line treatment for a triangulated material skin.
+  enum class Suction
+  {
+    Off,
+    Probe,
+    Sealed,
+    Bound
   };
 
   /**
@@ -91,21 +103,30 @@ namespace FreeSurface
     Real rounding = 1, contraction = 0;
     bool height = true;
 
-    /// Add cuts for the material skin from @p X to end, along the trial motion @p u over @p dt.
-    void contact(const Field& u, Real dt, const Field& X);
+    /**
+     * Add cuts for the material skin from @p X to end along the trial motion
+     * @p u over @p dt. Merge compressive cuts starting at @p firstCut.
+     */
+    void contact(const Field& u, Real dt, const Field& X, Index firstCut = 0);
 
     /// Action on the material gap after recomputing the overlap.
     enum class Gap
     {
       Cut,
+      Touch,
       Measure,
       Project,
       Record
     };
 
-    /// @returns Maximum face penetration after moving water from @p start to @p y and solid to @p Y over @p fraction of the interval. Use @p action to add cuts, measure, project or record.
-    Real mortar(
-      const Points& start, const Points& y, const Field& Y, Real fraction, Gap action);
+    /**
+     * @returns Maximum face penetration after moving water from @p start to @p y
+     * and solid to @p Y over @p fraction of the interval. Use @p action to add
+     * cuts, locate touching faces, measure, project or record. Ignore opening
+     * constraints before @p firstCut when merging compressive cuts.
+     */
+    Real mortar(const Points& start, const Points& y, const Field& Y, Real fraction,
+      Gap action, Index firstCut = 0);
 
     /// @returns Largest penetration after moving from @p start. Optionally correct penetrations with @p project.
     Real check(const Points& start, bool project);

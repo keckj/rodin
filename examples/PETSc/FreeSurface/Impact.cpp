@@ -4,6 +4,7 @@
  */
 
 #include "Impact.h"
+#include "WetPatch.h"
 #include <iomanip>
 
 namespace FreeSurface
@@ -133,10 +134,42 @@ namespace FreeSurface
     m_pressure = pressure(b);
   }
 
-  Vec Impact::solve(Vec centre, Field& V, Real inverse, bool cavity)
+  Vec Impact::solve(Vec centre, Field& V, Real inverse, bool cavity, Suction suction)
+  {
+    if (suction != Suction::Off)
+    {
+      if (!m_pool.solid || cavity)
+        Alert::Exception() << "Missing material surface." << Alert::Raise;
+      WetPatch patch(m_pool, start, step, suction);
+      while (true)
+      {
+        const auto result = project(centre, V, inverse, cavity, &patch);
+        if (result)
+          return *result;
+        if (patch.unilateral())
+          break;
+      }
+    }
+    return *project(centre, V, inverse, cavity, nullptr);
+  }
+
+  Optional<Vec> Impact::project(
+    Vec centre, Field& V, Real inverse, bool cavity, WetPatch* patch)
   {
     auto& pool = m_pool;
     auto& trace = pool.trace;
+    const Index opening = patch ? patch->size() : 0;
+    const auto residual = [&](Index i, Real impulse, Real r) {
+      if (i < opening)
+      {
+        if (impulse == 0)
+          return r;
+        if (impulse == patch->lower(i))
+          return -r;
+        return std::abs(r);
+      }
+      return impulse > 0 ? std::abs(r) : -r;
+    };
     trace.clear();
     pool.held.clear();
     pool.contactArea = 0;
@@ -221,6 +254,8 @@ namespace FreeSurface
         U.y() = 0;
         pool.sweep(u, step, centre, U);
       }
+      if (!pass && opening)
+        patch->seed();
       if (trace.size() == old)
       {
         mismatch = 0;
@@ -235,7 +270,7 @@ namespace FreeSurface
               relative -= a.weight[j] * speed.col(a.face[j]);
           }
           const Real r = a.offset / step + a.normal.dot(relative);
-          mismatch = std::max(mismatch, lambda[i] > 0 ? std::abs(r) : -r);
+          mismatch = std::max(mismatch, residual(i, lambda[i], r));
         }
         if (!elastic)
           break;
@@ -243,7 +278,7 @@ namespace FreeSurface
         // Generate geometric cuts only from this converged displacement.
         if (mismatch * step <= gapTolerance * pool.h)
         {
-          pool.contact(u, step, start);
+          pool.contact(u, step, start, opening);
           if (trace.size() == old)
             break;
         }
@@ -393,6 +428,17 @@ namespace FreeSurface
       }
       lambda.conservativeResize(m);
       lambda.tail(m - old).setZero();
+      for (Index i = 0; i < opening; ++i)
+      {
+        if (!(mobility(i, i) > 0) || !std::isfinite(b[i]))
+        {
+          Alert::Exception() << "Invalid opening mobility " << mobility(i, i)
+                             << " speed " << b[i] << " normal "
+                             << trace[i].normal.transpose() << " water "
+                             << trace[i].hat.transpose() << " ball "
+                             << trace[i].weight.transpose() << Alert::Raise;
+        }
+      }
 
       // Projected coordinate descent tolerates repeated closest features.
       constexpr Index sweeps = 20000; // Cap slow convergence for nearly duplicate cuts.
@@ -403,12 +449,14 @@ namespace FreeSurface
         for (Index i = 0; i < m; ++i)
         {
           const Real r = (b[i] + mobility.col(i).dot(lambda)) / mobility(i, i);
-          lambda[i] = std::max(Real(0), lambda[i] - r);
+          lambda[i] = i < opening
+            ? std::clamp(lambda[i] - r, patch->lower(i), Real(0))
+            : std::max(Real(0), lambda[i] - r);
         }
         const Vector gap = b + mobility * lambda;
         mismatch = 0;
         for (Index i = 0; i < m; ++i)
-          mismatch = std::max(mismatch, lambda[i] > 0 ? std::abs(gap[i]) : -gap[i]);
+          mismatch = std::max(mismatch, residual(i, lambda[i], gap[i]));
         ++iterations;
         if (mismatch * step <= tolerance * pool.h)
           break;
@@ -425,7 +473,7 @@ namespace FreeSurface
         Index keep = 0;
         for (Index i = 0; i < m; ++i)
         {
-          if (lambda[i] == 0)
+          if (i >= opening && lambda[i] == 0)
             continue;
           if (keep != i)
           {
@@ -440,6 +488,10 @@ namespace FreeSurface
     }
     if (!u.allFinite() || !p.allFinite())
       Alert::Exception() << "Nonfinite impact." << Alert::Raise;
+    // Trial loads have no history effects. Only the accepted trial may
+    // change the mesh, reaction ledger, wall impulses or energy budget.
+    if (patch && patch->release(lambda))
+      return {};
     Field gradient(3, n);
     for (Index k = 0; k < 3; ++k)
       gradient.row(k) = rho * (m_div[k] * p).cwiseQuotient(mass).transpose();
@@ -461,7 +513,7 @@ namespace FreeSurface
     UnorderedMap<Tri, Real> area;
     for (Index i = 0; i < trace.size(); ++i)
     {
-      if (lambda[i] <= 0)
+      if (lambda[i] == 0)
         continue;
       const auto& a = trace[i];
       const auto& t = a.water;

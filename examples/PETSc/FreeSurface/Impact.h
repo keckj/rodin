@@ -13,6 +13,8 @@
 
 namespace FreeSurface
 {
+  class WetPatch;
+
   /**
    * @brief Water response to nodal normal impulses.
    *
@@ -29,8 +31,14 @@ namespace FreeSurface
       /// Assemble the water response on @p pool for step @p dt.
       Impact(Basin& pool, Real dt);
 
-      /// Project at @p centre, with ball velocity @p V and inverse translational mass @p inverse. Return the impulse on the ball. Skip contact for @p cavity.
-      Vec solve(Vec centre, Field& V, Real inverse, bool cavity);
+      /**
+       * Project at @p centre with ball velocity @p V and inverse translational
+       * mass @p inverse. Skip contact for @p cavity. Apply @p suction only at
+       * initial touching witnesses.
+       * @returns Impulse on the ball.
+       */
+      Vec solve(Vec centre, Field& V, Real inverse, bool cavity,
+        Suction suction = Suction::Off);
 
       /**
        * Material step under a trial impulse. It returns the endpoint
@@ -52,6 +60,7 @@ namespace FreeSurface
       Eigen::ConjugateGradient<Sparse, Eigen::Lower | Eigen::Upper> m_cg;
       bool m_iterative = false;
       Vector pressure(const Vector& rhs) const;
+      Optional<Vec> project(Vec centre, Field& V, Real inverse, bool cavity, WetPatch* patch);
   };
 }
 
