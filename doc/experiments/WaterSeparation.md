@@ -57,3 +57,11 @@ Impulses checks the force against the ball history before binning. The final row
 In compression alone the .20 R shot already accumulates only .223 m/s of braking in the first millisecond, with the impulse tilted 6.56° back from vertical. The .15 R shot with the same solid and step gives 7.23°. A particle reference at R/8, for the same launch, gives 14.66°. Different opening treatments cannot by themselves identify the reason for this early difference.
 
 At .20 R the film needs a change of (−1.753, +.570) m/s on the matched 16–28 ms window. Scaling the elastic stress and energy by 1.4 gives (−.486, −.382). Raising solid viscosity from 6 to 12 Pa s gives (−.645, −.468). Changing density from 937 to 1000 kg/m³ gives (−.382, −.227). No single change tested recovers both components.
+
+## Refinement and departure
+
+At .15 R, 50 µs and N8 with the true sphere mass of 70.588 g, V2 gives 12.348 m/s at 28.39° off, 12.351 at 28.38° sealed and 12.321 at 27.76° with the bound. The sealed result still misses the measured 10.749 at 36.89°. On the 22 m/s launch, enclosed area integrated over time is 1.09% of all tensile support in the N8 signed probe. The corresponding contribution is forward by .071 m/s. The N4 figures at .20 R, 100 µs are .53% and .065 m/s forward.
+
+On N4 at .20 R, any upward exit within 125 ms gives 6.390 ± .095 m/s at 21.68° and 8.249 ± .058 at 30.06°, identical brackets off and sealed. The bound gives 6.581 and 8.480 with the same half-spacings. Require two consecutive one-ms frames on ascent with water separation greater than .00524 mm, the entire ball above the undisturbed level and no intervening load. The measured markers are 7.63 and 9.23, each with a reading allowance of .60 m/s. The step sizes quantify the launch brackets alone.
+
+All primary shot projections had negative net energy increments, including the refined shots. A separate diagnostic permitting pull only with negative x normals had one positive net projection of 4.14 µJ in the half domain before transfer. At that step there was no tensile cut. Transfer made the combined increment negative. The contact work sign of one constraint does not bound the combined calculation.
