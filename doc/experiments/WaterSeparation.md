@@ -42,3 +42,18 @@ At .20 R with the V2 launch and no spin, the centre fit gives 11.905 m/s at 29.6
 ### Delayed release screen
 
 Revision 80a0c2ae1 stores the optional travel experiment separately. Its air advance speed in m/s (calibrated on the film shot) was screened at 1, 8 and 32. On V2 the errors in the 16–28 ms centre velocity were 1.9786, 1.8414 and 1.9061 m/s against 1.8434 off in the same build. The closest case lowered the elevation to 29.36°, moving it further from 36.89°. The gain of .0020 m/s was smaller than the difference between builds for the bound. The extra state also perturbed last digits on the off path. Keep the parameter-free implementation and its original trajectory when off.
+
+## Which loads change the exit?
+
+From the example source directory, run the two diagnostics with Python and NumPy. Give Opening the water pitch in radii for each mesh. It assumes the nominal film radius, clearance, uniform steps and archived gap and mesh records. It measures the sign of a local hold correction. A signed probe requires solving the coupled problem.
+
+```
+python3 Opening.py --pitch .20 path/to/off
+python3 Impulses.py path/to/off path/to/sealed path/to/bound > loads.csv
+```
+
+Impulses checks the force against the ball history before binning. The final row for each case covers the full recorded duration. Columns B and Z are braking and lift in velocity units. A tensile cut brakes only if its normal has negative x component. On V2 the bound gives +.023 m/s from those tensile cuts and −10.906 from other tensile cuts. Compression contributes +18.567. Large cancelling loads make the pull alone misleading. Retaining opening constraints only for negative x normals in a separate build increased braking by .042 relative to off.
+
+In compression alone the .20 R shot already accumulates only .223 m/s of braking in the first millisecond, with the impulse tilted 6.56° back from vertical. The .15 R shot with the same solid and step gives 7.23°. A particle reference at R/8, for the same launch, gives 14.66°. Different opening treatments cannot by themselves identify the reason for this early difference.
+
+At .20 R the film needs a change of (−1.753, +.570) m/s on the matched 16–28 ms window. Scaling the elastic stress and energy by 1.4 gives (−.486, −.382). Raising solid viscosity from 6 to 12 Pa s gives (−.645, −.468). Changing density from 937 to 1000 kg/m³ gives (−.382, −.227). No single change tested recovers both components.

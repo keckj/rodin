@@ -1,7 +1,7 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Kinematic sign of the diagonal hold correction on archived fitted meshes."""
+import argparse
 import csv
-import sys
 from pathlib import Path
 from collections import defaultdict
 import numpy as np
@@ -36,9 +36,12 @@ def mesh(path):
 
 
 def inspect(d, pitch):
+    """Screen a compression-only film run with R = 26.2 mm and a 2 mm gap."""
     h = np.genfromtxt(d/'history.csv', names=True, delimiter=',').view(np.recarray)
     dt = h.time[1]
     stride = round(.001/dt)
+    if not (np.isclose(stride*dt, .001) and np.allclose(np.diff(h.time), dt)):
+        raise ValueError(f"{d} needs a uniform step dividing the millisecond frames")
     tol = pitch*.0262*.001
     gap, loaded = defaultdict(dict), defaultdict(set)
     for f in csv.DictReader((d/'faces.csv').open()):
@@ -46,7 +49,10 @@ def inspect(d, pitch):
         t = tuple(int(f[i]) for i in 'ijk')
         gap[k][t] = min(float(f['gap_m']), gap[k].get(t, np.inf))
     for f in csv.DictReader((d/'cuts.csv').open()):
-        loaded[int(f['step'])].add(tuple(int(f[i]) for i in 'ijk'))
+        if float(f['normal']) < 0:
+            raise ValueError(f"{d} has signed contact loads")
+        if float(f['normal']) > 0:
+            loaded[int(f['step'])].add(tuple(int(f[i]) for i in 'ijk'))
     tau = .004/(-h.vz[0]+np.sqrt(h.vz[0]**2+.004*9.81))
     rows = []
     last = max(gap, default=0)
@@ -96,5 +102,13 @@ def inspect(d, pitch):
               sum(a)*dt*1000, 'cap speed', sum(a)*dt*.099/(2*h.ballmass[0]))
 
 
-for arg in sys.argv[1:]:
-    inspect(Path(arg), .15 if 'n8' in arg else .20)
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--pitch', type=float, required=True, help='water pitch in radii')
+    parser.add_argument('runs', type=Path, nargs='+')
+    args = parser.parse_args()
+    if not args.pitch > 0:
+        parser.error('expected a positive water pitch')
+    Path('report').mkdir(exist_ok=True)
+    for directory in args.runs:
+        inspect(directory, args.pitch)
