@@ -107,7 +107,7 @@ namespace FreeSurface
     pierced(x, ball.skin, true);
   }
 
-  void Basin::resolve(const Field& X, const Vec& centre, Real pitch)
+  void Basin::resolve(const Field& X, const Vec& centre, Real pitch, bool deep)
   {
     if (!(pitch > 0 && pitch <= h))
       Alert::Exception() << "Expected rim pitch in (0, h]." << Alert::Raise;
@@ -181,6 +181,31 @@ namespace FreeSurface
           ++count;
           sum += length * length;
           maximum = std::max(maximum, length);
+        }
+      }
+      // Pair the same initial boundary with a second interior spacing.
+      // Keep the entire marked edge below the top half-radius and test
+      // its midpoint against the cylindrical side and bottom. Include
+      // the body diagonal in the spacing of a structured cube.
+      if (deep && pitch < h && !interval && todo.empty())
+      {
+        constexpr Real clearance = 0.5, width = 1.5, depthLimit = 1.75;
+        constexpr Real slack = 1.e-12; // Equal diagonals under roundoff.
+        const Real diagonal = std::sqrt(3.) * pitch * (1 + slack);
+        for (const auto& t : wet)
+        {
+          for (Index a : t)
+          {
+            for (Index b : t)
+            {
+              if (a >= b || std::max(x[a].z(), x[b].z()) > -clearance)
+                continue;
+              const Vec mid = (x[a] + x[b]) / 2;
+              if (mid.head<2>().norm() < width && mid.z() >= -depthLimit &&
+                (x[a] - x[b]).norm() > diagonal)
+                todo.push_back({a, b});
+            }
+          }
         }
       }
       if (todo.empty())

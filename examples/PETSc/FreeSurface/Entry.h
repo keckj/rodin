@@ -123,9 +123,10 @@ namespace FreeSurface
      *
      * Use the current material coordinates @p X and centre @p centre.
      * A target @p pitch in radii equal to the tank spacing requests
-     * diagnostics alone. Invoke between accepted steps before assembly.
+     * diagnostics alone. Set @p deep to also resolve the initial column
+     * below the entry point. Invoke between accepted steps before assembly.
      */
-    void resolve(const Field& X, const Vec& centre, Real pitch);
+    void resolve(const Field& X, const Vec& centre, Real pitch, bool deep = false);
 
     /**
      * Add cuts for the material skin from @p X to end along the trial motion

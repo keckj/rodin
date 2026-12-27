@@ -10,7 +10,7 @@
  * Arguments are half-ball mesh, case (cavity, plunge, oblique, incline, faceted, rigid, skim, skip), water pitch
  * in radii, step and duration in microseconds, speed in m/s, grid seed
  * and initial gap in mm, viscosity in Pa s and solid step limit in microseconds.
- * Optional arguments are the off-centring (-1 for donor, minmod for limiting), rounding
+ * Optional arguments are the off-centring (-1 for donor, minmod or recovered), rounding
  * multiplier, switch for the bounded vertical moment correction, initial backspin
  * in rad/s for skip (default zero, positive about the negative y axis) and
  * incidence below horizontal in degrees (default 32, or 10 for skim),
@@ -20,6 +20,7 @@
  * Probe discards the wet trial and advances the original unilateral solution.
  * Fractional step limits are rounded to the nearest nanosecond.
  * Append --rim pitch to resolve the moving skin and raised water in skip or incline.
+ * Use --deep-rim pitch to refine the initial water column as well.
  */
 #include "Ball.h"
 #include <chrono>
@@ -42,16 +43,18 @@ namespace FreeSurface
       /**
        * Run @p ball in @p mode with spacing @p h, maximum steps @p dt and @p substep until @p duration in nanoseconds, speed @p speed, seed @p seed and gap @p gap.
        * Use @p flux for the midpoint donor fraction (negative for explicit donor),
-       * @p minmod for the slope limiter, @p rounding for crest relaxation and @p height for vertical moment control.
+       * @p minmod for the slope limiter, @p recovered for gradient recovery,
+       * @p rounding for crest relaxation and @p height for vertical moment control.
        * Set @p backspin in rad/s about the negative y axis for elastic entry.
        * Measure @p incidence in degrees down from the horizontal.
        * Use @p suction for opening contacts on the triangulated skin.
-       * Apply @p traction after contact and optionally refine to @p rimPitch.
+       * Apply @p traction after contact and optionally refine to @p rimPitch,
+       * including the initial column for @p deep.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
-        Real rounding, bool height, Real backspin, Real incidence, Suction suction,
-        Traction traction, Optional<Real> rimPitch)
+        bool recovered, Real rounding, bool height, Real backspin, Real incidence,
+        Suction suction, Traction traction, Optional<Real> rimPitch, bool deep)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -116,6 +119,7 @@ namespace FreeSurface
         if (flux >= 0)
           pool.flux = flux;
         pool.minmod = minmod;
+        pool.recovered = recovered;
         pool.rounding = rounding;
         pool.height = height;
         if (mode == "skip" || faceted)
@@ -173,7 +177,7 @@ namespace FreeSurface
             }
           }
           if (rimPitch)
-            pool.resolve(X, centre, *rimPitch);
+            pool.resolve(X, centre, *rimPitch, deep);
           Real attack = 0, stretch = 0, rotation = 0;
           if (!cavity)
           {
@@ -385,7 +389,8 @@ int main(int argc, char** argv)
   try
   {
     Optional<Real> rimPitch;
-    if (argc >= 13 && StringView(argv[argc - 2]) == "--rim")
+    const bool deep = argc >= 13 && StringView(argv[argc - 2]) == "--deep-rim";
+    if (deep || (argc >= 13 && StringView(argv[argc - 2]) == "--rim"))
     {
       if (StringView(argv[2]) != "skip" && StringView(argv[2]) != "incline")
         Alert::Exception() << "Rim refinement requires skip or incline." << Alert::Raise;
@@ -406,9 +411,10 @@ int main(int argc, char** argv)
       return value > 0 ? static_cast<Index>(std::llround(1000 * value)) : Index(0);
     };
     const bool minmod = argc > 11 && StringView(argv[11]) == "minmod";
-    const Real flux = minmod ? 0
-      : argc > 11            ? std::stod(argv[11])
-                             : -1,
+    const bool recovered = argc > 11 && StringView(argv[11]) == "recovered";
+    const Real flux = minmod || recovered ? 0
+      : argc > 11                         ? std::stod(argv[11])
+                                          : -1,
                rounding = argc > 12 ? std::stod(argv[12]) : 1;
     if (!((flux == -1 || (flux >= 0 && flux <= 1)) && rounding >= 0))
       Alert::Exception() << "Invalid transport parameters." << Alert::Raise;
@@ -454,8 +460,8 @@ int main(int argc, char** argv)
     FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
-      flux, minmod, rounding, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, rimPitch);
+      flux, minmod, recovered, rounding, argc <= 13 || std::stoi(argv[13]),
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, rimPitch, deep);
   }
   catch (const std::exception& e)
   {

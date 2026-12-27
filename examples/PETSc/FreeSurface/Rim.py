@@ -63,7 +63,7 @@ def rows(directory):
     return data
 
 
-def regression(plain, monitor, refined, pitch):
+def regression(plain, monitor, refined, pitch, deep):
     assert rows(plain) == rows(monitor)
     assert (plain / "cuts.csv").read_bytes() == (monitor / "cuts.csv").read_bytes()
     history = rows(refined)
@@ -84,6 +84,21 @@ def regression(plain, monitor, refined, pitch):
     assert len(later) > 1
     for file in later[1:]:
         assert abs(check(file)[0] - base[0]) < 1.e-10
+    if deep is not None:
+        rows(deep)
+        a = mesh(refined / "step-0.mesh")
+        b = mesh(deep / "step-0.mesh")
+        assert len(b[2]) > len(a[2])
+
+        def surface(mesh_data):
+            x, faces, _ = mesh_data
+            return x[faces[faces[:, 3] == 3, :3] - 1]
+
+        np.testing.assert_array_equal(surface(a), surface(b))
+        np.testing.assert_allclose(check(deep / "step-0.mesh"), base,
+                                   atol=1.e-12, rtol=0)
+        for file in later[1:]:
+            assert abs(check(deep / file.name)[0] - base[0]) < 1.e-10
     print("Rim regression passed")
 
 
@@ -92,4 +107,5 @@ if __name__ == "__main__":
     for label in ["plain", "monitor", "refined"]:
         parser.add_argument(label, type=Path)
     parser.add_argument("--pitch", type=float, default=.10)
+    parser.add_argument("--deep", type=Path)
     regression(**vars(parser.parse_args()))

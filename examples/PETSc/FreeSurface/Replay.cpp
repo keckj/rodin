@@ -9,7 +9,8 @@
  *
  * Arguments are the motion directory, pitch in radii and time step in us.
  * An optional positive output period in us saves the fluid and solid mesh.
- * Append --rim pitch for a local water pitch in radii.
+ * Append --rim pitch for a local water pitch in radii, or --deep-rim pitch
+ * to refine the initial water column as well.
  * Append --test name last for a single diagnostic variation (see Rim.md).
  * See doc/experiments/ObliqueEntry.md for file formats and units.
  */
@@ -125,7 +126,7 @@ namespace FreeSurface
     }
 
     void replay(const std::string& dir, Real pitch, Index ticks, Index period,
-      Optional<Real> rimPitch, StringView test)
+      Optional<Real> rimPitch, bool deep, StringView test)
     {
       using Clock = std::chrono::steady_clock;
       const auto begin = Clock::now();
@@ -197,7 +198,7 @@ namespace FreeSurface
         if (k % parts)
           centre += (path[frame + 1] - path[frame]) * (Real(k % parts) / parts);
         if (rimPitch)
-          pool.resolve(X, centre, *rimPitch);
+          pool.resolve(X, centre, *rimPitch, deep);
         if (period && (k * ticks) % period == 0)
           pool.save(k * ticks / 1000, body, X);
         out << k << ',' << k * ticks * 1.e-9 << ',' << centre.x() * radius << ','
@@ -253,7 +254,8 @@ int main(int argc, char** argv)
       argc -= 2;
     }
     Optional<Real> rimPitch;
-    if (argc >= 6 && StringView(argv[argc - 2]) == "--rim")
+    const bool deep = argc >= 6 && StringView(argv[argc - 2]) == "--deep-rim";
+    if (deep || (argc >= 6 && StringView(argv[argc - 2]) == "--rim"))
     {
       rimPitch = std::stod(argv[argc - 1]);
       argc -= 2;
@@ -267,7 +269,7 @@ int main(int argc, char** argv)
     const auto period = argc == 5 ? std::llround(1000 * std::stod(argv[4])) : 0;
     if (argc == 5 && (period <= 0 || period % ticks || period % 1000))
       throw std::runtime_error("Require whole microseconds and whole steps per output.");
-    replay(argv[1], pitch, ticks, period, rimPitch, test);
+    replay(argv[1], pitch, ticks, period, rimPitch, deep, test);
   }
   catch (const std::exception& e)
   {

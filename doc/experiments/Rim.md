@@ -33,3 +33,11 @@ Append one `--test name` after the optional rim pitch. Compare against an unmodi
 | recovered | On the same midpoint rule, use the gradient recovery of commit bb9d6eb53. |
 
 For the last two tests, compare first with midpoint. The recovered rule lumps the tetrahedral velocity gradients onto vertices with volume weights. It reduces each symmetric donor weight according to the relative discrepancy between the edge jump and the trapezoidal line integral of the two gradients, capped at unity. An affine field gives zero dissipation weight. The midpoint scheme imposes no local maximum principle. Report the fastest water speed and transport loss with it. An unsuccessful mesh or contact check terminates that comparison at the last accepted step.
+
+## Deep control and transport on a free ball
+
+Replace `--rim r` with `--deep-rim r` in either example to also refine below the impact point at release. Use the same r in each pair. The starting cylinder has horizontal radius 1.5 R and depths 0.5 to 1.75 R. Both endpoints must lie below the top plane. Test the midpoint against the side and bottom. Bisect edges longer than the body diagonal of a cube with side r, including the same longest-edge propagation as at the surface. The initial cylinder travels with the water mesh. Only the surface criterion is applied again between steps. This experiment separates the initial interior spacing from the boundary criterion. It does not impose a new spacing under the ball for its entire trajectory.
+
+For a matched check, run the .10 replay above again with `--deep-rim .10`. Pass the new directory to Rim.py with `--deep`. Release must have more water cells, the same integrated volume and first moments and identical initial coordinates on all free triangles. Check all subsequent volume and boundary keys separately, since surface motion may differ.
+
+For PETSc_Entry change the single donor argument `-1` to `recovered` to use the gradient estimator described above. Keep the pulse length, boundary and deep mesh option fixed. Check the prescribed skin with the corresponding Replay switch before interpreting a free exit. Both use the same gradient and transport code. The original positional argument and options remain the defaults.
