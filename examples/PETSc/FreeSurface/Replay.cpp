@@ -28,16 +28,18 @@ namespace FreeSurface
       {
         Cell t;
         for (Index& i : t)
+        {
           if (!(input >> i))
             throw std::runtime_error("Incomplete connectivity in " + path);
+        }
         result.push_back(t);
       }
       if (result.empty())
         throw std::runtime_error("Missing or empty " + path);
     }
 
-    /// The half-body mesh is supplied once. Use its reference volumes for
-    /// the centroid throughout, including when the body changes shape.
+    // The half-body mesh is supplied once. Use its reference volumes for
+    // the centroid throughout, including when the body changes shape.
     Vector weights(const Field& X, const Body& body)
     {
       Vector mass = Vector::Zero(X.cols());
@@ -93,12 +95,18 @@ namespace FreeSurface
       connectivity(dir + "/q6-triangles.txt", body.skin);
       Index nodes = 0;
       for (const auto& t : body.cells)
+      {
         for (Index i : t)
           nodes = std::max(nodes, i + 1);
+      }
       for (const auto& t : body.skin)
+      {
         for (Index i : t)
+        {
           if (i >= nodes)
             throw std::runtime_error("Invalid skin index.");
+        }
+      }
       const auto frames = readFrames(dir + "/q6-motion.csv", nodes);
       const Vector m = weights(frames.front(), body);
       const Index parts = frameUs * 1000 / ticks;
@@ -113,7 +121,9 @@ namespace FreeSurface
       Real mismatch = 0;
       std::ofstream out("history.csv");
       out << "step,time,x,z,vx,vz,bottom,wet,depth,volume,det,umax,fluid,ix,iz,"
-             "px,pz,mismatch,penetration,wall" << std::endl << std::setprecision(16);
+             "px,pz,mismatch,penetration,wall"
+          << std::endl
+          << std::setprecision(16);
       for (Index k = 0;; ++k)
       {
         Vec centre = X * m;
