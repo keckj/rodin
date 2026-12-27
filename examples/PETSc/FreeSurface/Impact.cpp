@@ -432,10 +432,9 @@ namespace FreeSurface
       {
         if (!(mobility(i, i) > 0) || !std::isfinite(b[i]))
         {
-          Alert::Exception() << "Invalid opening mobility " << mobility(i, i)
-                             << " speed " << b[i] << " normal "
-                             << trace[i].normal.transpose() << " water "
-                             << trace[i].hat.transpose() << " ball "
+          Alert::Exception() << "Invalid opening mobility " << mobility(i, i) << " speed "
+                             << b[i] << " normal " << trace[i].normal.transpose()
+                             << " water " << trace[i].hat.transpose() << " ball "
                              << trace[i].weight.transpose() << Alert::Raise;
         }
       }
@@ -449,9 +448,8 @@ namespace FreeSurface
         for (Index i = 0; i < m; ++i)
         {
           const Real r = (b[i] + mobility.col(i).dot(lambda)) / mobility(i, i);
-          lambda[i] = i < opening
-            ? std::clamp(lambda[i] - r, patch->lower(i), Real(0))
-            : std::max(Real(0), lambda[i] - r);
+          lambda[i] = i < opening ? std::clamp(lambda[i] - r, patch->lower(i), Real(0))
+                                  : std::max(Real(0), lambda[i] - r);
         }
         const Vector gap = b + mobility * lambda;
         mismatch = 0;
@@ -594,6 +592,8 @@ namespace FreeSurface
     std::ofstream timing("iterations.csv", std::ios::app);
     timing << pool.interval << ',' << trace.size() << ',' << iterations << ','
            << evaluations << ',' << seconds << '\n';
+    if (reactions)
+      *reactions = std::move(lambda);
     return force;
   }
 }

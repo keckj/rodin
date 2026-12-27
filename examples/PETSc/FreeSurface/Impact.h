@@ -37,8 +37,8 @@ namespace FreeSurface
        * initial touching witnesses.
        * @returns Impulse on the ball.
        */
-      Vec solve(Vec centre, Field& V, Real inverse, bool cavity,
-        Suction suction = Suction::Off);
+      Vec solve(
+        Vec centre, Field& V, Real inverse, bool cavity, Suction suction = Suction::Off);
 
       /**
        * Material step under a trial impulse. It returns the endpoint
@@ -50,6 +50,9 @@ namespace FreeSurface
       Real step, work, mismatch, moment;
       Vec support;
 
+      /// Accepted normal impulses in the order of the contact witnesses.
+      Vector* reactions = nullptr;
+
     private:
       Basin& m_pool;
       Field m_predictor;
@@ -60,7 +63,8 @@ namespace FreeSurface
       Eigen::ConjugateGradient<Sparse, Eigen::Lower | Eigen::Upper> m_cg;
       bool m_iterative = false;
       Vector pressure(const Vector& rhs) const;
-      Optional<Vec> project(Vec centre, Field& V, Real inverse, bool cavity, WetPatch* patch);
+      Optional<Vec> project(
+        Vec centre, Field& V, Real inverse, bool cavity, WetPatch* patch);
   };
 }
 

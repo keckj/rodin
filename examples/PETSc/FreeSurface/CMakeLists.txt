@@ -9,7 +9,7 @@ add_executable(PETSc_Ball Ball.cpp)
 target_link_libraries(PETSc_Ball PRIVATE FreeSurfaceFlow)
 add_executable(PETSc_Immersed Immersed.cpp)
 target_link_libraries(PETSc_Immersed PRIVATE FreeSurfaceFlow)
-add_executable(PETSc_Entry Entry.cpp Basin.cpp Impact.cpp Frame.cpp Motion.cpp Remesh.cpp WetPatch.cpp)
+add_executable(PETSc_Entry Entry.cpp Basin.cpp Impact.cpp Frame.cpp Motion.cpp Remesh.cpp WetPatch.cpp Traction.cpp)
 target_link_libraries(PETSc_Entry PRIVATE FreeSurfaceFlow)
 add_executable(PETSc_Withdrawal EXCLUDE_FROM_ALL
   Withdrawal.cpp Basin.cpp Impact.cpp Motion.cpp Remesh.cpp WetPatch.cpp)
