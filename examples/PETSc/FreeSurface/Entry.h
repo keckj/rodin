@@ -74,6 +74,17 @@ namespace FreeSurface
   };
 
   /**
+   * Distance still to travel to wet triangle centres, in radii.
+   * Surface order survives pinned interior repairs. Store the speed
+   * (calibrated on the film shot) relative to the mesh in wave-speed units.
+   */
+  struct AirFront
+  {
+    Real speed;
+    IndexMap<Real> remaining;
+  };
+
+  /**
    * @brief A tetrahedral water domain with a moving triangulated boundary.
    *
    * ## Architecture
@@ -102,6 +113,7 @@ namespace FreeSurface
     bool minmod = false;
     Real rounding = 1, contraction = 0;
     bool height = true;
+    Optional<AirFront> air;
 
     /**
      * Add cuts for the material skin from @p X to end along the trial motion

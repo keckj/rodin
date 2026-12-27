@@ -54,6 +54,8 @@ namespace FreeSurface
       std::vector<Row> m_rows;
       UnorderedMap<Tri, Index> m_owner;
       IndexVector m_active;
+      IndexSet m_released;
+      Real m_step;
       Index m_round;
       bool m_unilateral;
   };

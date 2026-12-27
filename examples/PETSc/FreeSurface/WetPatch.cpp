@@ -6,12 +6,14 @@
 #include "WetPatch.h"
 #include <iomanip>
 #include <numeric>
+#include <queue>
 
 namespace FreeSurface
 {
   WetPatch::WetPatch(Basin& pool, const Field& start, Real dt, Suction rule)
     : m_pool(pool),
       m_rule(rule),
+      m_step(dt),
       m_round(0),
       m_unilateral(false)
   {
@@ -46,7 +48,8 @@ namespace FreeSurface
   {
     const auto& pool = m_pool;
     const auto& faces = pool.surface;
-    IndexSet pulling, compressed, exposed;
+    IndexSet pulling, compressed, exposed, reached;
+    IndexMap<Real> remaining;
     Real wet = 0, tensile = 0, enclosed = 0, capped = 0, mixed = 0;
     Vec pull = Vec::Zero(), interior = Vec::Zero();
     for (const auto& row : m_rows)
@@ -66,16 +69,42 @@ namespace FreeSurface
     {
       using Edge = std::array<Index, 2>;
       UnorderedMap<Edge, Index> boundary;
-      std::vector<IndexVector> adjacent(faces.size());
-      std::vector<bool> visited(faces.size());
+      std::vector<std::vector<std::pair<Index, Real>>> adjacent(faces.size());
+      std::vector<bool> blocked(faces.size()), visited(faces.size());
+      std::vector<bool> travelling(faces.size());
+      for (Index i = 0; i < faces.size(); ++i)
+      {
+        const auto it = m_owner.find(faces[i]);
+        if (it == m_owner.end())
+          continue;
+        const Index k = it->second;
+        travelling[i] = pulling.count(k) || m_released.count(k);
+        blocked[i] = compressed.count(k) && !travelling[i];
+      }
+      // Only travel under separating wet faces costs time. Distances
+      // pass through edge midpoints on the deformed water surface.
+      const auto length = [&](Index i, Edge e) -> Real {
+        if (!pool.air || !travelling[i])
+          return 0;
+        const auto& f = faces[i];
+        const auto& x = pool.x;
+        const Vec centre = (x[f[0]] + x[f[1]] + x[f[2]]) / 3;
+        return (centre - (x[e[0]] + x[e[1]]) / 2).norm();
+      };
+      using Event = std::pair<Real, Index>;
+      std::priority_queue<Event, std::vector<Event>, std::greater<Event>> queue;
+      Vector distance = Vector::Constant(faces.size(), std::numeric_limits<Real>::infinity());
+      const auto offer = [&](Index i, Real value) {
+        if (!blocked[i] && value < distance[i])
+        {
+          distance[i] = value;
+          queue.emplace(value, i);
+        }
+      };
       IndexVector stack;
       for (Index i = 0; i < faces.size(); ++i)
       {
         const auto& f = faces[i];
-        const auto it = m_owner.find(f);
-        if (it != m_owner.end() && compressed.count(it->second) &&
-          !pulling.count(it->second) && std::ranges::find(m_active, it->second) != m_active.end())
-          visited[i] = true;
         for (Index j = 0; j < 3; ++j)
         {
           const Index a = f[j], b = f[(j + 1) % 3];
@@ -83,8 +112,9 @@ namespace FreeSurface
           auto [other, fresh] = boundary.emplace(e, i);
           if (!fresh)
           {
-            adjacent[i].push_back(other->second);
-            adjacent[other->second].push_back(i);
+            const Real cost = length(i, e) + length(other->second, e);
+            adjacent[i].emplace_back(other->second, cost);
+            adjacent[other->second].emplace_back(i, cost);
             boundary.erase(other);
           }
         }
@@ -92,24 +122,56 @@ namespace FreeSurface
       for (const auto& [e, i] : boundary)
       {
         if (pool.x[e[0]].y() != 0 || pool.x[e[1]].y() != 0)
+        {
           stack.push_back(i);
+          if (pool.air)
+            offer(i, length(i, e));
+        }
       }
       while (!stack.empty())
       {
         const Index i = stack.back();
         stack.pop_back();
-        if (visited[i])
+        if (visited[i] || blocked[i])
           continue;
         visited[i] = true;
         const auto it = m_owner.find(faces[i]);
         if (it != m_owner.end() && pulling.count(it->second))
           exposed.insert(it->second);
-        for (Index j : adjacent[i])
+        if (pool.air && travelling[i])
         {
-          if (!visited[j])
-            stack.push_back(j);
+          // Carry subcell progress only on paths still open to air.
+          const auto old = pool.air->remaining.find(i);
+          if (old != pool.air->remaining.end())
+            offer(i, old->second);
+        }
+        for (const auto& arc : adjacent[i])
+        {
+          if (!visited[arc.first])
+            stack.push_back(arc.first);
         }
       }
+      if (pool.air)
+      {
+        const Real advance = pool.air->speed * m_step;
+        while (!queue.empty())
+        {
+          const auto [value, i] = queue.top();
+          queue.pop();
+          if (value > distance[i])
+            continue;
+          for (const auto& [j, cost] : adjacent[i])
+            offer(j, value + cost);
+          if (!travelling[i])
+            continue;
+          remaining.emplace(i, std::max(Real(0), value - advance));
+          const Index k = m_owner.at(faces[i]);
+          if (value <= advance && pulling.count(k))
+            reached.insert(k);
+        }
+      }
+      else
+        reached = exposed;
     }
     for (Index i = 0; i < size(); ++i)
     {
@@ -136,24 +198,28 @@ namespace FreeSurface
     if (!pool.interval && !m_round)
     {
       out << "step,round,rows,active,pulling,exposed,wet,tensile,enclosed,capped,"
-             "mixed,ix,iz,innerX,innerZ\n";
+             "mixed,ix,iz,innerX,innerZ,reached\n";
     }
     out << std::setprecision(16) << pool.interval + 1 << ',' << m_round++ << ','
         << m_rows.size() << ',' << size() << ',' << pulling.size() << ','
         << exposed.size() << ',' << wet * area << ',' << tensile * area << ','
         << enclosed * area << ',' << capped * area << ',' << mixed * area << ','
         << pull.x() * unit << ',' << pull.z() * unit << ',' << interior.x() * unit
-        << ',' << interior.z() * unit << std::endl;
+        << ',' << interior.z() * unit << ',' << reached.size() << std::endl;
     if (!out)
       Alert::Exception() << "Cannot record opening contacts." << Alert::Raise;
     // Even inactive rows change the order in which the geometric cuts
     // are found. Recover the exact unilateral trajectory at zero pull.
     m_unilateral = m_rule == Suction::Probe || (size() && pulling.empty());
-    if (m_unilateral)
-      return true;
-    if (m_rule == Suction::Bound || exposed.empty())
-      return false;
-    std::erase_if(m_active, [&](Index k) { return exposed.count(k); });
+    if (m_unilateral || m_rule == Suction::Bound || reached.empty())
+    {
+      // All trial solves use the same incoming front and travel allowance.
+      if (m_pool.air && m_rule == Suction::Sealed)
+        m_pool.air->remaining = std::move(remaining);
+      return m_unilateral;
+    }
+    m_released.insert(reached.begin(), reached.end());
+    std::erase_if(m_active, [&](Index k) { return reached.count(k); });
     return true;
   }
 }
