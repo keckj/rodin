@@ -1,4 +1,4 @@
-add_library(FreeSurfaceFlow STATIC Flow.cpp Tetrahedron.cpp)
+add_library(FreeSurfaceFlow STATIC Flow.cpp Tetrahedron.cpp WaterAudit.cpp)
 target_link_libraries(FreeSurfaceFlow PUBLIC
   Rodin::Math Rodin::Solver Rodin::Geometry Rodin::Variational Rodin::MMG Rodin::PETSc)
 add_executable(PETSc_FreeSurface FreeSurface.cpp)

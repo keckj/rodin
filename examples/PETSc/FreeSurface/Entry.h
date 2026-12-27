@@ -46,6 +46,8 @@ namespace FreeSurface
     return A;
   }
 
+  class WaterAudit;
+
   /// Material connectivity in the ball's P1 numbering.
   struct Body
   {
@@ -83,6 +85,7 @@ namespace FreeSurface
    */
   struct Basin
   {
+    WaterAudit* audit = nullptr;
     Real h, g;
     Vec low, high;
     Points x;

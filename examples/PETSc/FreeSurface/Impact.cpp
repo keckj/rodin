@@ -7,6 +7,8 @@
 #include "WetPatch.h"
 #include <iomanip>
 
+#include "WaterAudit.h"
+
 namespace FreeSurface
 {
   Vector Impact::pressure(const Vector& rhs) const
@@ -581,6 +583,13 @@ namespace FreeSurface
     const Real recoil = inverse * (force.x() * force.x() + force.z() * force.z()) / 2;
     const Real net = work + constraint - kinetic - recoil;
     constexpr Real joule = shear * radius * radius * radius;
+    if (pool.audit)
+    {
+      Field fluid(3, n);
+      for (Index d = 0; d < 3; ++d)
+        fluid.row(d) = (m_div[d].transpose() * p).transpose();
+      pool.audit->project(pool, step, m_predictor, fluid, impulse, u);
+    }
     pool.velocity = u;
     pool.move(step, p, gradient, std::max(Real(0), net));
     std::ofstream budget("projection.csv", std::ios::app);

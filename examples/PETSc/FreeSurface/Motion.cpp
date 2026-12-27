@@ -9,6 +9,8 @@
 #include <Eigen/IterativeLinearSolvers>
 #include <Eigen/Cholesky>
 
+#include "WaterAudit.h"
+
 namespace FreeSurface
 {
   using Entries = std::vector<Math::SparseTriplet<Real>>;
@@ -364,6 +366,8 @@ namespace FreeSurface
     constexpr Real qualitySlack = 1.e-3; // Relative tolerance on the target determinant.
     constexpr Real wallGap = gapTolerance / 100; // Leave room for the moment correction.
     const Points free = x;
+    if (audit)
+      audit->transport(*this, start, dt, crest);
     const Index passes =
       obstacle ? 64 : 6; // Contact and signed volumes alternate locally.
     const auto relax = [&]() {
@@ -435,6 +439,8 @@ namespace FreeSurface
       }
     };
     relax();
+    if (audit)
+      audit->shape(*this, "relax", x);
     // A pinched free edge can defeat even the normal relaxation.
     // Backtrack only the endangered stars. The flux below uses the
     // achieved displacement, including this change of mesh velocity.
@@ -467,6 +473,8 @@ namespace FreeSurface
     };
     if (obstacle)
       retreat(crossings());
+    if (audit)
+      audit->shape(*this, "retreat", x);
     repair = 0;
     shift = 0;
     // Newton correction of the surface moments. The shape derivative
@@ -613,6 +621,8 @@ namespace FreeSurface
     penetration = std::max(penetration, check(start, false));
     if (penetration > gapTolerance * h)
       Alert::Exception() << "Gap after transport " << penetration << Alert::Raise;
+    if (audit)
+      audit->shape(*this, "volume", x);
     // A positive (i,j) entry sends mass from j to i. Use the same
     // pressure subscale as the continuity equation.
     entries.clear();
@@ -733,10 +743,17 @@ namespace FreeSurface
     }
     contraction = 0;
     const Real mixed = kinetic(velocity);
+    if (audit)
+    {
+      audit->record(*this, "donor");
+      audit->mix(*this, mixing);
+    }
     // Bound the combined work of the velocity projection and transfer.
     // Charge positive work only once, including any loss from mixing.
     balance(impulse, spin, initial - excess);
     const Real balanced = kinetic(velocity), cap = contraction;
+    if (audit)
+      audit->record(*this, "balanced");
     quality = 1;
     IndexVector bad;
     for (Index k = 0; k < wet.size(); ++k)
@@ -753,8 +770,12 @@ namespace FreeSurface
       if (q < threshold && q < threshold * grading(t))
         bad.push_back(k);
     }
+    if (audit)
+      audit->select(*this, bad);
     if (!bad.empty())
       remesh(bad);
+    if (audit)
+      audit->record(*this, "end");
     transfer = kinetic(velocity) - initial;
     const Real unit = shear * radius * radius * radius;
     ledger << interval;

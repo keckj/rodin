@@ -9,6 +9,11 @@
  *
  * Arguments are the motion directory, pitch in radii and time step in us.
  * An optional positive output period in us saves the fluid and solid mesh.
+ * A fifth argument enables the water audit. Zero keeps natural repairs.
+ * A positive integer forces that many evenly spaced local transfers.
+ * A negative integer uses that many forward and reverse transfers.
+ * A sixth argument selects an existing transfer scheme and crest option
+ * for comparisons: donor (default), central, minmod or sharp (no rounding).
  * See doc/experiments/ObliqueEntry.md for file formats and units.
  */
 #include "Impact.h"
@@ -16,6 +21,8 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+
+#include "WaterAudit.h"
 
 namespace FreeSurface
 {
@@ -122,7 +129,8 @@ namespace FreeSurface
       return result;
     }
 
-    void replay(const std::string& dir, Real pitch, Index ticks, Index period)
+    void replay(const std::string& dir, Real pitch, Index ticks, Index period,
+      Optional<Integer> schedule, const std::string& scheme)
     {
       using Clock = std::chrono::steady_clock;
       const auto begin = Clock::now();
@@ -153,6 +161,21 @@ namespace FreeSurface
       constexpr Real volume = radius * radius * radius;
       const Real momentum = shear * volume / wave;
       Basin pool(pitch, {-8, 0, -10}, {24, 10, 18}, 0, false);
+      Optional<WaterAudit> audit;
+      if (schedule)
+      {
+        audit.emplace(*schedule, (frames.size() - 1) * parts);
+        pool.audit = &*audit;
+      }
+      if (scheme == "central" || scheme == "minmod")
+      {
+        pool.flux = 0;
+        pool.minmod = scheme == "minmod";
+      }
+      else if (scheme == "sharp")
+        pool.rounding = 0;
+      else if (scheme != "donor")
+        throw std::runtime_error("Unknown transport scheme.");
       pool.height = false;
       pool.solid = &body;
       Field X = frames.front();
@@ -217,16 +240,22 @@ int main(int argc, char** argv)
   using namespace FreeSurface;
   try
   {
-    if (argc != 4 && argc != 5)
-      throw std::runtime_error("Expected motion_directory pitch dt_us [period_us].");
+    if (argc < 4 || argc > 7)
+    {
+      throw std::runtime_error(
+        "Expected motion_directory pitch dt_us [period_us [transfers [scheme]]].");
+    }
     const Real pitch = std::stod(argv[2]);
     const auto ticks = std::llround(1000 * std::stod(argv[3]));
     if (!(pitch > 0 && ticks > 0 && (1000 * frameUs) % ticks == 0))
       throw std::runtime_error("Require positive pitch and a subdivision of 100 us.");
-    const auto period = argc == 5 ? std::llround(1000 * std::stod(argv[4])) : 0;
-    if (argc == 5 && (period <= 0 || period % ticks || period % 1000))
+    const auto period = argc >= 5 ? std::llround(1000 * std::stod(argv[4])) : 0;
+    if (argc >= 5 && (period < (argc == 5 ? 1 : 0) || period % ticks || period % 1000))
       throw std::runtime_error("Require whole microseconds and whole steps per output.");
-    replay(argv[1], pitch, ticks, period);
+    Optional<Integer> schedule;
+    if (argc >= 6)
+      schedule = std::stoi(argv[5]);
+    replay(argv[1], pitch, ticks, period, schedule, argc == 7 ? argv[6] : "donor");
   }
   catch (const std::exception& e)
   {

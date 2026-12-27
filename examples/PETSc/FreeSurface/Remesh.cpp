@@ -6,6 +6,8 @@
 #include "Entry.h"
 #include "Reconstruction.h"
 
+#include "WaterAudit.h"
+
 namespace FreeSurface
 {
   void Basin::remesh(const IndexVector& bad, Index rings)
@@ -87,6 +89,22 @@ namespace FreeSurface
         return remesh(bad, rings + 3);
       Alert::Exception() << "Overlap projection infeasible." << Alert::Raise;
     }
+    Optional<State> reverse;
+    if (audit && audit->reverse())
+    {
+      reverse.emplace(std::move(patch));
+      for (auto [i, j] : image)
+      {
+        for (Index k = 0; k < 3; ++k)
+        {
+          reverse->velocity[reverse->space.getDOFs(0, i)[k]] =
+            next.velocity[next.space.getDOFs(0, j)[k]];
+        }
+      }
+      if (!fit.project(next, next.mesh, *reverse, fit.measure(next)))
+        Alert::Exception() << "Infeasible reverse projection." << Alert::Raise;
+      coverage = std::max(coverage, reverse->coverage);
+    }
     coverage = std::max(coverage, next.coverage);
     for (auto& f : surface)
     {
@@ -114,6 +132,37 @@ namespace FreeSurface
       1.e-9; // Accumulation allowance for scaled mass and moments on the pinned patch.
     if (std::abs(mass.sum() - total) > drift || (moment() - first).norm() > drift)
       Alert::Exception() << "Remesh changed the domain." << Alert::Raise;
+    if (audit)
+      audit->record(*this, "forward");
+    if (reverse)
+    {
+      IndexVector back(x.size());
+      for (auto [i, j] : image)
+        back[j] = i;
+      for (auto& f : surface)
+      {
+        for (Index& i : f)
+          i = back.at(i);
+      }
+      x.resize(reverse->mesh.getVertexCount());
+      velocity.resize(3, x.size());
+      for (Index i = 0; i < x.size(); ++i)
+      {
+        for (Index k = 0; k < 3; ++k)
+        {
+          x[i][k] = reverse->mesh.getVertexCoordinates(i)[k];
+          velocity(k, i) = reverse->velocity[reverse->space.getDOFs(0, i)[k]];
+        }
+      }
+      wet.clear();
+      for (auto c = reverse->mesh.getCell(); c; ++c)
+      {
+        const auto& v = c->getVertices();
+        wet.push_back({v[0], v[1], v[2], v[3]});
+      }
+      measure();
+      audit->record(*this, "reverse");
+    }
     balance(target, spin, budget);
     ++fits;
   }
