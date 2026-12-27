@@ -165,7 +165,7 @@ namespace FreeSurface
       }
     }
     ledger << "step,near,crown,wake,bulk,mixing,correction,contraction,remesh,remeshCap,"
-              "total,crestArea,crestMove,crestCount,backtracks\n"
+              "total,crestArea,crestMove,crestCount,backtracks,gapRetries\n"
            << std::setprecision(16);
     reactions << "step,i,j,k,x,z,area,normal,ix,iz,offset,relative,work,exactOld,skinX,"
                  "skinY,skinZ,nx,ny,nz\n"
@@ -232,7 +232,7 @@ namespace FreeSurface
     ++interval;
     const Index n = x.size();
     const Real initial = kinetic(velocity), spin = angular() - couple;
-    const Vec impulse = velocity * mass, target = moment() + dt * impulse;
+    const Vec impulse = velocity * mass;
     const Points start = x;
     const Vector old = mass;
     // Relax the interior velocity on the tetrahedral edge graph.
@@ -366,82 +366,88 @@ namespace FreeSurface
     const Points free = x;
     const Index passes =
       obstacle ? 64 : 6; // Contact and signed volumes alternate locally.
-    for (Index pass = 0; pass < passes; ++pass)
-    {
-      bool changed = false;
-      for (const auto& t : wet)
+    const auto relax = [&]() {
+      for (Index pass = 0; pass < passes; ++pass)
       {
-        const Tensor A = edges(x, t);
-        const Real det = A.determinant();
-        const Real sum = 4 * A.squaredNorm() - A.rowwise().sum().squaredNorm();
-        const Real scale = shape * sum / 12;
-        if (det >= 2 * scale * std::sqrt(scale))
-          continue;
-        const Real goal = 2 * scale * std::sqrt(scale) * std::pow(grading(t), 1.5);
-        if (obstacle && det >= goal * (1 - qualitySlack))
-          continue;
-        Math::FixedSizeMatrix<Real, 3, 4> B;
-        for (Index i = 0; i < 3; ++i)
-          B.col(i + 1) = A.col((i + 1) % 3).cross(A.col((i + 2) % 3));
-        B.col(0) = -B.rightCols<3>().rowwise().sum();
-        if (obstacle)
+        bool changed = false;
+        for (const auto& t : wet)
         {
-          const Vec c = (x[t[0]] + x[t[1]] + x[t[2]] + x[t[3]]) / 4;
-          for (Index i = 0; i < 4; ++i)
-            B.col(i) -= 12 * goal / sum * (x[t[i]] - c);
-        }
-        for (Index i = 0; i < 4; ++i)
-        {
-          if (mobile.count(t[i]))
+          const Tensor A = edges(x, t);
+          const Real det = A.determinant();
+          const Real sum = 4 * A.squaredNorm() - A.rowwise().sum().squaredNorm();
+          const Real scale = shape * sum / 12;
+          if (det >= 2 * scale * std::sqrt(scale))
+            continue;
+          const Real goal = 2 * scale * std::sqrt(scale) * std::pow(grading(t), 1.5);
+          if (obstacle && det >= goal * (1 - qualitySlack))
+            continue;
+          Math::FixedSizeMatrix<Real, 3, 4> B;
+          for (Index i = 0; i < 3; ++i)
+            B.col(i + 1) = A.col((i + 1) % 3).cross(A.col((i + 2) % 3));
+          B.col(0) = -B.rightCols<3>().rowwise().sum();
+          if (obstacle)
           {
-            if (pass < 2 || !obstacle)
-              B.col(i).setZero();
-            else
+            const Vec c = (x[t[0]] + x[t[1]] + x[t[2]] + x[t[3]]) / 4;
+            for (Index i = 0; i < 4; ++i)
+              B.col(i) -= 12 * goal / sum * (x[t[i]] - c);
+          }
+          for (Index i = 0; i < 4; ++i)
+          {
+            if (mobile.count(t[i]))
             {
-              Vec axis = normal.col(t[i]);
-              const Vec r = x[t[i]] - *obstacle;
-              if (!solid && r.norm() < 1 + h)
-                axis = r;
-              for (Index j = 0; j < 3; ++j)
+              if (pass < 2 || !obstacle)
+                B.col(i).setZero();
+              else
               {
-                if (fixed(t[i], j))
-                  axis[j] = 0;
+                Vec axis = normal.col(t[i]);
+                const Vec r = x[t[i]] - *obstacle;
+                if (!solid && r.norm() < 1 + h)
+                  axis = r;
+                for (Index j = 0; j < 3; ++j)
+                {
+                  if (fixed(t[i], j))
+                    axis[j] = 0;
+                }
+                axis.normalize();
+                // Allow normal relaxation on an unresolved surface star
+                // only after the tangential sweeps have stalled.
+                if (pass < 8)
+                  B.col(i) -= axis * axis.dot(B.col(i));
               }
-              axis.normalize();
-              // Allow normal relaxation on an unresolved surface star
-              // only after the tangential sweeps have stalled.
-              if (pass < 8)
-                B.col(i) -= axis * axis.dot(B.col(i));
+            }
+            for (Index j = 0; j < 3; ++j)
+            {
+              if (fixed(t[i], j))
+                B(j, i) = 0;
             }
           }
-          for (Index j = 0; j < 3; ++j)
-          {
-            if (fixed(t[i], j))
-              B(j, i) = 0;
-          }
+          if (B.squaredNorm() == 0)
+            continue;
+          const Real step = std::min((goal - det) / B.squaredNorm(), h / (8 * B.norm()));
+          for (Index i = 0; i < 4; ++i)
+            x[t[i]] += step * B.col(i);
+          changed = true;
         }
-        if (B.squaredNorm() == 0)
-          continue;
-        const Real step = std::min((goal - det) / B.squaredNorm(), h / (8 * B.norm()));
-        for (Index i = 0; i < 4; ++i)
-          x[t[i]] += step * B.col(i);
-        changed = true;
+        if (obstacle)
+          changed |= check(start, true) > h * wallGap;
+        if (!changed)
+          break;
       }
-      if (obstacle)
-        changed |= check(true) > h * wallGap;
-      if (!changed)
-        break;
-    }
+    };
+    relax();
     // A pinched free edge can defeat even the normal relaxation.
     // Backtrack only the endangered stars. The flux below uses the
     // achieved displacement, including this change of mesh velocity.
     Index backtracks = 0;
-    if (obstacle)
-    {
+    IndexSet protect;
+    const auto retreat = [&](IndexSet cut) {
       constexpr Index limit = 24; // Bisections of a displacement.
-      for (; backtracks < limit; ++backtracks)
+      for (Index j = 0; j < limit; ++j)
       {
-        IndexSet cut;
+        // A positive determinant alone cannot prevent remote parts of
+        // a sheet meeting. Keep the affected triangles at their previous
+        // positions for this step, including during moment correction.
+        protect.insert(cut.begin(), cut.end());
         for (const auto& t : wet)
         {
           const Tensor A = edges(x, t);
@@ -453,32 +459,71 @@ namespace FreeSurface
         }
         if (cut.empty())
           break;
+        ++backtracks;
         for (Index i : cut)
-          x[i] = (start[i] + x[i]) / 2;
+          x[i] = protect.count(i) ? start[i] : Vec((start[i] + x[i]) / 2);
+        cut = crossings();
       }
-    }
+    };
+    if (obstacle)
+      retreat(crossings());
     repair = 0;
-    for (Index i : mobile)
-      repair = std::max(repair, (x[i] - free[i]).norm());
     shift = 0;
     // Newton correction of the surface moments. The shape derivative
     // of int_K (1,x) is the P1 trace of (1,x) times the normal speed.
     using Four = Math::FixedSizeMatrix<Real, 4, 1>;
     using Map = Math::FixedSizeMatrix<Real, 4, 3>;
-    constexpr Index iterations = 12;
-    IndexSet protect;
+    constexpr Index iterations = 48; // Include retries after local mesh repair.
+    Index retries = 0;
     bool limited = obstacle && !height && !held.empty();
     constexpr Real tolerance = 5.e-12; // Mass and first moments in scaled units.
     for (Index pass = 0;; ++pass)
     {
       measure();
       Four error;
-      error << old.sum() - mass.sum(), target - moment();
+      // Accumulate the change directly. In a long tank a single ulp
+      // of the absolute first moment can exceed the requested tolerance.
+      error << 0, dt * impulse;
+      for (Index i = 0; i < n; ++i)
+      {
+        const Real change = old[i] - mass[i];
+        error[0] += change;
+        error.tail<3>() += change * start[i] + mass[i] * (start[i] - x[i]);
+      }
       if (obstacle && height)
         error[3] -= swept;
       if (error.head<3>().cwiseAbs().maxCoeff() <= tolerance &&
         (std::abs(error[3]) <= tolerance || limited))
       {
+        // Backtracking and moment correction can reopen an overlap. Project
+        // only a failed endpoint, then recompute mass and the moment residual.
+        if (solid && pass < iterations &&
+          mortar(start, x, end, 1, Gap::Measure) > gapTolerance * h)
+        {
+          ++retries;
+          for (Index j = 0; j < passes; ++j)
+          {
+            if (check(start, true) <= wallGap * h)
+              break;
+          }
+          // A projection alone can invert the star of a pinned edge.
+          // Repeat the coupled repair before re-evaluating the moments.
+          if (std::ranges::any_of(
+                wet, [&](const Tet& t) { return edges(x, t).determinant() <= 0; }))
+            relax();
+          continue;
+        }
+        if (obstacle)
+        {
+          auto cut = crossings();
+          if (!cut.empty())
+          {
+            if (pass == iterations)
+              Alert::Exception() << "Free surface crossing." << Alert::Raise;
+            retreat(std::move(cut));
+            continue;
+          }
+        }
         swept = -error[3];
         break;
       }
@@ -563,7 +608,9 @@ namespace FreeSurface
         }
       }
     }
-    penetration = std::max(penetration, check(false));
+    for (Index i : mobile)
+      repair = std::max(repair, (x[i] - free[i]).norm());
+    penetration = std::max(penetration, check(start, false));
     if (penetration > gapTolerance * h)
       Alert::Exception() << "Gap after transport " << penetration << Alert::Raise;
     // A positive (i,j) entry sends mass from j to i. Use the same
@@ -719,7 +766,7 @@ namespace FreeSurface
            << (contraction - cap) * unit << ',' << -transfer * unit << ','
            << crestArea * tension * unit << ','
            << crest.colwise().norm().maxCoeff() * radius << ',' << crests << ','
-           << backtracks << std::endl;
+           << backtracks << ',' << retries << std::endl;
   }
 
   void Basin::balance(const Vec& impulse, Real spin, Real budget)

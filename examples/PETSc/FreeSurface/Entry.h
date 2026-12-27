@@ -83,7 +83,7 @@ namespace FreeSurface
     Real repair, couple = 0;
     Index interval = 0;
     const Body* solid = nullptr;
-    Field end;
+    Field skinStart, end;
     std::ofstream leaks{"faces.csv"}, ledger{"transfer.csv"}, reactions{"cuts.csv"};
     // Without a midpoint donor fraction, use explicit donor subcycles.
     Optional<Real> flux;
@@ -94,12 +94,21 @@ namespace FreeSurface
     /// Add cuts for the material skin from @p X to end, along the trial motion @p u over @p dt.
     void contact(const Field& u, Real dt, const Field& X);
 
-    /// @returns Maximum face penetration at water positions @p y against material positions @p Y. Use @p fraction of the interval when adding cuts from @p X. Optionally correct with @p project.
-    Real mortar(
-      const Points& y, const Field& Y, Real fraction, const Field* X, bool project);
+    /// Action on the material gap after recomputing the overlap.
+    enum class Gap
+    {
+      Cut,
+      Measure,
+      Project,
+      Record
+    };
 
-    /// @returns Largest penetration after mesh motion. Optionally correct penetrations with @p project.
-    Real check(bool project);
+    /// @returns Maximum face penetration after moving water from @p start to @p y and solid to @p Y over @p fraction of the interval. Use @p action to add cuts, measure, project or record.
+    Real mortar(
+      const Points& start, const Points& y, const Field& Y, Real fraction, Gap action);
+
+    /// @returns Largest penetration after moving from @p start. Optionally correct penetrations with @p project.
+    Real check(const Points& start, bool project);
     Real quality, coverage;
     Index fits;
 
@@ -143,6 +152,7 @@ namespace FreeSurface
     Real angular() const;
 
     private:
+      IndexSet crossings() const;
       void measure();
       void balance(const Vec& impulse, Real spin, Real budget);
   };

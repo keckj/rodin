@@ -44,27 +44,29 @@ namespace FreeSurface
     return Tree(entries.begin(), entries.end());
   }
 
-  void checkSkin(const Body& ball, const Field& X)
+  /// @returns Vertices of piercing triangles in @p skin at @p x. Stop immediately for a @p material skin.
+  static IndexSet pierced(const Points& x, const std::vector<Tri>& skin, bool material)
   {
-    Points x;
-    for (Index i = 0; i < X.cols(); ++i)
-    {
-      if (!(X(1, i) >= 0))
-        Alert::Exception() << "Crossed the reflection plane." << Alert::Raise;
-      x.push_back(X.col(i));
-    }
-    const Tree tree = boxes(x, ball.skin);
+    IndexSet cut;
+    // Open edge and open triangle. Ignore coincident endpoints to
+    // barycentric roundoff on neighbouring water faces.
+    const Real eps = material ? 0 : 1.e-10;
+    const Tree tree = boxes(x, skin);
     const auto pierces = [&](Tri s, Tri t) {
       const Vec a = x[t[0]], e = x[t[1]] - a, f = x[t[2]] - a;
       for (Index k = 0; k < 3; ++k)
       {
+        if (!material &&
+          (std::ranges::find(t, s[k]) != t.end() ||
+            std::ranges::find(t, s[(k + 1) % 3]) != t.end()))
+          continue;
         const Vec v = x[s[(k + 1) % 3]] - x[s[k]], w = x[s[k]] - a;
         const Vec h = v.cross(f), g = w.cross(e);
         const Real d = e.dot(h);
         if (!d)
           continue;
         const Real u = w.dot(h) / d, r = v.dot(g) / d, l = f.dot(g) / d;
-        if (u > 0 && r > 0 && u + r < 1 && l > 0 && l < 1)
+        if (u > eps && r > eps && u + r < 1 - eps && l > eps && l < 1 - eps)
           return true;
       }
       return false;
@@ -76,14 +78,38 @@ namespace FreeSurface
         const Index j = it->second;
         if (i >= j)
           continue;
-        const auto s = ball.skin[i], t = ball.skin[j];
-        if (std::ranges::any_of(
-              s, [&](Index k) { return std::ranges::find(t, k) != t.end(); }))
+        const auto s = skin[i], t = skin[j];
+        if (material && std::ranges::any_of(s, [&](Index k) {
+              return std::ranges::find(t, k) != t.end();
+            }))
           continue;
         if (pierces(s, t) || pierces(t, s))
-          Alert::Exception() << "Skin piercing " << i << " / " << j << Alert::Raise;
+        {
+          if (material)
+            Alert::Exception() << "Skin piercing " << i << " / " << j << Alert::Raise;
+          cut.insert(s.begin(), s.end());
+          cut.insert(t.begin(), t.end());
+        }
       }
     }
+    return cut;
+  }
+
+  void checkSkin(const Body& ball, const Field& X)
+  {
+    Points x;
+    for (Index i = 0; i < X.cols(); ++i)
+    {
+      if (!(X(1, i) >= 0))
+        Alert::Exception() << "Crossed the reflection plane." << Alert::Raise;
+      x.push_back(X.col(i));
+    }
+    pierced(x, ball.skin, true);
+  }
+
+  IndexSet Basin::crossings() const
+  {
+    return pierced(x, surface, false);
   }
 
   void Basin::sweep(const Field& u, Real dt, Vec centre, Vec U)
@@ -127,12 +153,12 @@ namespace FreeSurface
     }
   }
 
-  Real Basin::check(bool project)
+  Real Basin::check(const Points& start, bool project)
   {
     if (!obstacle)
       return 0;
     if (solid)
-      return mortar(x, end, 1, nullptr, project);
+      return mortar(start, x, end, 1, project ? Gap::Project : Gap::Record);
     BallContact::Pair pair;
     pair.split = 1;
     Real peak = 0;
@@ -175,20 +201,21 @@ namespace FreeSurface
   void Basin::contact(const Field& u, Real dt, const Field& X)
   {
     penetration = 0;
+    skinStart = X;
     Points y = x;
     for (Index k = stations; k > 0; --k)
     {
       const Real s = Real(k) / stations;
       for (Index i : mobile)
         y[i] = x[i] + s * dt * u.col(i);
-      penetration = std::max(penetration, mortar(y, X + s * (end - X), s, &X, false));
+      penetration = std::max(penetration, mortar(x, y, X + s * (end - X), s, Gap::Cut));
       if (penetration > gapTolerance * h)
         break;
     }
   }
 
   Real Basin::mortar(
-    const Points& y, const Field& Y, Real fraction, const Field* X, bool project)
+    const Points& start, const Points& y, const Field& Y, Real fraction, Gap action)
   {
     // The projected overlap polygon has only three kinds of vertices.
     // The signed height is affine there, so one of these witnesses
@@ -210,7 +237,7 @@ namespace FreeSurface
       Tensor shift = Tensor::Zero();
       for (auto it = tree.qbegin(bi::intersects(box)); it != tree.qend(); ++it)
       {
-        if (X)
+        if (action == Gap::Cut)
         {
           for (Index i : f)
             held.insert(i);
@@ -268,14 +295,45 @@ namespace FreeSurface
         if (!std::isfinite(gap))
           continue;
         const Real depth = axis.dot(b * weight - a * hat);
+        // On a folded surface a remote back face can project onto the
+        // same patch. Discard it only with a separating axis throughout
+        // the sweep. Each of the nine vertex differences is linear in time.
+        if (depth > gapTolerance * h)
+        {
+          const auto separate = [&](Vec d) {
+            if (d.dot(n) < 0)
+              d = -d;
+            const Real margin = gapTolerance * h * d.norm();
+            if ((b.transpose() * d).minCoeff() - (a.transpose() * d).maxCoeff() <= margin)
+              return false;
+            for (Index i : f)
+            {
+              for (Index j : t)
+              {
+                if (d.dot(skinStart.col(j) - start[i]) <= margin)
+                  return false;
+              }
+            }
+            return true;
+          };
+          bool apart = separate(down) || separate(up);
+          for (Index i = 0; i < 3 && !apart; ++i)
+          {
+            const Vec edge = a.col((i + 1) % 3) - a.col(i);
+            for (Index j = 0; j < 3 && !apart; ++j)
+              apart = separate(edge.cross(b.col((j + 1) % 3) - b.col(j)));
+          }
+          if (apart)
+            continue;
+        }
         peak = std::max(peak, depth);
-        if (X)
+        if (action == Gap::Cut)
         {
           if (depth <= gapTolerance * h)
             continue;
           Vec old = Vec::Zero();
           for (Index j = 0; j < 3; ++j)
-            old += hat[j] * x[f[j]] - weight[j] * X->col(t[j]);
+            old += hat[j] * start[f[j]] - weight[j] * skinStart.col(t[j]);
           const Real offset = axis.dot(old) / fraction;
           // Adjacent triangle pairs share vertices and edges.
           constexpr Real coincident =
@@ -302,13 +360,13 @@ namespace FreeSurface
           if (std::ranges::none_of(trace, duplicate))
             trace.push_back({f, t, hat, weight, axis, offset});
         }
-        else if (!project)
+        else if (action == Gap::Record)
         {
           leaks << interval << ',' << f[0] << ',' << f[1] << ',' << f[2] << ','
                 << it->second << ',' << -radius * depth << ','
                 << radius * std::max(Real(0), depth) << '\n';
         }
-        else if (depth > deepest)
+        else if (action == Gap::Project && depth > deepest)
         {
           Tensor B = axis * hat.transpose();
           for (Index j = 0; j < 3; ++j)

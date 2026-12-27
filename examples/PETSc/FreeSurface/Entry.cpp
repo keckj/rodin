@@ -7,12 +7,13 @@
  * @example PETSc/FreeSurface/Entry.cpp
  * @brief A half ball at a fitted water surface with ambient pressure.
  *
- * Arguments are half-ball mesh, case (cavity, plunge, rigid, skim, skip), water pitch
+ * Arguments are half-ball mesh, case (cavity, plunge, oblique, incline, faceted, rigid, skim, skip), water pitch
  * in radii, step and duration in microseconds, speed in m/s, grid seed
  * and initial gap in mm, viscosity in Pa s and solid step limit in microseconds.
  * Optional arguments are the off-centring (-1 for donor, minmod for limiting), rounding
- * multiplier, switch for the bounded vertical moment correction, and initial
- * backspin in rad/s for skip (default zero, positive about the negative y axis).
+ * multiplier, switch for the bounded vertical moment correction, initial backspin
+ * in rad/s for skip (default zero, positive about the negative y axis) and
+ * incidence below horizontal in degrees (default 32, or 10 for skim).
  * Fractional step limits are rounded to the nearest nanosecond.
  */
 #include "Ball.h"
@@ -36,17 +37,22 @@ namespace FreeSurface
        * Use @p flux for the midpoint donor fraction (negative for explicit donor),
        * @p minmod for the slope limiter, @p rounding for crest relaxation and @p height for vertical moment control.
        * Set @p backspin in rad/s about the negative y axis for elastic entry.
+       * Measure @p incidence in degrees down from the horizontal.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
-        Real rounding, bool height, Real backspin)
+        Real rounding, bool height, Real backspin, Real incidence)
       {
         const auto begin = std::chrono::steady_clock::now();
-        const Real angle = (mode == "skim" ? 10 : 32) * std::numbers::pi_v<Real> / 180;
+        const Real angle = incidence * std::numbers::pi_v<Real> / 180;
         constexpr Real energy = shear * radius * radius * radius;
         const Real momentum = energy / wave;
-        const bool fixed = mode == "plunge", rigid = mode == "rigid" || mode == "skim";
-        const bool shot = rigid || mode == "skip", cavity = mode == "cavity";
+        const bool faceted = mode == "faceted";
+        const bool prescribed = mode == "oblique" || mode == "incline" || faceted;
+        const bool fixed = mode == "plunge" || prescribed,
+                   rigid = mode == "rigid" || mode == "skim";
+        const bool tank = rigid || mode == "skip" || mode == "incline";
+        const bool shot = tank || prescribed, cavity = mode == "cavity";
         if (!shot && !fixed && !cavity)
           Alert::Exception() << "Unknown entry mode." << Alert::Raise;
         Field X = ball.m_X;
@@ -90,19 +96,19 @@ namespace FreeSurface
         }
         else
           checkSkin(body, X);
-        const Vec low = shot ? Vec(-8, 0, -10)
+        const Vec low = tank ? Vec(-8, 0, -10)
           : cavity           ? Vec(0, 0, -4.8)
                              : Vec(-3, 0, -3);
-        const Vec high = shot ? Vec(24, 10, 18)
+        const Vec high = tank ? Vec(24, 10, 18)
           : cavity            ? Vec(3.6, 3.6, 2.4)
-                              : Vec(3, 3, 3);
+                              : Vec(prescribed ? 4 : 3, 3, 3);
         Basin pool(h, low, high, seed, cavity);
         if (flux >= 0)
           pool.flux = flux;
         pool.minmod = minmod;
         pool.rounding = rounding;
         pool.height = height;
-        if (mode == "skip")
+        if (mode == "skip" || faceted)
           pool.solid = &body;
         if (fixed)
           pool.g = 0;
@@ -129,7 +135,8 @@ namespace FreeSurface
         std::ofstream peak("peak.csv");
         peak << "step,i,local,x,y,z,u,v,w,m,dx,dz,boundary\n" << std::setprecision(16);
         Index time = 0;
-        constexpr Index cadence = 1000000; // Save meshes every millisecond.
+        // Keep the prescribed 1.5 ms comparison on a uniform time grid.
+        const Index cadence = prescribed ? 1500000 : 1000000;
         for (Index step = 0;; ++step)
         {
           Vec centre = Vec::Zero(), mean = Vec::Zero(),
@@ -238,8 +245,23 @@ namespace FreeSurface
             V.row(2).array() -= gravity * delta / 2;
           Impact water(pool, delta);
           Field W;
-          Real dissipated = 0;
-          if (pool.solid)
+          Real dissipated = 0, reaction = 0;
+          if (faceted)
+          {
+            // Prescribed translation of the actual material triangulation.
+            // Its mobility is zero. Keep the external support couple.
+            water.start = X;
+            water.arms = X + delta / 2 * V;
+            for (auto& d : water.diagonal)
+              d = Vector::Zero(m.size());
+            water.material = [&](const Field& load) -> Field {
+              reaction = 0;
+              for (Index i = 0; i < X.cols(); ++i)
+                reaction += Vec(water.arms.col(i)).cross(Vec(load.col(i))).y();
+              return X + delta * V;
+            };
+          }
+          else if (pool.solid)
           {
             water.diagonal = ball.m_inverse;
             // Approximate only the derivative of the contact response
@@ -292,7 +314,7 @@ namespace FreeSurface
           if (fixed)
           {
             total -= force;
-            angular -= Vec::UnitY().cross(centre).dot(force);
+            angular -= faceted ? reaction : Vec::UnitY().cross(centre).dot(force);
           }
           total += water.support;
           total.z() -= pool.g * delta * pool.mass.sum();
@@ -337,12 +359,12 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc < 11 || argc > 15)
+    if (argc < 11 || argc > 16)
     {
-      Alert::Exception()
-        << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
-           "viscosity substep_us [off-centering [rounding [height [backspin_rad_s]]]]."
-        << Alert::Raise;
+      Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
+                            "viscosity substep_us [off-centering [rounding [height "
+                            "[backspin_rad_s [incidence_deg]]]]]."
+                         << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
     const auto ticks = [](const char* s) {
@@ -363,13 +385,18 @@ int main(int argc, char** argv)
         << "Expected positive pitch and time steps and nonnegative speed."
         << Alert::Raise;
     }
+    const Real incidence = argc > 15  ? std::stod(argv[15])
+      : StringView(argv[2]) == "skim" ? 10
+                                      : 32;
+    if (!(incidence >= 0 && incidence <= 90))
+      Alert::Exception() << "Expected incidence in [0, 90] degrees." << Alert::Raise;
     MMG::Mesh mesh;
     mesh.load(argv[1], IO::FileFormat::MEDIT);
     FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, rounding, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence);
   }
   catch (const std::exception& e)
   {
