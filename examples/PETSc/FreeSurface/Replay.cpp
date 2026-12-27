@@ -86,12 +86,47 @@ namespace FreeSurface
       return frames;
     }
 
+    // Surface-only recordings have no interior quadrature. Use the supplied
+    // mass centres for diagnostics. Never use any recorded reaction as a load.
+    Points centres(const std::string& dir, const Body& body, const std::vector<Field>& frames)
+    {
+      Points result;
+      if (!body.cells.empty())
+      {
+        const Vector m = weights(frames.front(), body);
+        for (const Field& x : frames)
+          result.emplace_back(x * m);
+      }
+      else
+      {
+        std::ifstream file(dir + "/q6-source.csv");
+        std::string line;
+        std::getline(file, line);
+        while (std::getline(file, line))
+        {
+          std::replace(line.begin(), line.end(), ',', ' ');
+          std::istringstream row(line);
+          Index us;
+          Real time, x, z;
+          if (!(row >> us >> time >> x >> z) || us != frameUs * result.size())
+            throw std::runtime_error("Invalid centre clock.");
+          result.emplace_back(x / radius, 0, z / radius);
+        }
+        if (result.size() != frames.size())
+          throw std::runtime_error("Missing surface centres.");
+      }
+      for (auto& x : result)
+        x.y() = 0;
+      return result;
+    }
+
     void replay(const std::string& dir, Real pitch, Index ticks)
     {
       using Clock = std::chrono::steady_clock;
       const auto begin = Clock::now();
       Body body;
-      connectivity(dir + "/q6-tetrahedra.txt", body.cells);
+      if (std::ifstream(dir + "/q6-tetrahedra.txt"))
+        connectivity(dir + "/q6-tetrahedra.txt", body.cells);
       connectivity(dir + "/q6-triangles.txt", body.skin);
       Index nodes = 0;
       for (const auto& t : body.cells)
@@ -103,12 +138,14 @@ namespace FreeSurface
       {
         for (Index i : t)
         {
-          if (i >= nodes)
+          if (body.cells.empty())
+            nodes = std::max(nodes, i + 1);
+          else if (i >= nodes)
             throw std::runtime_error("Invalid skin index.");
         }
       }
       const auto frames = readFrames(dir + "/q6-motion.csv", nodes);
-      const Vector m = weights(frames.front(), body);
+      const auto path = centres(dir, body, frames);
       const Index parts = frameUs * 1000 / ticks;
       const Real dt = ticks * 1.e-9 * wave / radius;
       constexpr Real volume = radius * radius * radius;
@@ -126,8 +163,10 @@ namespace FreeSurface
           << std::setprecision(16);
       for (Index k = 0;; ++k)
       {
-        Vec centre = X * m;
-        centre.y() = 0;
+        const Index frame = k / parts;
+        Vec centre = path[frame];
+        if (k % parts)
+          centre += (path[frame + 1] - path[frame]) * (Real(k % parts) / parts);
         out << k << ',' << k * ticks * 1.e-9 << ',' << centre.x() * radius << ','
             << centre.z() * radius << ',' << speed.x() * wave << ',' << speed.z() * wave
             << ',' << X.row(2).minCoeff() * radius << ','
@@ -139,13 +178,12 @@ namespace FreeSurface
             << momentum * residual.x() << ',' << momentum * residual.z() << ','
             << momentum * mismatch << ',' << radius * pool.penetration << ','
             << std::chrono::duration<Real>(Clock::now() - begin).count() << std::endl;
-        const Index frame = k / parts;
         if (frame + 1 == frames.size())
           break;
         const Real alpha = Real(k % parts + 1) / parts;
         Field Y = (1 - alpha) * frames[frame] + alpha * frames[frame + 1];
         Field V = (Y - X) / dt;
-        speed = V * m;
+        speed = (path[frame + 1] - path[frame]) / (parts * dt);
         const Vec before = pool.velocity * pool.mass;
         Impact water(pool, dt);
         water.start = X;
