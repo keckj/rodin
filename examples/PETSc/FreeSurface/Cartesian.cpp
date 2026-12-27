@@ -82,10 +82,10 @@ namespace
     }
 
     Tank(int resolution, int substeps, double width, bool vertical, double tolerance,
-      double phase)
+      double phase, bool deep)
       : n(resolution),
         side(std::lround(width * n)),
-        top(n / 2),
+        top(deep ? 2 * n : n / 2),
         sx(2 * side + 2),
         sy(side + 2),
         sz(side + top + 2),
@@ -370,7 +370,7 @@ namespace
 
 int main(int argc, char** argv)
 {
-  if (argc != 7)
+  if (argc != 7 && argc != 8)
     return 1;
   const auto start = std::chrono::steady_clock::now();
   const int n = std::stoi(argv[1]), steps = std::stoi(argv[2]);
@@ -378,7 +378,12 @@ int main(int argc, char** argv)
   const bool vertical = std::stoi(argv[4]) == 1;
   if (n < 4 || steps <= 0 || width < 2 || tol <= 0)
     return 1;
-  Tank tank(n, steps, width, vertical, tol, std::stod(argv[6]));
+  // For longer entries the free surface rises past the equator. Leave room
+  // above the entire sphere in the translating box.
+  const int samples = argc == 8 ? std::stoi(argv[7]) : 15;
+  if (samples < 1 || samples > 50)
+    return 1;
+  Tank tank(n, steps, width, vertical, tol, std::stod(argv[6]), samples > 15);
   const double conversion = 2 * unit * tank.h * tank.h * tank.h;
   std::ofstream out("entry.csv");
   out << "n,steps,width,vertical,tol,ms,Ix_Ns,Iz_Ns,tilt,peak,CFL,iterations,update,"
@@ -386,7 +391,7 @@ int main(int argc, char** argv)
          "shift,balance,growth,work,rear_mm,front_mm,wall"
       << std::endl
       << std::setprecision(16);
-  for (int k = 1; k <= 15 * steps; ++k)
+  for (int k = 1; k <= samples * steps; ++k)
   {
     tank.advect(k * tank.dt);
     tank.assemble();
