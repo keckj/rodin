@@ -19,8 +19,10 @@
  * for a split tangential impulse on loaded faces.
  * Probe discards the wet trial and advances the original unilateral solution.
  * Fractional step limits are rounded to the nearest nanosecond.
+ * Append --rim pitch to resolve the moving skin and raised water in skip or incline.
  */
 #include "Ball.h"
+#include <chrono>
 #include "Impact.h"
 #include "Traction.h"
 
@@ -44,11 +46,12 @@ namespace FreeSurface
        * Set @p backspin in rad/s about the negative y axis for elastic entry.
        * Measure @p incidence in degrees down from the horizontal.
        * Use @p suction for opening contacts on the triangulated skin.
+       * Apply @p traction after contact and optionally refine to @p rimPitch.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
         Real rounding, bool height, Real backspin, Real incidence, Suction suction,
-        Traction traction)
+        Traction traction, Optional<Real> rimPitch)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -169,6 +172,8 @@ namespace FreeSurface
                   ball.m_bulk * (J - 1) * (J - 1) * (1 + 1 / J) / 4);
             }
           }
+          if (rimPitch)
+            pool.resolve(X, centre, *rimPitch);
           Real attack = 0, stretch = 0, rotation = 0;
           if (!cavity)
           {
@@ -379,6 +384,14 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
+    Optional<Real> rimPitch;
+    if (argc >= 13 && StringView(argv[argc - 2]) == "--rim")
+    {
+      if (StringView(argv[2]) != "skip" && StringView(argv[2]) != "incline")
+        Alert::Exception() << "Rim refinement requires skip or incline." << Alert::Raise;
+      rimPitch = std::stod(argv[argc - 1]);
+      argc -= 2;
+    }
     if (argc < 11 || argc == 18 || argc > 19)
     {
       Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
@@ -442,7 +455,7 @@ int main(int argc, char** argv)
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, rounding, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, rimPitch);
   }
   catch (const std::exception& e)
   {

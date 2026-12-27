@@ -532,7 +532,11 @@ namespace FreeSurface
         Alert::Exception() << "Surface moment residual " << error.transpose()
                            << Alert::Raise;
       }
-      IndexMap<Map> J;
+      // The flat index map's allocator need not support over-aligned
+      // 4-by-3 matrices. Keep their storage in an aligned C++20 vector.
+      IndexMap<Index> rows;
+      std::vector<Map> J;
+      J.reserve(mobile.size());
       for (const auto& f : surface)
       {
         const Vec a = (x[f[1]] - x[f[0]]).cross(x[f[2]] - x[f[0]]) * (rho / 6);
@@ -542,13 +546,17 @@ namespace FreeSurface
             continue;
           Four mean;
           mean << 1, (x[f[0]] + x[f[1]] + x[f[2]] + x[i]) / 4;
-          J.try_emplace(i, Map::Zero()).first->second += mean * a.transpose();
+          auto [it, inserted] = rows.try_emplace(i, J.size());
+          if (inserted)
+            J.emplace_back(Map::Zero());
+          J[it->second] += mean * a.transpose();
         }
       }
       Tensor gram = Tensor::Zero();
       Math::FixedSizeMatrix<Real, 4, 4> full = Math::FixedSizeMatrix<Real, 4, 4>::Zero();
-      for (auto& [i, B] : J)
+      for (const auto& [i, row] : rows)
       {
+        auto& B = J[row];
         for (Index j = 0; j < 3; ++j)
         {
           if (fixed(i, j))
@@ -567,8 +575,8 @@ namespace FreeSurface
       {
         const Four height = full.ldlt().solve(error) - alpha;
         Real peak = 0;
-        for (const auto& [i, B] : J)
-          peak = std::max(peak, (B.transpose() * height).norm() / mass[i]);
+        for (const auto& [i, row] : rows)
+          peak = std::max(peak, (J[row].transpose() * height).norm() / mass[i]);
         constexpr Real bound = 0.02; // Extra normal displacement in pitches.
         if (peak > bound * h || pass >= 3)
         {
@@ -582,9 +590,9 @@ namespace FreeSurface
       else
         limited = true;
       const Points saved = x;
-      for (const auto& [i, B] : J)
+      for (const auto& [i, row] : rows)
       {
-        const Vec dx = B.transpose() * alpha / mass[i];
+        const Vec dx = J[row].transpose() * alpha / mass[i];
         shift = std::max(shift, dx.norm());
         x[i] += dx;
       }

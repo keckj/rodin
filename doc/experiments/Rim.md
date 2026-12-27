@@ -1,0 +1,15 @@
+# Resolving the moving water boundary
+
+The fitted P1 water mesh can follow an ejected sheet only while its boundary triangles resolve the sheet. Use an optional target spacing r in ball radii in the local PETSc_Replay and PETSc_Entry examples. The background spacing h still sets the original grading, gap tolerance and relaxation scales.
+
+Append `--rim 0.05` to an [imposed replay](ObliqueEntry.md) at h = .20, or to an Entry command for skip or incline. A value r = h writes diagnostics only. Omit the option for the original path. Refinement takes place on accepted states, before assembling the next pressure problem. It includes the approach and the saved endpoint.
+
+For each surface edge of length L > 1.5r, mark it if the midpoint is within 2r + L/2 of the current triangular skin, within that distance of the closed smooth sphere for incline, or either endpoint is at least r above the still level. The L/2 allowance includes any edge intersecting the two-spacing band. The length threshold allows a square diagonal and modest motion before the next bisection. These are geometric meshing choices. They provide no physical model for breakup.
+
+Bisect each marked edge throughout its incident tetrahedra and surface triangles. First propagate to longer edges in the star and repeat the surface scan until none are marked. The boundary as a set is unchanged by each split. The refined trail remains in the wake. Midpoint interpolation reproduces the P1 velocity and preserves the exact integral of linear momentum. The lumped quadratic energy and angular moment can change. Restore angular momentum with the same bounded correction as for the moving mesh. The cost in half-domain joules per state appears in rim.csv separately from the step transfer.
+
+The file reports counts, the root mean square and largest edge length in radii in the final band (two spacings by midpoint, or raised endpoint, counting each incident surface triangle), maximum height anywhere and behind the current centre in metres, the rear peak coordinates and its vertical water velocity in m/s. A projected maximum can be hidden behind the solid. Interpolate these scalars in time, never the vertex indices. Very small folded cells and the dense response on contacting degrees of freedom can limit the attainable pitch.
+
+## Reproduction and tests
+
+Use the original N4 motion, retaining 0 to 4200 µs from release. Run PETSc_Replay in each of three fresh folders with arguments `motion .20 100 100`, `motion .20 100 100 --rim .20` and `motion .20 25 100 --rim .05`, using absolute motion paths. Run `python3 Rim.py plain monitor refined` with these directory names. The first two runs exercise the aligned storage of the surface moment Jacobians at contact, compare every history field except wall time exactly and check contact impulses. The third checks local edge lengths, propagation, kinetic cost, volume, orientation and conformity by boundary keys after deformation. All three are local examples. The test requires NumPy.

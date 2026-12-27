@@ -102,6 +102,16 @@ namespace FreeSurface
     bool minmod = false;
     Real rounding = 1, contraction = 0;
     bool height = true;
+    std::ofstream rim;
+
+    /**
+     * @brief Refine incident tetrahedra along the moving water boundary.
+     *
+     * Use the current material coordinates @p X and centre @p centre.
+     * A target @p pitch in radii equal to the tank spacing requests
+     * diagnostics alone. Invoke between accepted steps before assembly.
+     */
+    void resolve(const Field& X, const Vec& centre, Real pitch);
 
     /**
      * Add cuts for the material skin from @p X to end along the trial motion
