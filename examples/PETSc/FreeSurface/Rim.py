@@ -1,14 +1,14 @@
 # Distributed under the Boost Software License, Version 1.0.
 # See accompanying file LICENSE or https://www.boost.org/LICENSE_1_0.txt.
-"""Check PETSc_Replay runs on identical motion with no rim, h and h/4.
+"""Check PETSc_Replay runs on identical motion with no rim, h and r < h.
 
 Pass three fresh run directories in that order. Request MEDIT output at
 release and at later times in all three. The first pair must agree exactly
 apart from wall clocks. Check conformity by face keys, never by cell number.
 """
+import argparse
 import csv
 from pathlib import Path
-import sys
 import numpy as np
 
 
@@ -63,14 +63,14 @@ def rows(directory):
     return data
 
 
-def regression(plain, monitor, refined):
+def regression(plain, monitor, refined, pitch):
     assert rows(plain) == rows(monitor)
     assert (plain / "cuts.csv").read_bytes() == (monitor / "cuts.csv").read_bytes()
     history = rows(refined)
     rim = np.genfromtxt(refined / "rim.csv", delimiter=",", names=True)
     assert len(history) == len(rim)
     assert rim["new"].sum() > rim["new"][0] > 0
-    assert rim["maxR"].max() <= 1.5 * .05
+    assert rim["maxR"].max() <= 1.5 * pitch + 1.e-14
     assert rim["loss_J"].min() >= -1.e-11
     for key in ["px", "pz", "mismatch"]:
         assert max(abs(float(r[key])) for r in history) < 1.e-8
@@ -88,4 +88,8 @@ def regression(plain, monitor, refined):
 
 
 if __name__ == "__main__":
-    regression(*map(Path, sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    for label in ["plain", "monitor", "refined"]:
+        parser.add_argument(label, type=Path)
+    parser.add_argument("--pitch", type=float, default=.10)
+    regression(**vars(parser.parse_args()))

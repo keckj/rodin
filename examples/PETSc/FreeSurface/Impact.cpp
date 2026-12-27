@@ -52,6 +52,8 @@ namespace FreeSurface
     // Surface energy. Remove boundary conormals so a flat,
     // open free surface exerts no spurious contact force.
     Entries surface;
+    const Real sigma = pool.trial == Basin::Trial::NoCapillarity ? 0 : tension;
+    const Real mu = pool.trial == Basin::Trial::Inviscid ? 0 : viscosity;
     Field load = Field::Zero(3, n);
     UnorderedMap<std::array<Index, 2>, Vec> boundary;
     for (Tri f : pool.surface)
@@ -63,10 +65,10 @@ namespace FreeSurface
       {
         const Index i = f[(j + 1) % 3], k = f[(j + 2) % 3];
         G.col(j) = N.cross(x[k] - x[i]) / N.squaredNorm();
-        load.col(f[j]) -= tension * dt * a * G.col(j);
+        load.col(f[j]) -= sigma * dt * a * G.col(j);
         std::array<Index, 2> edge{std::min(i, k), std::max(i, k)};
         if (!boundary.erase(edge))
-          boundary.emplace(edge, -tension * dt * a * G.col(j));
+          boundary.emplace(edge, -sigma * dt * a * G.col(j));
       }
       for (Index i = 0; i < 3; ++i)
       {
@@ -81,7 +83,7 @@ namespace FreeSurface
     }
     Sparse T(n, n);
     T.setFromTriplets(surface.begin(), surface.end());
-    Sparse K = dt * viscosity * L + (dt * dt * tension) * T;
+    Sparse K = dt * mu * L + (dt * dt * sigma) * T;
     // Explicit viscosity and capillarity on the moving mesh.
     m_predictor =
       pool.velocity + (load - pool.velocity * K) * mass.cwiseInverse().asDiagonal();
@@ -277,7 +279,7 @@ namespace FreeSurface
           break;
         // First converge the material response on the current planes.
         // Generate geometric cuts only from this converged displacement.
-        if (mismatch * step <= gapTolerance * pool.h)
+        if (mismatch * step <= gapTolerance * pool.gapPitch)
         {
           pool.contact(u, step, start, opening);
           if (trace.size() == old)
@@ -457,7 +459,7 @@ namespace FreeSurface
         for (Index i = 0; i < m; ++i)
           mismatch = std::max(mismatch, residual(i, lambda[i], gap[i]));
         ++iterations;
-        if (mismatch * step <= tolerance * pool.h)
+        if (mismatch * step <= tolerance * pool.gapPitch)
           break;
         if (sweep == sweeps)
           Alert::Exception() << "Face solve residual " << mismatch << Alert::Raise;

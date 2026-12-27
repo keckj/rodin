@@ -10,6 +10,7 @@
  * Arguments are the motion directory, pitch in radii and time step in us.
  * An optional positive output period in us saves the fluid and solid mesh.
  * Append --rim pitch for a local water pitch in radii.
+ * Append --test name last for a single diagnostic variation (see Rim.md).
  * See doc/experiments/ObliqueEntry.md for file formats and units.
  */
 #include "Impact.h"
@@ -124,7 +125,7 @@ namespace FreeSurface
     }
 
     void replay(const std::string& dir, Real pitch, Index ticks, Index period,
-      Optional<Real> rimPitch)
+      Optional<Real> rimPitch, StringView test)
     {
       using Clock = std::chrono::steady_clock;
       const auto begin = Clock::now();
@@ -157,6 +158,30 @@ namespace FreeSurface
       Basin pool(pitch, {-8, 0, -10}, {24, 10, 18}, 0, false);
       pool.height = false;
       pool.solid = &body;
+      if (test == "sharp")
+        pool.rounding = 0;
+      else if (test == "inviscid")
+        pool.trial = Basin::Trial::Inviscid;
+      else if (test == "nocap")
+        pool.trial = Basin::Trial::NoCapillarity;
+      else if (test == "angles")
+        pool.trial = Basin::Trial::AllOrientations;
+      else if (test == "material")
+        pool.trial = Basin::Trial::Material;
+      else if (test == "noslide")
+        pool.trial = Basin::Trial::NoSlide;
+      else if (test == "tangent")
+        pool.trial = Basin::Trial::Tangent;
+      else if (test == "tight" && rimPitch)
+        pool.gapPitch = *rimPitch;
+      else if (test == "midpoint" || test == "minmod" || test == "recovered")
+      {
+        pool.flux = 1;
+        pool.minmod = test == "minmod";
+        pool.recovered = test == "recovered";
+      }
+      else if (!test.empty())
+        Alert::Exception() << "Invalid replay diagnostic." << Alert::Raise;
       Field X = frames.front();
       Vec impulse = Vec::Zero(), residual = Vec::Zero(), speed = Vec::Zero();
       Real mismatch = 0;
@@ -221,6 +246,12 @@ int main(int argc, char** argv)
   using namespace FreeSurface;
   try
   {
+    StringView test;
+    if (argc >= 6 && StringView(argv[argc - 2]) == "--test")
+    {
+      test = argv[argc - 1];
+      argc -= 2;
+    }
     Optional<Real> rimPitch;
     if (argc >= 6 && StringView(argv[argc - 2]) == "--rim")
     {
@@ -236,7 +267,7 @@ int main(int argc, char** argv)
     const auto period = argc == 5 ? std::llround(1000 * std::stod(argv[4])) : 0;
     if (argc == 5 && (period <= 0 || period % ticks || period % 1000))
       throw std::runtime_error("Require whole microseconds and whole steps per output.");
-    replay(argv[1], pitch, ticks, period, rimPitch);
+    replay(argv[1], pitch, ticks, period, rimPitch, test);
   }
   catch (const std::exception& e)
   {

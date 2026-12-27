@@ -62,11 +62,56 @@ namespace FreeSurface
     }
   }
 
+  void recover(
+    Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u)
+  {
+    // Lump the element gradients onto the incoming vertices. The gradient
+    // recovers any affine velocity exactly even on the boundary.
+    std::vector<Tensor> gradient(x.size(), Tensor::Zero());
+    Vector sum = Vector::Zero(x.size());
+    for (const auto& t : wet)
+    {
+      const Tensor a = edges(x, t);
+      const Real det = a.determinant();
+      Tensor du;
+      for (Index j = 0; j < 3; ++j)
+        du.col(j) = u.col(t[j + 1]) - u.col(t[0]);
+      const Tensor moment = det * du * a.inverse();
+      for (Index i : t)
+      {
+        sum[i] += det;
+        gradient[i] += moment;
+      }
+    }
+    for (Index i = 0; i < x.size(); ++i)
+      gradient[i] /= sum[i];
+
+    // Compare the jump with the trapezoidal line integral of the
+    // recovered gradient. Symmetric, frozen, nonnegative coefficients
+    // preserve the midpoint energy inequality in the subsequent solve.
+    for (Index j = 0; j < x.size(); ++j)
+    {
+      for (Sparse::InnerIterator f(weight, j); f; ++f)
+      {
+        const Index i = f.row();
+        if (i <= j)
+          continue;
+        const Vec jump = u.col(i) - u.col(j);
+        const Vec estimate = (gradient[i] + gradient[j]) * (x[i] - x[j]) / 2;
+        const Real length = jump.norm();
+        f.valueRef() *=
+          length > 0 ? std::min(Real(1), (jump - estimate).norm() / length) : 0;
+        weight.coeffRef(j, i) = f.value();
+      }
+    }
+  }
+
   Basin::Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity)
     : h(spacing),
       g(gravity),
       low(a),
-      high(b)
+      high(b),
+      gapPitch(spacing)
   {
     // Q3e cavity grading. In the tank grade to two radii beyond the wake.
     std::mt19937 engine(seed);
@@ -301,6 +346,10 @@ namespace FreeSurface
         6; // Heuristic acceleration of tangential smoothing near contact.
       if (obstacle && held.count(i))
         slide *= nearRate;
+      if (trial == Trial::Material)
+        slide = velocity.col(i);
+      if (trial == Trial::NoSlide)
+        slide.setZero();
       motion.col(i) = slide + normal.col(i) * normal.col(i).dot(velocity.col(i) - slide);
       // A folded one-ring no longer resolves a normal. Round such
       // crests towards the ring centroid, keeping all the water.
@@ -411,7 +460,7 @@ namespace FreeSurface
                 axis.normalize();
                 // Allow normal relaxation on an unresolved surface star
                 // only after the tangential sweeps have stalled.
-                if (pass < 8)
+                if (pass < 8 || trial == Trial::Tangent)
                   B.col(i) -= axis * axis.dot(B.col(i));
               }
             }
@@ -429,7 +478,7 @@ namespace FreeSurface
           changed = true;
         }
         if (obstacle)
-          changed |= check(start, true) > h * wallGap;
+          changed |= check(start, true) > gapPitch * wallGap;
         if (!changed)
           break;
       }
@@ -498,12 +547,12 @@ namespace FreeSurface
         // Backtracking and moment correction can reopen an overlap. Project
         // only a failed endpoint, then recompute mass and the moment residual.
         if (solid && pass < iterations &&
-          mortar(start, x, end, 1, Gap::Measure) > gapTolerance * h)
+          mortar(start, x, end, 1, Gap::Measure) > gapTolerance * gapPitch)
         {
           ++retries;
           for (Index j = 0; j < passes; ++j)
           {
-            if (check(start, true) <= wallGap * h)
+            if (check(start, true) <= wallGap * gapPitch)
               break;
           }
           // A projection alone can invert the star of a pinned edge.
@@ -619,7 +668,7 @@ namespace FreeSurface
     for (Index i : mobile)
       repair = std::max(repair, (x[i] - free[i]).norm());
     penetration = std::max(penetration, check(start, false));
-    if (penetration > gapTolerance * h)
+    if (penetration > gapTolerance * gapPitch)
       Alert::Exception() << "Gap after transport " << penetration << Alert::Raise;
     // A positive (i,j) entry sends mass from j to i. Use the same
     // pressure subscale as the continuity equation.
@@ -698,11 +747,13 @@ namespace FreeSurface
       const Vector diagonal = mass + old + 2 * root;
       Sparse system = Sparse(diagonal.asDiagonal()) - F;
       Sparse weight = F.cwiseAbs();
-      if (minmod)
+      if (recovered)
+        recover(weight, wet, start, velocity);
+      else if (minmod)
         limit(weight, wet, start, velocity);
       else
         weight *= *flux;
-      if (minmod || *flux > 0)
+      if (minmod || recovered || *flux > 0)
       {
         const Vector sum = weight * Vector::Ones(n);
         system += Sparse(sum.asDiagonal()) - weight;

@@ -439,7 +439,7 @@ namespace FreeSurface
         y[i] = x[i] + s * dt * u.col(i);
       penetration = std::max(
         penetration, mortar(x, y, X + s * (end - X), s, Gap::Cut, firstCut));
-      if (penetration > gapTolerance * h)
+      if (penetration > gapTolerance * gapPitch)
         break;
     }
   }
@@ -466,7 +466,7 @@ namespace FreeSurface
       const Vec up = (a.col(1) - a.col(0)).cross(a.col(2) - a.col(0)).normalized();
       Real deepest = 0;
       Optional<Trace> touch;
-      Real distance = gapTolerance * h;
+      Real distance = gapTolerance * gapPitch;
       Tensor shift = Tensor::Zero();
       for (auto it = tree.qbegin(bi::intersects(box)); it != tree.qend(); ++it)
       {
@@ -480,7 +480,8 @@ namespace FreeSurface
         for (Index j = 0; j < 3; ++j)
           b.col(j) = Y.col(t[j]);
         const Vec down = (b.col(1) - b.col(0)).cross(b.col(2) - b.col(0)).normalized();
-        if (down.dot(up) >= 0)
+        // Coincident normals do not define a projection direction.
+        if (trial == Trial::AllOrientations ? down.dot(up) >= 1 : down.dot(up) >= 0)
           continue;
         const Vec n = (down - up).normalized();
         Vec hat, weight, axis;
@@ -548,12 +549,12 @@ namespace FreeSurface
         // On a folded surface a remote back face can project onto the
         // same patch. Discard it only with a separating axis throughout
         // the sweep. Each of the nine vertex differences is linear in time.
-        if (depth > gapTolerance * h)
+        if (depth > gapTolerance * gapPitch)
         {
           const auto separate = [&](Vec d) {
             if (d.dot(n) < 0)
               d = -d;
-            const Real margin = gapTolerance * h * d.norm();
+            const Real margin = gapTolerance * gapPitch * d.norm();
             if ((b.transpose() * d).minCoeff() - (a.transpose() * d).maxCoeff() <= margin)
               return false;
             for (Index i : f)
@@ -579,7 +580,7 @@ namespace FreeSurface
         peak = std::max(peak, depth);
         if (action == Gap::Cut)
         {
-          if (depth <= gapTolerance * h)
+          if (depth <= gapTolerance * gapPitch)
             continue;
           Vec old = Vec::Zero();
           for (Index j = 0; j < 3; ++j)

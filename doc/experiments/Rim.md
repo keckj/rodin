@@ -12,4 +12,24 @@ The file reports counts, the root mean square and largest edge length in radii i
 
 ## Reproduction and tests
 
-Use the original N4 motion, retaining 0 to 4200 µs from release. Run PETSc_Replay in each of three fresh folders with arguments `motion .20 100 100`, `motion .20 100 100 --rim .20` and `motion .20 25 100 --rim .05`, using absolute motion paths. Run `python3 Rim.py plain monitor refined` with these directory names. The first two runs exercise the aligned storage of the surface moment Jacobians at contact, compare every history field except wall time exactly and check contact impulses. The third checks local edge lengths, propagation, kinetic cost, volume, orientation and conformity by boundary keys after deformation. All three are local examples. The test requires NumPy.
+Use the original N4 motion, retaining 0 to 4200 µs from release. Run PETSc_Replay in each of three fresh folders with arguments `motion .20 100 100`, `motion .20 100 100 --rim .20` and `motion .20 25 100 --rim .10`, using absolute motion paths. Run `python3 Rim.py plain monitor refined --pitch .10` with these directory names. The first two runs exercise the aligned storage of the surface moment Jacobians at contact, compare every history field except wall time exactly and check contact impulses. The third checks local edge lengths, propagation, kinetic cost, volume, orientation and conformity by boundary keys after deformation. All three are local examples. The test requires NumPy.
+
+## Single-change replay diagnostics
+
+Append one `--test name` after the optional rim pitch. Compare against an unmodified replay at the same spacing and time step. These diagnostics are confined to Replay. Each test changes a discrete operation or removes a force. No contact angle or traction parameter is introduced.
+
+| Name | Operation |
+|---|---|
+| sharp | Disable the normal displacement of folded crests. Retain the quality and intersection checks. |
+| noslide | Set the tangential ALE slide to zero. Retain the water's normal velocity. |
+| material | Use the water velocity for the tangential motion too, before the existing repairs. |
+| tangent | Keep the surface part of the element quality correction tangential even after eight sweeps. |
+| angles | Admit non-opposing skin and water facets to the gap search unless their common projection direction degenerates. This tests orientation filtering, with no prescribed wetting angle. |
+| tight | Measure the existing gap and contact residual tolerance relative to r instead of h. |
+| inviscid | Suppress the water viscosity operator. |
+| nocap | Suppress water surface tension in both the predicted load and the implicit surface stiffness. |
+| midpoint | Transport by the square-root mass midpoint rule with the full donor edge weights. |
+| minmod | On the same midpoint rule, use the existing two-star slope limiter. |
+| recovered | On the same midpoint rule, use the gradient recovery of commit bb9d6eb53. |
+
+For the last two tests, compare first with midpoint. The recovered rule lumps the tetrahedral velocity gradients onto vertices with volume weights. It reduces each symmetric donor weight according to the relative discrepancy between the edge jump and the trapezoidal line integral of the two gradients, capped at unity. An affine field gives zero dissipation weight. The midpoint scheme imposes no local maximum principle. Report the fastest water speed and transport loss with it. An unsuccessful mesh or contact check terminates that comparison at the last accepted step.
