@@ -14,3 +14,6 @@ target_link_libraries(PETSc_Entry PRIVATE FreeSurfaceFlow)
 add_executable(PETSc_Withdrawal EXCLUDE_FROM_ALL
   Withdrawal.cpp Basin.cpp Impact.cpp Motion.cpp Remesh.cpp WetPatch.cpp)
 target_link_libraries(PETSc_Withdrawal PRIVATE FreeSurfaceFlow)
+add_executable(PETSc_Replay EXCLUDE_FROM_ALL
+  Replay.cpp Basin.cpp Impact.cpp Motion.cpp Remesh.cpp WetPatch.cpp)
+target_link_libraries(PETSc_Replay PRIVATE FreeSurfaceFlow)
