@@ -311,6 +311,11 @@ namespace FreeSurface
       if (obstacle && coherence < folded)
       {
         crest.col(i) = rounding * std::min(fraction, 2 * (folded - coherence)) * mean;
+        // For each vertex, the gradient of enclosed volume is the
+        // area-weighted incident normal divided by three. Restrict its
+        // wall-tangent projection to zero work on the smoothing increment.
+        if (tangentCrest)
+          crest.col(i) -= normal.col(i) * normal.col(i).dot(crest.col(i));
         motion.col(i) += crest.col(i) / dt;
         for (Index d = 0; d < 3; ++d)
         {

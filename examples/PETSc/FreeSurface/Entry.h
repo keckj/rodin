@@ -102,7 +102,7 @@ namespace FreeSurface
     std::ofstream leaks{"faces.csv"}, ledger{"transfer.csv"}, reactions{"cuts.csv"};
     // Without a midpoint donor fraction, use explicit donor subcycles.
     Optional<Real> flux;
-    bool minmod = false;
+    bool minmod = false, tangentCrest = false;
     Real rounding = 1, contraction = 0;
     bool height = true;
 

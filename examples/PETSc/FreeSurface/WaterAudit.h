@@ -53,7 +53,7 @@ namespace FreeSurface
       Integer m_count;
       Index m_steps, m_step = 0;
       Points m_previous;
-      std::ofstream m_budget, m_rim;
+      std::ofstream m_budget, m_rim, m_linear;
   };
 }
 

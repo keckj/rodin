@@ -33,10 +33,12 @@ namespace FreeSurface
     : m_count(count),
       m_steps(steps),
       m_budget("budget.csv"),
-      m_rim("rim.csv")
+      m_rim("rim.csv"),
+      m_linear("crest.csv")
   {
     if (Index(std::abs(count)) >= steps)
       throw std::runtime_error("Need more time intervals than transfers.");
+    m_linear << "step,active,signed_m3,absolute_m3,scale_m3\n" << std::setprecision(17);
     m_budget << "step,stage,mass,px,pz,energy,x,y,z,rear,nodes,tets,fits\n"
              << std::setprecision(17);
     m_rim << "step,stage,zone,sign,volume,px,pz,energy\n" << std::setprecision(17);
@@ -110,6 +112,23 @@ namespace FreeSurface
   void WaterAudit::transport(
     const Basin& water, const Points& start, Real dt, const Field& crest)
   {
+    // Check first variations vertex by vertex on the incoming mesh.
+    // Keep absolute values before summing to prevent cancellation.
+    Vector delta = Vector::Zero(start.size());
+    Real scale = 0;
+    for (const auto& f : water.surface)
+    {
+      const Vec area = (start[f[1]] - start[f[0]]).cross(start[f[2]] - start[f[0]]);
+      for (Index i : f)
+      {
+        delta[i] += area.dot(crest.col(i)) / 6;
+        scale += area.norm() * crest.col(i).norm() / 6;
+      }
+    }
+    m_linear << water.interval << ','
+             << (crest.colwise().squaredNorm().array() > 0).count() << ','
+             << volume * delta.sum() << ',' << volume * delta.cwiseAbs().sum() << ','
+             << volume * scale << '\n';
     m_previous = start;
     Points trial = water.x;
     for (Index i : water.mobile)

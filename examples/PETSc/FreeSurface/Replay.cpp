@@ -13,7 +13,8 @@
  * A positive integer forces that many evenly spaced local transfers.
  * A negative integer uses that many forward and reverse transfers.
  * A sixth argument selects an existing transfer scheme and crest option
- * for comparisons: donor (default), central, minmod or sharp (no rounding).
+ * for comparisons: donor (default), central, minmod, sharp (no rounding),
+ * or tangent (remove only the normal component of rounding).
  * See doc/experiments/ObliqueEntry.md for file formats and units.
  */
 #include "Impact.h"
@@ -174,6 +175,8 @@ namespace FreeSurface
       }
       else if (scheme == "sharp")
         pool.rounding = 0;
+      else if (scheme == "tangent")
+        pool.tangentCrest = true;
       else if (scheme != "donor")
         throw std::runtime_error("Unknown transport scheme.");
       pool.height = false;

@@ -17,7 +17,7 @@ def check(value, threshold, name):
         raise ValueError(f"{name} discrepancy {value:g} exceeds {threshold:g}")
 
 
-def verify(directory, transfers, compare):
+def verify(directory, transfers, compare, tangent=False):
     history = rows(directory / "history.csv")
     budget = [{} for _ in history]
     for row in rows(directory / "budget.csv"):
@@ -25,6 +25,13 @@ def verify(directory, transfers, compare):
         if not 0 < k < len(history) or stage in budget[k]:
             raise ValueError(f"Unexpected record at {k} {stage}")
         budget[k][stage] = {key: float(x) for key, x in row.items()}
+    if tangent:
+        crests = rows(directory / "crest.csv")
+        if len(crests) + 1 != len(history) or not any(int(x["active"]) for x in crests):
+            raise ValueError("Require a complete run with active crest smoothing")
+        for record in crests:
+            check(float(record["absolute_m3"]), 1.e-12 * float(record["scale_m3"]),
+                  "first variation of volume")
     if compare:
         other = rows(compare / "history.csv")
         if len(other) != len(history):
@@ -85,5 +92,6 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("transfers", type=int, help="Signed schedule passed to Replay")
     parser.add_argument("--compare", type=Path, help="Expect identical untimed history")
+    parser.add_argument("--tangent", action="store_true", help="Check tangential rounding")
     args = parser.parse_args()
-    verify(args.directory, args.transfers, args.compare)
+    verify(args.directory, args.transfers, args.compare, args.tangent)
