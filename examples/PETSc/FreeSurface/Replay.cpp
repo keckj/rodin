@@ -13,7 +13,7 @@
  * A positive integer forces that many evenly spaced local transfers.
  * A negative integer uses that many forward and reverse transfers.
  * A sixth argument selects an existing transfer scheme and crest option
- * for comparisons: donor (default), central, minmod, sharp (no rounding),
+ * for comparisons: donor (default), central, minmod, recovered, sharp (no rounding),
  * or tangent (remove only the normal component of rounding).
  * See doc/experiments/ObliqueEntry.md for file formats and units.
  */
@@ -168,10 +168,11 @@ namespace FreeSurface
         audit.emplace(*schedule, (frames.size() - 1) * parts);
         pool.audit = &*audit;
       }
-      if (scheme == "central" || scheme == "minmod")
+      if (scheme == "central" || scheme == "minmod" || scheme == "recovered")
       {
         pool.flux = 0;
         pool.minmod = scheme == "minmod";
+        pool.recovered = scheme == "recovered";
       }
       else if (scheme == "sharp")
         pool.rounding = 0;

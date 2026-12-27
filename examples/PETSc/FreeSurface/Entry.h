@@ -102,7 +102,7 @@ namespace FreeSurface
     std::ofstream leaks{"faces.csv"}, ledger{"transfer.csv"}, reactions{"cuts.csv"};
     // Without a midpoint donor fraction, use explicit donor subcycles.
     Optional<Real> flux;
-    bool minmod = false, tangentCrest = false;
+    bool minmod = false, tangentCrest = false, recovered = false;
     Real rounding = 1, contraction = 0;
     bool height = true;
 
@@ -183,6 +183,10 @@ namespace FreeSurface
 
   /// Limit the symmetric edge weights @p weight using the stars of @p wet at @p x and velocity @p u.
   void limit(
+    Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u);
+
+  /// Weight edge dissipation in @p weight by the unresolved velocity jump of @p u on @p wet at @p x.
+  void recover(
     Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u);
 
   /// Stop if a non-neighbouring triangle of @p ball is pierced at @p X.

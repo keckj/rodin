@@ -64,6 +64,50 @@ namespace FreeSurface
     }
   }
 
+  void recover(
+    Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u)
+  {
+    // Lump the element gradients onto the incoming vertices. The gradient
+    // recovers any affine velocity exactly even on the boundary.
+    std::vector<Tensor> gradient(x.size(), Tensor::Zero());
+    Vector sum = Vector::Zero(x.size());
+    for (const auto& t : wet)
+    {
+      const Tensor a = edges(x, t);
+      const Real det = a.determinant();
+      Tensor du;
+      for (Index j = 0; j < 3; ++j)
+        du.col(j) = u.col(t[j + 1]) - u.col(t[0]);
+      const Tensor moment = det * du * a.inverse();
+      for (Index i : t)
+      {
+        sum[i] += det;
+        gradient[i] += moment;
+      }
+    }
+    for (Index i = 0; i < x.size(); ++i)
+      gradient[i] /= sum[i];
+
+    // Compare the jump with the trapezoidal line integral of the
+    // recovered gradient. Symmetric, frozen, nonnegative coefficients
+    // preserve the midpoint energy inequality in the subsequent solve.
+    for (Index j = 0; j < x.size(); ++j)
+    {
+      for (Sparse::InnerIterator f(weight, j); f; ++f)
+      {
+        const Index i = f.row();
+        if (i <= j)
+          continue;
+        const Vec jump = u.col(i) - u.col(j);
+        const Vec estimate = (gradient[i] + gradient[j]) * (x[i] - x[j]) / 2;
+        const Real length = jump.norm();
+        f.valueRef() *=
+          length > 0 ? std::min(Real(1), (jump - estimate).norm() / length) : 0;
+        weight.coeffRef(j, i) = f.value();
+      }
+    }
+  }
+
   Basin::Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity)
     : h(spacing),
       g(gravity),
@@ -705,11 +749,13 @@ namespace FreeSurface
       const Vector diagonal = mass + old + 2 * root;
       Sparse system = Sparse(diagonal.asDiagonal()) - F;
       Sparse weight = F.cwiseAbs();
-      if (minmod)
+      if (recovered)
+        recover(weight, wet, start, velocity);
+      else if (minmod)
         limit(weight, wet, start, velocity);
       else
         weight *= *flux;
-      if (minmod || *flux > 0)
+      if (minmod || recovered || *flux > 0)
       {
         const Vector sum = weight * Vector::Ones(n);
         system += Sparse(sum.asDiagonal()) - weight;
