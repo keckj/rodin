@@ -8,6 +8,7 @@
  * @brief Drive the water with recorded piecewise linear material trajectories.
  *
  * Arguments are the motion directory, pitch in radii and time step in us.
+ * An optional positive output period in us saves the fluid and solid mesh.
  * See doc/experiments/ObliqueEntry.md for file formats and units.
  */
 #include "Impact.h"
@@ -88,7 +89,8 @@ namespace FreeSurface
 
     // Surface-only recordings have no interior quadrature. Use the supplied
     // mass centres for diagnostics. Never use any recorded reaction as a load.
-    Points centres(const std::string& dir, const Body& body, const std::vector<Field>& frames)
+    Points centres(
+      const std::string& dir, const Body& body, const std::vector<Field>& frames)
     {
       Points result;
       if (!body.cells.empty())
@@ -120,7 +122,7 @@ namespace FreeSurface
       return result;
     }
 
-    void replay(const std::string& dir, Real pitch, Index ticks)
+    void replay(const std::string& dir, Real pitch, Index ticks, Index period)
     {
       using Clock = std::chrono::steady_clock;
       const auto begin = Clock::now();
@@ -164,6 +166,8 @@ namespace FreeSurface
       for (Index k = 0;; ++k)
       {
         const Index frame = k / parts;
+        if (period && (k * ticks) % period == 0)
+          pool.save(k * ticks / 1000, body, X);
         Vec centre = path[frame];
         if (k % parts)
           centre += (path[frame + 1] - path[frame]) * (Real(k % parts) / parts);
@@ -213,13 +217,16 @@ int main(int argc, char** argv)
   using namespace FreeSurface;
   try
   {
-    if (argc != 4)
-      throw std::runtime_error("Expected motion_directory pitch dt_us.");
+    if (argc != 4 && argc != 5)
+      throw std::runtime_error("Expected motion_directory pitch dt_us [period_us].");
     const Real pitch = std::stod(argv[2]);
     const auto ticks = std::llround(1000 * std::stod(argv[3]));
     if (!(pitch > 0 && ticks > 0 && (1000 * frameUs) % ticks == 0))
       throw std::runtime_error("Require positive pitch and a subdivision of 100 us.");
-    replay(argv[1], pitch, ticks);
+    const auto period = argc == 5 ? std::llround(1000 * std::stod(argv[4])) : 0;
+    if (argc == 5 && (period <= 0 || period % ticks || period % 1000))
+      throw std::runtime_error("Require whole microseconds and whole steps per output.");
+    replay(argv[1], pitch, ticks, period);
   }
   catch (const std::exception& e)
   {
