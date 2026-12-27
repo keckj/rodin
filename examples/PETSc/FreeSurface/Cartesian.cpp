@@ -55,6 +55,10 @@ namespace
     int n, side, top, sx, sy, sz, count;
     std::array<int, 3> stride;
     double h, dt, q, tol, shift;
+    // The acceleration of a falling frame cancels gravity in the interior.
+    // Impose the hydrostatic head at open boundaries and apply the change
+    // of reference velocity due to the pressure impulse after projection.
+    double g = 0, depth = 0, down = 1;
     Scalar phi, nextPhi, distance, pressure, rhs, scale;
     Field area, u, next, jump;
     std::vector<int> liquid, cut;
@@ -244,6 +248,36 @@ namespace
       });
     }
 
+    void head()
+    {
+      for (int k = 0; k < sz; ++k)
+      {
+        const double z = centre(0, 0, k)[2];
+        const double value = g * dt / h * std::max(0., depth - 1 - z);
+        for (int j = 0; j < sy; ++j)
+        {
+          const int p = sx * (j + sy * k);
+          pressure[p] = pressure[p + sx - 1] = value;
+          if (j == sy - 1 || k == 0 || k == sz - 1)
+            std::fill_n(pressure.begin() + p, sx, value);
+        }
+      }
+    }
+
+    void accelerate(double recoil)
+    {
+      down += g * dt - recoil;
+      for (int p = 0; p < count; ++p)
+      {
+        if (valid[p])
+          u[2][p] -= recoil;
+        else
+          u[2][p] = down;
+        // Ghost velocities in the destination buffer are not advected.
+        next[2][p] = down;
+      }
+    }
+
     void project()
     {
       // Unknown is pressure impulse divided by rho*V*dx. Enforce the
@@ -309,8 +343,17 @@ namespace
             valid[f] = 1;
             const double du = jump[d][f] * (pressure[f - s] - pressure[f]);
             const double dp = area[d][f] * du / jump[d][f];
-            impulse[d] += dp;
-            energy += dp * (u[d][f] + du / 2);
+            // Subtract the imposed open-boundary impulse and its work.
+            double external = 0;
+            if (g > 0)
+            {
+              if (!water[f - s])
+                external += area[d][f] * pressure[f - s];
+              if (!water[f])
+                external -= area[d][f] * pressure[f];
+            }
+            impulse[d] += dp - external;
+            energy += (dp - external) * (u[d][f] + du / 2);
             u[d][f] += du;
             fastest = std::max(fastest, std::abs(u[d][f]));
           }
@@ -385,16 +428,31 @@ int main(int argc, char** argv)
   const auto start = std::chrono::steady_clock::now();
   const int n = std::stoi(argv[1]), steps = std::stoi(argv[2]);
   const double width = std::stod(argv[3]), tol = std::stod(argv[5]);
-  const bool vertical = std::stoi(argv[4]) == 1;
-  if (n < 4 || steps <= 0 || width < 2 || tol <= 0)
+  const int mode = std::stoi(argv[4]);
+  const bool vertical = mode != 0, drop = mode >= 2;
+  if (n < 4 || steps <= 0 || width < 2 || tol <= 0 || mode < 0 || mode > 3)
     return 1;
   // For longer entries the free surface rises past the equator. Leave room
   // above the entire sphere in the translating box.
   const int samples = argc == 8 ? std::stoi(argv[7]) : 15;
-  if (samples < 1 || samples > 50)
+  if (samples < 1 || samples > (drop ? 120 : 50))
     return 1;
   Tank tank(n, steps, width, vertical, tol, std::stod(argv[6]), samples > 15);
-  const double conversion = 2 * unit * tank.h * tank.h * tank.h;
+  // Modes 2 and 3 use the 50 mm sphere of Rabbi et al..
+  // Mode 3 omits gravity as a sensitivity check.
+  const double r = drop ? .025 : radius, v = drop ? 3.76 : speed;
+  const double momentum = drop ? 1000 * r * r * r * v : unit;
+  const double conversion = 2 * momentum * tank.h * tank.h * tank.h;
+  constexpr double densityRatio = 2.29;
+  const double mass = 4 * std::acos(-1.) * densityRatio / 3;
+  std::ofstream fall;
+  if (drop)
+  {
+    tank.dt = .0001 * v / (r * steps);
+    tank.g = mode == 2 ? 9.81 * r / (v * v) : 0;
+    fall.open("fall.csv");
+    fall << "ms,depth_m,down_m_s,impulse_error_Ns\n" << std::setprecision(16);
+  }
   std::ofstream bands("sectors.csv");
   bands << "ms,lower_deg,upper_deg,dIz_Ns,projected_m2\n" << std::setprecision(16);
   std::ofstream out("entry.csv");
@@ -405,11 +463,25 @@ int main(int argc, char** argv)
       << std::setprecision(16);
   for (int k = 1; k <= samples * steps; ++k)
   {
-    tank.advect(k * tank.dt);
+    const double old = tank.iz;
+    if (drop)
+      tank.depth += tank.dt * (tank.down + tank.g * tank.dt / 2);
+    tank.advect(drop ? tank.depth : k * tank.dt);
     tank.assemble();
+    if (tank.g > 0)
+      tank.head();
     tank.project();
+    if (drop)
+      tank.accelerate((tank.iz - old) * conversion / (mass * momentum));
     if (k % steps == 0)
     {
+      if (drop)
+      {
+        const double error =
+          mass * momentum * (tank.down - 1 - tank.g * k * tank.dt) + tank.iz * conversion;
+        fall << k / (10. * steps) << ',' << tank.depth * r << ',' << tank.down * v << ','
+             << error << '\n';
+      }
       out
         << n << ',' << steps << ',' << width << ',' << vertical << ',' << tol << ','
         << k / (10. * steps) << ',' << tank.ix * conversion << ',' << tank.iz * conversion
@@ -417,8 +489,8 @@ int main(int argc, char** argv)
         << tank.fastest << ',' << tank.fastest * tank.dt / tank.h << ','
         << tank.iterations << ',' << tank.worst << ',' << tank.pressureError << ','
         << tank.shift << ',' << tank.balance * conversion << ','
-        << tank.growth * conversion * speed << ',' << tank.work * conversion * speed
-        << ',' << tank.rear * radius * 1000 << ',' << tank.front * radius * 1000 << ','
+        << tank.growth * conversion * v << ',' << tank.work * conversion * v << ','
+        << tank.rear * r * 1000 << ',' << tank.front * r * 1000 << ','
         << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count()
         << std::endl;
       for (int j = 0; j < Tank::sectors; ++j)
@@ -426,8 +498,7 @@ int main(int argc, char** argv)
         bands << k / (10. * steps) << ',' << 180. * j / Tank::sectors << ','
               << 180. * (j + 1) / Tank::sectors << ','
               << conversion * tank.verticalImpulse[j] << ','
-              << 2 * radius * radius * tank.h * tank.h * tank.projectedArea[j] / steps
-              << '\n';
+              << 2 * r * r * tank.h * tank.h * tank.projectedArea[j] / steps << '\n';
       }
       tank.verticalImpulse.fill(0);
       tank.projectedArea.fill(0);
