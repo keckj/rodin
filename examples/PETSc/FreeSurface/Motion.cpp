@@ -482,7 +482,7 @@ namespace FreeSurface
           changed = true;
         }
         if (obstacle)
-          changed |= check(start, true) > h * wallGap;
+          changed |= check(start, Gap::Project) > h * wallGap;
         if (!changed)
           break;
       }
@@ -554,13 +554,13 @@ namespace FreeSurface
       {
         // Backtracking and moment correction can reopen an overlap. Project
         // only a failed endpoint, then recompute mass and the moment residual.
-        if (solid && pass < iterations &&
-          mortar(start, x, end, 1, Gap::Measure) > gapTolerance * h)
+        if (obstacle && pass < iterations &&
+          check(start, Gap::Measure) > gapTolerance * h)
         {
           ++retries;
           for (Index j = 0; j < passes; ++j)
           {
-            if (check(start, true) <= wallGap * h)
+            if (check(start, Gap::Project) <= wallGap * h)
               break;
           }
           // A projection alone can invert the star of a pinned edge.
@@ -667,7 +667,7 @@ namespace FreeSurface
     }
     for (Index i : mobile)
       repair = std::max(repair, (x[i] - free[i]).norm());
-    penetration = std::max(penetration, check(start, false));
+    penetration = std::max(penetration, check(start, Gap::Record));
     if (penetration > gapTolerance * h)
       Alert::Exception() << "Gap after transport " << penetration << Alert::Raise;
     if (audit)

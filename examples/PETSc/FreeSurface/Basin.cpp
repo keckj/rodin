@@ -153,12 +153,13 @@ namespace FreeSurface
     }
   }
 
-  Real Basin::check(const Points& start, bool project)
+  Real Basin::check(const Points& start, Gap action)
   {
     if (!obstacle)
       return 0;
     if (solid)
-      return mortar(start, x, end, 1, project ? Gap::Project : Gap::Record);
+      return mortar(start, x, end, 1, action);
+    const bool project = action == Gap::Project;
     BallContact::Pair pair;
     pair.split = 1;
     Real peak = 0;
@@ -172,7 +173,7 @@ namespace FreeSurface
       const Vec r = -z * w;
       const Real depth = 1 - r.norm();
       peak = std::max(peak, depth);
-      if (!project && depth >= -h)
+      if (action == Gap::Record && depth >= -h)
       {
         leaks << interval << ',' << f[0] << ',' << f[1] << ',' << f[2] << ",-1,"
               << -radius * depth << ',' << radius * std::max(Real(0), depth) << '\n';
@@ -231,16 +232,15 @@ namespace FreeSurface
       const Real s = Real(k) / stations;
       for (Index i : mobile)
         y[i] = x[i] + s * dt * u.col(i);
-      penetration = std::max(
-        penetration, mortar(x, y, X + s * (end - X), s, Gap::Cut, firstCut));
+      penetration =
+        std::max(penetration, mortar(x, y, X + s * (end - X), s, Gap::Cut, firstCut));
       if (penetration > gapTolerance * h)
         break;
     }
   }
 
-  Real Basin::mortar(
-    const Points& start, const Points& y, const Field& Y, Real fraction, Gap action,
-    Index firstCut)
+  Real Basin::mortar(const Points& start, const Points& y, const Field& Y, Real fraction,
+    Gap action, Index firstCut)
   {
     // The projected overlap polygon has only three kinds of vertices.
     // The signed height is affine there, so one of these witnesses

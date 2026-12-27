@@ -131,8 +131,8 @@ namespace FreeSurface
     Real mortar(const Points& start, const Points& y, const Field& Y, Real fraction,
       Gap action, Index firstCut = 0);
 
-    /// @returns Largest penetration after moving from @p start. Optionally correct penetrations with @p project.
-    Real check(const Points& start, bool project);
+    /// @returns Largest penetration after moving from @p start. Use @p action to measure, project or record.
+    Real check(const Points& start, Gap action);
     Real quality, coverage;
     Index fits;
 
