@@ -14,8 +14,7 @@
  * multiplier, switch for the bounded vertical moment correction, initial backspin
  * in rad/s for skip (default zero, positive about the negative y axis) and
  * incidence below horizontal in degrees (default 32, or 10 for skim),
- * and suction for skip or faceted (off, probe, sealed, bound or air=MPS).
- * The air speed in m/s (calibrated on the film shot) delays edge release.
+ * and suction for skip or faceted (off, probe, sealed or bound).
  * Probe discards the wet trial and advances the original unilateral solution.
  * Fractional step limits are rounded to the nearest nanosecond.
  */
@@ -42,12 +41,10 @@ namespace FreeSurface
        * Set @p backspin in rad/s about the negative y axis for elastic entry.
        * Measure @p incidence in degrees down from the horizontal.
        * Use @p suction for opening contacts on the triangulated skin.
-       * @param air Optional air speed in m/s (calibrated on the film shot).
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
-        Real rounding, bool height, Real backspin, Real incidence, Suction suction,
-        Optional<Real> air)
+        Real rounding, bool height, Real backspin, Real incidence, Suction suction)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -114,8 +111,6 @@ namespace FreeSurface
         pool.minmod = minmod;
         pool.rounding = rounding;
         pool.height = height;
-        if (air)
-          pool.air = AirFront{*air / wave, {}};
         if (mode == "skip" || faceted)
           pool.solid = &body;
         if (suction != Suction::Off && !pool.solid)
@@ -373,7 +368,7 @@ int main(int argc, char** argv)
     {
       Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
                             "viscosity substep_us [off-centering [rounding [height "
-                            "[backspin_rad_s [incidence_deg [off|probe|sealed|bound|air=MPS]]]]]]."
+                            "[backspin_rad_s [incidence_deg [off|probe|sealed|bound]]]]]]."
                          << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
@@ -403,27 +398,12 @@ int main(int argc, char** argv)
     const StringView rule = argc > 16 ? argv[16] : "off";
     using FreeSurface::Suction;
     Suction suction = Suction::Off;
-    Optional<Real> air;
     if (rule == "sealed")
       suction = Suction::Sealed;
     else if (rule == "bound")
       suction = Suction::Bound;
     else if (rule == "probe")
       suction = Suction::Probe;
-    else if (rule.starts_with("air="))
-    {
-      Index used = 0;
-      const Real value = std::stod(argv[16] + 4, &used);
-      if (used + 4 != rule.size() || value < 0 || !std::isfinite(value))
-      {
-        Alert::Exception() << "Expected nonnegative finite air speed in m/s "
-                              "(calibrated on the film shot)."
-                           << Alert::Raise;
-      }
-      suction = value == 0 ? Suction::Bound : Suction::Sealed;
-      if (value > 0)
-        air = value;
-    }
     else if (rule != "off")
       Alert::Exception() << "Unknown suction rule." << Alert::Raise;
     MMG::Mesh mesh;
@@ -432,7 +412,7 @@ int main(int argc, char** argv)
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, rounding, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, air);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction);
   }
   catch (const std::exception& e)
   {
