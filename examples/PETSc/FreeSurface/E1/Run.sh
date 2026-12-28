@@ -7,7 +7,7 @@ export Q1=/tmp/$USER-splash-braking-$OAR_JOB_ID D1_STORE=$PWD/e1
 P=examples/PETSc/FreeSurface
 mkdir -p "$Q1"/{src,build,runs,saved,out} "$D1_STORE"/{logs,runs}
 cp src/$P/D1/{placement,Campaign,Compare}.py "$Q1/"
-cp src/$P/E1/*.py "$Q1/" 2>/dev/null || true
+cp src/$P/E1/*.py "$Q1/"
 chmod +x "$Q1/placement.py"
 . ./env.sh
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
@@ -57,8 +57,14 @@ PY
     while kill -0 "$pid" 2>/dev/null; do tail -1 rebuild.log; sleep 6; done
     cp rebuild.log "$D1_STORE/logs/"
     wait "$pid" || { tail -30 rebuild.log; exit 1; }
-    cp build/$P/PETSc_Lyu PETSc_Opening
-    cp PETSc_Opening "$D1_STORE/"
+    name=${2:-PETSc_Opening}
+    cp build/$P/PETSc_Lyu "$name"
+    cp "$name" "$D1_STORE/"
+    ;;
+  replay)
+    cd "$Q1"
+    ./placement.py env -u LD_LIBRARY_PATH python3 -B Readings.py
+    exec python3 -B Series.py replay
     ;;
   regression)
     cd "$Q1"
@@ -90,6 +96,13 @@ PY
     cd "$Q1"
     shift
     exec ./placement.py python3 -B Recover.py "$@"
+    ;;
+  figure)
+    cd "$Q1"
+    ./placement.py python3 -B Figure.py
+    cp out/e1-impulse.svg "$D1_STORE/"
+    ./placement.py env MAGICK_THREAD_LIMIT=1 convert -background white -font "$Q1/src/brand/fonts/static/Manrope-Regular.ttf" out/e1-impulse.svg out/e1-impulse.png
+    cp out/e1-impulse.png "$D1_STORE/"
     ;;
   reduce)
     cd "$Q1"

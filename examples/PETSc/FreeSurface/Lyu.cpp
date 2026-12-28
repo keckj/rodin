@@ -17,7 +17,8 @@
  * Use layers to relax interior drift on the same time scale. Use walls
  * for that case with zero velocity on the outer side and bottom.
  * The driven mode prescribes constant velocity on the layers mesh.
- * A final diagnostic keyword changes a single water treatment.
+ * A diagnostic keyword changes a single water treatment. For replay,
+ * append a text file of step number and mean x and z speeds in m/s.
  */
 #include "Impact.h"
 #include <chrono>
@@ -201,7 +202,7 @@ namespace FreeSurface
     public:
       static void run(Real speed, Real angle, Real h, Real hz, Real layer, Real length,
         Real width, Real us, Real end, Real spin, Real friction, StringView mode,
-        StringView diagnostic)
+        StringView diagnostic, std::istream* motion)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
@@ -209,7 +210,8 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        const bool driven = mode == "driven";
+        const bool driven = mode == "driven" || motion;
+        Vec prescribed = initial;
         const Real acceleration = driven ? 0 : gravity;
         if (driven && (friction != 0 || spin != 0))
           Alert::Exception() << "Prescribed translation requires slip." << Alert::Raise;
@@ -309,7 +311,7 @@ namespace FreeSurface
               << pool.wet.size() << ',' << pool.fits << ',' << pool.quality << ','
               << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
                    .count()
-              << ',' << (driven ? wave * (U - initial).norm() : closure) << std::endl;
+              << ',' << (driven ? wave * (U - prescribed).norm() : closure) << std::endl;
           if (!out || !U.allFinite() || !X.allFinite() || !std::isfinite(omega))
             Alert::Exception() << "Invalid steel trajectory." << Alert::Raise;
           if (X.z() >= 1 && U.z() > 0 && !exitTime)
@@ -325,6 +327,18 @@ namespace FreeSurface
             break;
           }
           const Real dt = us * 1.e-6 * wave / radius;
+          if (motion)
+          {
+            Index step;
+            Real vx, vz;
+            if (!(*motion >> step >> vx >> vz) || step != k + 1 || !std::isfinite(vx) ||
+              !std::isfinite(vz))
+            {
+              Alert::Exception() << "Missing prescribed step " << k + 1 << Alert::Raise;
+            }
+            prescribed = Vec(vx, 0, vz) / wave;
+            U = prescribed;
+          }
           U.z() -= acceleration * dt / 2;
           if (window && X.x() >= h)
           {
@@ -379,17 +393,18 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc != 12 &&
+    const bool replay = argc == 15 && StringView(argv[12]) == "replay";
+    if (argc != 12 && !replay &&
       !((argc == 13 || argc == 14) &&
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
           StringView(argv[12]) == "driven")))
     {
-      Alert::Exception()
-        << "Expected v angle h hz layer reach width dt_us end_us spin "
-           "ratio [dense|window|ale|guard|layers|walls|driven] [diagnostic]."
-        << Alert::Raise;
+      Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
+                            "ratio [dense|window|ale|guard|layers|walls|driven|replay] "
+                            "[diagnostic] [path]."
+                         << Alert::Raise;
     }
     std::array<Real, 11> a;
     for (Index i = 0; i < a.size(); ++i)
@@ -400,9 +415,12 @@ int main(int argc, char** argv)
     }
     if (a[1] >= 90 || a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
+    std::ifstream motion;
+    if (replay)
+      motion.open(argv[14]);
     FreeSurface::Steel::run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9],
       a[10], argc >= 13 ? StringView(argv[12]) : StringView("strip"),
-      argc == 14 ? StringView(argv[13]) : StringView("base"));
+      argc >= 14 ? StringView(argv[13]) : StringView("base"), replay ? &motion : nullptr);
   }
   catch (const std::exception& e)
   {

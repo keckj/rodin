@@ -58,6 +58,14 @@ def commands(batch):
         args[0] = "PETSc_Opening"
         yield name, args
         yield shot('thin', 4, 0, 1)
+    elif batch == "replay":
+        for i in (2, 4):
+            for label in ('base', 'repair'):
+                _, args = shot(label, i)
+                args[0] = 'PETSc_Path'
+                args[-2] = 'replay'
+                args.append(Campaign.root / f'path{i}.txt')
+                yield f'P{i}-{label}-00', args
     elif batch == "repeat":
         for label in sys.argv[2:]:
             yield driven(label, .05, 20)
