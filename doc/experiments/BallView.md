@@ -16,6 +16,8 @@ The limits set before replay were 0.40 m/s on braking and 0.20 on lift. The foll
 |Same rounded view, thinner|9.025|19.303|+1.275|+1.937|
 |Same rounded view, thicker|10.041|21.300|+2.290|+3.933|
 
+![Error in both impulse components for each replay, with the allowed range shaded](q9-recovery.svg)
+
 The intact record runs to 16 ms from launch, with final load at 13.8 ms. The reconstructed records end at 14.2 ms, still loaded. Their values are **partial impulses**, already outside tolerance when the free run is dry. The 1.016 and 1.996 m/s width spreads alone exceed the limits. This rejects this reconstruction procedure. It gives no estimate of the film's force and does not exclude other reconstructions with additional information.
 
 **Measured comparison.** V2's inferred targets are about 9.50 and 17.94 m/s. They come from motion in the film. There was no load cell.
@@ -40,6 +42,8 @@ The V3 readings identify the **combined** underwater edge. A material angle cann
 |57|9.5|55.3° [40.0,79.1]|38.6°|38.6°|
 |58|10.0|53.4° [38.8,76.4]|27.9°|37.2°|
 |66|14.0|49.9° [36.7,71.1]|absent|24.6°|
+
+![Underwater chord angle at each readable frame, with film reading error and two computed boundaries](q9-edge.svg)
 
 Add the two horizontal endpoint allowances before taking the arctangent. Frames 38–42 lack the chord. The central reading is steeper at 44, but both 43 and 44 overlap the computed chord. The late separation of the curves persists even when the computed ball no longer reaches the deeper row. That is a difference in the visible boundary. The published 29.9–31.9° band at 6 ms and the earlier 24.35° result concern the separate 24° incidence comparison and a chord chosen by contact.
 
