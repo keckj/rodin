@@ -17,6 +17,8 @@
  * and suction for skip or faceted (off, probe, sealed or bound).
  * In compression-only skip runs append cf or ratio and its coefficient
  * for a split tangential impulse on loaded faces.
+ * Alternatively append cloth (g/m²), pickup (kg/m²), knit (N/m),
+ * bulge (signed mm) or bridge (mm) and one value for an isolated P1 test.
  * Probe discards the wet trial and advances the original unilateral solution.
  * For a quadratic solid append q2 and the .hex path after off.
  * Append G and a positive shear multiplier to a free skip, with or without
@@ -51,11 +53,13 @@ namespace FreeSurface
        * Measure @p incidence in degrees down from the horizontal.
        * Enable @p bisect for recovery from a rejected material substep.
        * Use @p suction for opening contacts on the triangulated skin.
+       * Use @p cover for one optional change to the free P1 shot.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
         bool recovered, Real rounding, bool tangentCrest, bool height, Real backspin,
-        Real incidence, Suction suction, Traction traction, bool bisect)
+        Real incidence, Suction suction, Traction traction, bool bisect,
+        Optional<Cover> cover)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -69,10 +73,14 @@ namespace FreeSurface
         const bool shot = tank || prescribed, cavity = mode == "cavity";
         if (!shot && !fixed && !cavity)
           Alert::Exception() << "Unknown entry mode." << Alert::Raise;
+        ball.m_cover = std::move(cover);
+        auto& cloth = ball.m_cover;
+        if (cloth && cloth->slope())
+          gap -= 1 + ball.m_X.row(2).minCoeff();
         Field X = ball.m_X;
         X.row(2).array() += 1 + gap;
         const auto& m = ball.m_mass;
-        const Real mass = m.sum();
+        Real mass = m.sum();
         const Real reference = ball.m_X.colwise().squaredNorm().dot(m) / 3;
         Vec loadImpulse = Vec::Zero();
         Field V = Field::Zero(3, X.cols());
@@ -102,6 +110,15 @@ namespace FreeSurface
             std::swap(t[1], t[2]);
           body.skin.push_back(t);
         }
+        std::ofstream covering;
+        if (cloth)
+        {
+          cloth->prepare(ball.m_X, body.skin, ball.m_mass, ball.m_inverse);
+          mass = m.sum();
+          covering.open("cover.csv");
+          covering << "step,coreX,coreZ,coreVx,coreVz,addedKg,reserveKg,energyJ,captureJ\n"
+                   << std::setprecision(16);
+        }
         if (cavity)
         {
           body = {};
@@ -117,6 +134,11 @@ namespace FreeSurface
           : cavity            ? Vec(3.6, 3.6, 2.4)
                               : Vec(prescribed ? 4 : 3, 3, 3);
         Basin pool(h, low, high, seed, cavity);
+        if (cloth && cloth->bridge())
+        {
+          pool.bridge = cloth->bridge();
+          suction = Suction::Bound;
+        }
         if (flux >= 0)
           pool.flux = flux;
         pool.minmod = minmod;
@@ -149,7 +171,7 @@ namespace FreeSurface
                "repair,attack,ballmass,stretch,tilt,backspin"
             << std::endl
             << std::setprecision(16);
-        Real transfer = 0, work = 0, slip = 0, loss = 0;
+        Real transfer = 0, work = 0, slip = 0, loss = 0, capture = 0;
         std::ofstream peak("peak.csv");
         peak << "step,i,local,x,y,z,u,v,w,m,dx,dz,boundary\n" << std::setprecision(16);
         Index time = 0;
@@ -223,6 +245,20 @@ namespace FreeSurface
           const Vec dm = pool.moment() - origin;
           const Real volume = radius * radius * radius;
           const Real first = density * volume * radius;
+          if (cloth)
+          {
+            const auto& core = cloth->core();
+            const Vec position = X * core / core.sum();
+            const Vec velocity = V * core / core.sum();
+            solid += ball.m_coverEnergy;
+            covering << step << ',' << position.x() * radius << ','
+                     << position.z() * radius << ',' << velocity.x() * wave << ','
+                     << velocity.z() * wave << ',' << (mass - core.sum()) * density * volume
+                     << ',' << cloth->remaining() * density * volume << ','
+                     << ball.m_coverEnergy * energy << ',' << capture * energy << std::endl;
+            if (!covering)
+              Alert::Exception() << "Cannot write cover history." << Alert::Raise;
+          }
           out << step << ',' << time * 1.e-9 << ',' << centre.x() * radius << ','
               << centre.z() * radius << ',' << mean.x() * wave << ',' << mean.z() * wave
               << ',' << (cavity ? 0 : X.row(2).minCoeff() * radius) << ','
@@ -344,6 +380,8 @@ namespace FreeSurface
           }
           std::vector<Tri> faces;
           Vector reactions;
+          if (cloth && cloth->tracksWater())
+            water.reactions = &reactions;
           if (traction)
           {
             faces = pool.surface;
@@ -393,6 +431,15 @@ namespace FreeSurface
               angular += gravity * delta * (water.arms.row(0).dot(m) - centre.x() * mass);
             }
           }
+          if (cloth && cloth->tracksWater())
+          {
+            // Gravity above used the mass carried over the completed step.
+            const Real lost = cloth->accept(pool.trace, reactions, ball.m_mass,
+              ball.m_inverse, V);
+            mass = m.sum();
+            loss += lost;
+            capture += lost;
+          }
           time += ticks;
         }
       }
@@ -407,6 +454,20 @@ int main(int argc, char** argv)
     const bool bisect = argc > 17 && StringView(argv[argc - 1]) == "bisect";
     if (bisect)
       --argc;
+    Optional<FreeSurface::Cover> cover;
+    if (argc == 19 && StringView(argv[17]) != "q2" && StringView(argv[17]) != "G")
+    {
+      if (StringView(argv[2]) != "skip" || StringView(argv[16]) != "off")
+        Alert::Exception() << "Expected skip and off for a cover." << Alert::Raise;
+      const StringView name(argv[17]);
+      if (name != "cf" && name != "ratio")
+      {
+        cover.emplace(name, std::stod(argv[18]));
+        if (!*cover)
+          cover.reset();
+        argc -= 2;
+      }
+    }
     Real factor = 1;
     const bool scale = argc >= 19 && StringView(argv[argc - 2]) == "G";
     if (scale)
@@ -414,16 +475,18 @@ int main(int argc, char** argv)
       factor = std::stod(argv[argc - 1]);
       argc -= 2;
     }
+    const bool friction = argc == 19 &&
+      (StringView(argv[17]) == "cf" || StringView(argv[17]) == "ratio");
     if ((scale || bisect) &&
       (StringView(argv[2]) != "skip" || StringView(argv[16]) != "off" ||
-        (argc > 17 && StringView(argv[17]) != "q2")))
+        (argc > 17 && StringView(argv[17]) != "q2" && (scale || !friction))))
       Alert::Exception() << "Solid controls require a free slip shot." << Alert::Raise;
     if (argc < 11 || argc == 18 || argc > 19)
     {
       Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
                             "viscosity substep_us [off-centering [rounding [height "
                             "[backspin_rad_s [incidence_deg [off|probe|sealed|bound "
-                            "[cf|ratio value or q2 path]]]]]]] [G factor] [bisect]."
+                            "[cf|ratio|cloth|pickup|knit|bridge|bulge value or q2 path]]]]]]] [G factor] [bisect]."
                          << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
@@ -482,12 +545,21 @@ int main(int argc, char** argv)
     }
     MMG::Mesh mesh;
     mesh.load(argv[1], IO::FileFormat::MEDIT);
+    if (cover && cover->slope())
+    {
+      for (Index i = 0; i < mesh.getVertexCount(); ++i)
+      {
+        const auto x = mesh.getVertexCoordinates(i);
+        mesh.setVertexCoordinates(i, cover->height(FreeSurface::Vec(x[0], x[1], x[2])), 2);
+      }
+    }
     FreeSurface::Ball ball(
       mesh, true, 0, 64, std::stod(argv[9]), 6, quadratic ? argv[18] : nullptr, factor);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, recovered, rounding, tangentCrest, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, bisect);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, bisect,
+      std::move(cover));
   }
   catch (const std::exception& e)
   {

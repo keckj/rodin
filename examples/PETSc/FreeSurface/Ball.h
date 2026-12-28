@@ -8,6 +8,7 @@
 
 #include "Entry.h"
 #include "BallContact.h"
+#include "Cover.h"
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -385,6 +386,8 @@ namespace FreeSurface
               r(2, s.nodes[i]) += s.area * m_wall * slope * s.shape[i] / 2;
           }
         }
+        if (m_cover)
+          m_coverEnergy = m_cover->stretch(X, Y, r);
         if (!m_contact->apply(X, Y, first, r, m_selfEnergy))
           return {};
         // Freeze the Schur factor and refine the multiplier
@@ -532,6 +535,8 @@ namespace FreeSurface
       std::vector<QuadraticPoint> m_quadratic;
       std::vector<Sample> m_skin;
       std::vector<Tri> m_faces;
+      Optional<Cover> m_cover;
+      Real m_coverEnergy = 0;
   };
 
 }

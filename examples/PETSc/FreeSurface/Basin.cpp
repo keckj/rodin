@@ -249,7 +249,8 @@ namespace FreeSurface
     for (Index i = 0; i < positions.size(); ++i)
       positions[i] = Y.col(i);
     const auto& skin = solid->skin;
-    const Tree tree = boxes(positions, skin, h / 4);
+    const Bridge* film = action == Gap::Touch ? bridge : nullptr;
+    const Tree tree = boxes(positions, skin, film ? std::max(h / 4, film->reach) : h / 4);
     Real peak = 0;
     for (const auto& f : surface)
     {
@@ -260,7 +261,7 @@ namespace FreeSurface
       const Vec up = (a.col(1) - a.col(0)).cross(a.col(2) - a.col(0)).normalized();
       Real deepest = 0;
       Optional<Trace> touch;
-      Real distance = gapTolerance * h;
+      Real distance = film ? film->reach : gapTolerance * h;
       Tensor shift = Tensor::Zero();
       for (auto it = tree.qbegin(bi::intersects(box)); it != tree.qend(); ++it)
       {
@@ -331,6 +332,14 @@ namespace FreeSurface
           continue;
         if (action == Gap::Touch)
         {
+          // A finite bridge acts along the segment joining the witnesses.
+          // Keep the original geometric tolerance on the penetration side.
+          if (film)
+          {
+            if (gap < -gapTolerance * h || !film->admits(t, n, gap))
+              continue;
+            axis = n;
+          }
           if (std::abs(gap) <= distance)
           {
             distance = std::abs(gap);

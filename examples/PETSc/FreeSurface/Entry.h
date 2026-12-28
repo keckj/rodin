@@ -75,6 +75,19 @@ namespace FreeSurface
     Bound
   };
 
+  /// History of compressed material triangles eligible for a short water bridge.
+  struct Bridge
+  {
+    Real reach = 0;
+    UnorderedSet<Tri> wet;
+
+    /// @returns Whether face @p t with normal @p n can pull at separation @p gap.
+    bool admits(const Tri& t, const Vec& n, Real gap) const
+    {
+      return n.x() < 0 && gap <= reach && wet.count(t);
+    }
+  };
+
   /**
    * @brief A tetrahedral water domain with a moving triangulated boundary.
    *
@@ -105,6 +118,7 @@ namespace FreeSurface
     bool minmod = false, tangentCrest = false, recovered = false;
     Real rounding = 1, contraction = 0;
     bool height = true;
+    const Bridge* bridge = nullptr;
 
     /**
      * Add cuts for the material skin from @p X to end along the trial motion
