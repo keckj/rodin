@@ -93,12 +93,17 @@ def silicone(runs):
 
 def convergence(runs):
     rows = []
-    for i in range(1,8):
+    pairs = [(i,"planned",0) for i in range(1,8)]
+    pairs += [(1,"intermediate",0)] + [(i,"smaller_steps",1) for i in range(5,8)]
+    for i,series,first in pairs:
         grid = [runs.get(f"W{i}-m{f}-t{t}-s0-f0-b3-l240-layers",{})
-                for f in (0,1) for t in (0,1)]
+                for f in (0,1) for t in (first,first+1)]
+        if series=="intermediate":
+            grid[2:] = [runs.get(f"W1-middle-t{t}",{}) for t in (0,1)]
         if not all(r.get("event")=="exit" and r["complete_frame"]=="True" for r in grid):
             continue
-        record = dict(case=f"W{i}")
+        record = dict(case=f"W{i}", series=series, large_us=grid[0]["dt_us"],
+                      small_us=grid[1]["dt_us"], coarse_h_R=grid[0]["h_R"], fine_h_R=grid[2]["h_R"])
         ok = True
         for key, suffix in (("exit_m_s","m_s"),("exit_deg","deg"),("exit_vx_m_s","vx_m_s")):
             a,b,c,d = [float(r[key]) for r in grid]

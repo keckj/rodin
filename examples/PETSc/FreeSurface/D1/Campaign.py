@@ -48,13 +48,13 @@ def commands(batch):
                     yield name, ["PETSc_Hurd", root / f"data/q{n}.mesh", height, dt,
                                  80000, wall, root / f"data/q{n}.hex"]
     elif batch in ("grid", "sensitivity", "marginal", "main", "shallow", "replace",
-                   "survey", "audit", "refine", "shear", "walls"):
+                   "survey", "audit", "refine", "shear", "walls", "quarter"):
         program = os.getenv("LYU_BINARY", "PETSc_Lyu")
         series = os.getenv("LYU_SERIES", "columns")
         mode = os.getenv("LYU_MODE", "window")
-        limit = 8 if batch in ("survey", "refine", "shear", "walls") else 5
+        limit = 8 if batch in ("survey", "refine", "shear", "walls", "quarter") else 5
         selected = os.getenv("LYU_CASES", "1234" if batch in ("shear", "walls") else "1234567")
-        for i in range(5 if batch == "marginal" else 1, limit):
+        for i in range(5 if batch in ("marginal","quarter") else 1, limit):
             if str(i) not in selected:
                 continue
             if batch == "shallow" and i != 1:
@@ -66,6 +66,8 @@ def commands(batch):
                 runs = [(0,0,0,0,3), (0,1,0,0,3), (0,0,0,0,4.5)]
             if batch == "refine":
                 runs = [(1,t,0,0,3) for t in (0,1)]
+            if batch == "quarter":
+                runs = [(f,2,0,0,3) for f in (0,1)]
             if batch == "walls":
                 runs = [(0,0,0,0,3)]
                 mode = series = "walls"
