@@ -86,11 +86,16 @@ def commands(batch):
     elif batch=='deepcheck':
         for h,n in [(.075,20),(.05,40),(.0375,40),(.0375,80)]:
             name,args = reference('isotropic',h,n)
-            args[11]='drivenDeep'
-            yield name.replace('isotropic','frozen'),args
+            args[12]='drivenDeep'
+            yield name.replace('isotropic','floor'),args
     elif batch=='frozen':
         for i in range(1,8):
             name,args = shot(i,'base',0,1,'frozen',True)
+            args[4]=args[3]
+            yield name,args
+    elif batch=='pitch':
+        for value in (7.375,7.6875,8.,8.15625,8.3125,8.46875,8.625,8.78125,8.9375,9.25):
+            name,args = angle(value,'base',h=.25,tag='coarse')
             args[4]=args[3]
             yield name,args
     else:

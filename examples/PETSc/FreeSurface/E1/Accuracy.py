@@ -66,17 +66,21 @@ def main():
         row=dict(source='E1',run=path.name,status=status,event='unavailable')
         rows.append(row)
         placement(path,row)
-        if status=='active' or not (path/'history.csv').exists():
+        if status=='active':
             continue
-        row['event']='censored'
-        steel(path,status,row,zones)
+        if (path/'history.csv').exists():
+            row['event']='censored'
+            steel(path,status,row,zones)
+        else:
+            row.update(event='input failure',stop=(path/'log').read_text().strip())
+            print(row['run'],row['event'],row['stop'])
         if row['event']=='driven':
             print(row['run'],*(round(row[k],6) for k in ('mean_B_N','mean_L_N','error_B','error_L',
                  'mixing_sum','volume_residual_m3')),flush=True)
         elif row['event']=='exit':
             print(row['run'],row['event'],*(round(row[k],5) for k in ('exit_m_s','exit_deg','exit_time_s',
                   'exit_vx_m_s','depth_R','mixing_sum')),flush=True)
-        else:
+        elif 'last_time_s' in row:
             print(row['run'],row['stop'][:60],row['last_time_s'],row['last_z_R'],row['last_vz_m_s'],flush=True)
         if '--verify' in sys.argv:
             for file in path.iterdir():

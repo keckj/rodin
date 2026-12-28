@@ -108,8 +108,8 @@ for column,case in enumerate(('2','4')):
         points.append((x+130000*end,126))
         points = points[:-1:4] + points[-1:]
         for (u,v),(s,t) in zip(points,points[1:]):
-            doc.append(f'<line x1="{u:.2f}" y1="{v:.2f}" x2="{s:.2f}" y2="{t:.2f}" '
-                       f'stroke="{color}" stroke-linecap="round" stroke-width="2.7"/>')
+            doc.append(f'<path d="M {u:.2f},{v-1.6:.2f} L {s:.2f},{t-1.6:.2f} '
+                       f'L {s:.2f},{t+1.6:.2f} L {u:.2f},{v+1.6:.2f} Z" fill="{color}"/>')
         doc.append(f'<circle cx="{points[-1][0]:.2f}" cy="126" r="4" fill="{color}"/>')
     text(x,356,'W'+case,19,weight=700)
     zero = x+86
