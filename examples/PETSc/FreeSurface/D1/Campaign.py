@@ -47,18 +47,22 @@ def commands(batch):
                     name = f"S-{height}-n{n}-d{dt}-p{wall}"
                     yield name, ["PETSc_Hurd", root / f"data/q{n}.mesh", height, dt,
                                  80000, wall, root / f"data/q{n}.hex"]
-    elif batch in ("grid", "sensitivity", "marginal"):
+    elif batch in ("grid", "sensitivity", "marginal", "main", "shallow"):
+        program = os.getenv("LYU_BINARY", "PETSc_Lyu")
+        series = os.getenv("LYU_SERIES", "columns")
         for i in (range(5, 8) if batch == "marginal" else range(1, 5)):
+            if batch == "shallow" and i != 1:
+                continue
             runs = [(f,t,0,0,3) for f in (0,1) for t in (0,1)]
             if batch == "grid":
                 runs.pop(0)
-            if batch == "sensitivity":
+            if batch in ("sensitivity", "shallow"):
                 runs = [(0,0,s,.06,3) for s in (-1,0,1)] + [(0,0,0,0,4.5)]
                 if i == 1:
                     runs += [(0,0,s,0,3) for s in (-1,1)]
             for f, t, s, ratio, width in runs:
                 name, args = steel(i,f,t,s,ratio,width,240)
-                yield name+"-window", ["Moving", *args[1:], "window"]
+                yield name+"-"+series, [program, *args[1:], "window"]
     elif batch in ("primary", "threshold"):
         for fine in (0, 1):
             for half in (0, 1):

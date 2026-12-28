@@ -153,8 +153,7 @@ namespace FreeSurface
           xs.insert(xs.begin(), -s);
       }
     }
-    const Real cross = window ? std::min(strip, std::sqrt(2 * layer) + 2 * h) : strip;
-    const auto ys = axis(b.y(), cross),
+    const auto ys = axis(b.y(), strip),
                zs = axis(-a.z(), layer > 0 ? layer : strip, vertical);
     const Index layers = zs.size();
     const Index n = xs.size() * ys.size();
@@ -830,7 +829,18 @@ namespace FreeSurface
     if (audit)
       audit->select(*this, bad);
     if (!bad.empty())
-      remesh(bad);
+    {
+      // The window transfers whole columns. Retain the column topology
+      // after relaxation and backtracking. The determinant and gap tests
+      // above still gate acceptance. Log every missed MMG repair.
+      if (corridor == high.x() && low.x() == -high.x())
+      {
+        std::ofstream("quality.csv", std::ios::app)
+          << interval << ',' << bad.size() << ',' << quality << '\n';
+      }
+      else
+        remesh(bad);
+    }
     if (audit)
       audit->record(*this, "end");
     transfer = kinetic(velocity) - initial;

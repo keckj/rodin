@@ -122,7 +122,10 @@ def reduce():
         command = (path / "command").read_text().split()
         args = command[command.index("-c")+3:]
         status = (path / "code").read_text().strip() if (path / "code").exists() else "active"
-        row = dict(run=path.name, process_status=status)
+        program = Path(command[command.index("-c")+2]).name
+        row = dict(run=path.name, process_status=status, binary=program,
+                   domain="dry" if path.name.startswith("S-") else
+                   ("window" if "window" in args else "strip"))
         if path.name.startswith("W"):
             row.update(measured(int(path.name[1])))
         if not (path / "history.csv").exists() or status == "active":
@@ -140,12 +143,21 @@ def reduce():
             records = [json.loads(line) for line in samples.read_text().splitlines()]
             if records:
                 last = records[-1]
+                pages = sum(sum(s["pages"].values()) for s in records)
+                remote = sum(p for s in records for n,p in s["pages"].items()
+                             if int(n)!=s["node"])
+                rate = last["rate"]
+                if path.name.endswith("-local") or path.name in {f"W{i}-window" for i in range(1,5)}:
+                    # The initial custom binary logger reported steps/s.
+                    rate *= float(args[7])*1.e-6
                 row.update(numa=last["node"], cpu=last["core"], cpu_fraction=last["load"],
-                           sim_s_per_wall_s=last["rate"],
+                           sim_s_per_wall_s=rate, outside_pages=remote, sampled_pages=pages,
+                           cpu_misses=sum(s["core"]!=s["cpu"] for s in records),
                            misplaced_samples=sum(int(s["core"]!=s["cpu"] or
                            any(int(n)!=s["node"] and p for n,p in s["pages"].items()))
                            for s in records), samples=len(records))
         rows.append(row)
+    rows.sort(key=lambda r:(r.get("case",""), r["process_status"]!="0", r["run"]))
     keys = list(dict.fromkeys(k for row in rows for k in row))
     with (archive / "d1-table.csv").open("w") as out:
         writer = csv.DictWriter(out, keys)

@@ -94,7 +94,10 @@ namespace FreeSurface
       if (gap <= tolerance)
         return;
       if (correction + 1 == maxCorrections)
-        Alert::Exception() << "Rigid gap " << gap << " limit " << tolerance << Alert::Raise;
+      {
+        Alert::Exception() << "Rigid gap " << gap << " limit " << tolerance
+                           << Alert::Raise;
+      }
     }
   }
 }

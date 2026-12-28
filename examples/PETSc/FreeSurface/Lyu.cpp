@@ -138,15 +138,17 @@ namespace FreeSurface
         const Real unit = kg * wave / mass;
         const bool window = mode == "window";
         const Real side = window ? h * std::ceil(width / h) : width;
-        Basin pool(h, Vec(-side, 0, -width), Vec(window ? side : length + side, width, width),
-          0, false, window ? side : length, hz, layer);
+        Basin pool(h, Vec(-side, 0, -width),
+          Vec(window ? side : length + side, width, width), 0, false,
+          window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
         Index stride = 0;
         while (stride < reference.size() && reference[stride].x() == -side)
           ++stride;
         Real origin = 0;
         std::ofstream shifts("window.csv");
-        shifts << "step,x_R,water_kg_change,px_Ns_change,pz_Ns_change\n" << std::setprecision(16);
+        shifts << "step,x_R,water_kg_change,px_Ns_change,pz_Ns_change\n"
+               << std::setprecision(16);
         // Keep the original rigid grading and solver on the short control.
         if (mode == "dense")
           pool.corridor = 0;
@@ -203,8 +205,9 @@ namespace FreeSurface
             X.x() -= h;
             origin += h;
             const Vec change = unit * (pool.velocity * pool.mass - momentum);
-            shifts << k << ',' << origin << ',' << kg * (pool.mass.sum() - beforeMass) / mass
-                   << ',' << change.x() << ',' << change.z() << '\n';
+            shifts << k << ',' << origin << ','
+                   << kg * (pool.mass.sum() - beforeMass) / mass << ',' << change.x()
+                   << ',' << change.z() << '\n';
           }
           Field velocity(3, 1);
           velocity.col(0) = U;
@@ -235,12 +238,13 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc != 12 && !(argc == 13 &&
+    if (argc != 12 &&
+      !(argc == 13 &&
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window")))
     {
-      Alert::Exception()
-        << "Expected v angle h hz layer reach width dt_us end_us spin ratio [dense|window]."
-        << Alert::Raise;
+      Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
+                            "ratio [dense|window]."
+                         << Alert::Raise;
     }
     std::array<Real, 11> a;
     for (Index i = 0; i < a.size(); ++i)
@@ -251,9 +255,8 @@ int main(int argc, char** argv)
     }
     if (a[1] >= 90 || a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
-    FreeSurface::Steel::run(
-      a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10],
-      argc == 13 ? StringView(argv[12]) : StringView("strip"));
+    FreeSurface::Steel::run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9],
+      a[10], argc == 13 ? StringView(argv[12]) : StringView("strip"));
   }
   catch (const std::exception& e)
   {
