@@ -59,6 +59,11 @@ PY
     cp build/$P/PETSc_{Hurd,Lyu} .
     ./placement.py ./PETSc_Hurd
     ;;
+  compare)
+    cd "$Q1"
+    shift
+    exec ./placement.py python3 -B Compare.py "$@"
+    ;;
   *)
     cd "$Q1"
     exec python3 -B Campaign.py "$@"
