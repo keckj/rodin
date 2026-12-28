@@ -49,3 +49,7 @@ The water wake continues to evolve after the ball leaves. To test its influence 
 At the change of step, dry.txt contains release time in ns, number of solid nodes and step index, followed by one line per node of position, velocity and lumped mass in solver units. The solid can be checked independently from this state. For zero contact force its only external acceleration is gravity.
 
 For a reproducible check use a true-volume N8 half ball in two new directories. Pass the same mesh path followed by `skip .20 25 30000 21.32 0 2.0829304889566185 6 12.5 -1 1 0 0 31.9 off --rim .20` to PETSc_Entry. Append `--flight` in the second directory. Run `python3 Flight.py fixed flight` with these directory names. Repeat at 12.5 µs. The test compares every accepted state before the change, all contact impulses, every common dry centre, solid energy, and solid nodes at 1 ms intervals through 30 ms. The two water histories may differ after the step change.
+
+## Results
+
+The [water and exit comparisons](rim/q8-final.md) give the measured change in rear height and late braking. See the [free-shot tables and launch arguments](rim/q8-v2.md) for the matched V2, A and B calculations, the deeper starting mesh and the limits of the finer runs.
