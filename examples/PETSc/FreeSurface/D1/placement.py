@@ -11,6 +11,18 @@ def expand(spec):
 
 def slots():
     allowed = open('/proc/self/status').read().split('Mems_allowed_list:')[1].split()[0]
+    reserved = set()
+    if os.environ.get("OAR_JOB_ID") == "2134940":
+        # Avoid every sibling of cores bound by other workers in this job.
+        cpus = os.sched_getaffinity(0)
+        for task in Path("/proc").glob("[0-9]*/task/[0-9]*"):
+            try:
+                if task.stat().st_uid == os.getuid():
+                    mask = os.sched_getaffinity(int(task.name))
+                    if mask < cpus and not str((task / "cwd").resolve()).startswith(os.environ["Q1"] + "/"):
+                        reserved.update(mask)
+            except OSError:
+                continue
     groups = []
     for node in expand(allowed):
         cores = {}
@@ -18,6 +30,8 @@ def slots():
         for cpu in expand((root / f'node/node{node}/cpulist').read_text()):
             if cpu in os.sched_getaffinity(0):
                 key = (root / f'cpu/cpu{cpu}/topology/thread_siblings_list').read_text()
+                if not reserved.isdisjoint(expand(key)):
+                    continue
                 cores.setdefault(key, cpu)
         if cores:
             groups.append([(node, cpu) for cpu in cores.values()])

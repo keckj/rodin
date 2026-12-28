@@ -1,10 +1,12 @@
 #!/bin/bash
 # Distributed under the Boost Software License, Version 1.0.
 set -eo pipefail
-test "${OAR_JOB_ID:-}" = 2134948
+case "${OAR_JOB_ID:-}:$(hostname -s)" in 2134948:kraken-c58|2134948:kraken-c4|2134948:kraken-c10|2134948:kraken-c11|2134940:kraken-c1) ;; *) exit 1 ;; esac
 test "$PWD" = /hoyt/keckj/splash-datasets
 export Q1=/tmp/$USER-splash-datasets-$OAR_JOB_ID
 export D1_STORE=$PWD/d1
+export D1_BUILD=$D1_STORE/$(hostname -s)
+mkdir -p "$D1_BUILD/logs"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 P=examples/PETSc/FreeSurface
 mkdir -p "$Q1"/{src,data,build,runs} "$D1_STORE"/{logs,runs}
@@ -38,7 +40,7 @@ print(min(len(slots()),max(1,mem//(4*1024**2))))
 PY
 )
     echo "Build concurrency $SLOT_LIMIT"
-    trap 'cp -f configure.log compile.log "$D1_STORE/logs/"' EXIT
+    trap 'cp -f configure.log compile.log "$D1_BUILD/logs/"' EXIT
     touch compile.log
     cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
       -DCMAKE_CXX_FLAGS=-march=native -DRODIN_INSTALL_RESOURCES=OFF \
@@ -55,7 +57,7 @@ PY
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do tail -1 compile.log | cut -c1-160; sleep 10; done
     wait "$pid" || { grep -E "error:|Error|undefined reference" compile.log | head -15 | cut -c1-260; exit 1; }
-    cp build/$P/PETSc_{Hurd,Lyu} "$D1_STORE/"
+    cp build/$P/PETSc_{Hurd,Lyu} "$D1_BUILD/"
     cp build/$P/PETSc_{Hurd,Lyu} .
     ./placement.py ./PETSc_Hurd
     ;;
