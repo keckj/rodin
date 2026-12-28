@@ -52,8 +52,8 @@ def commands(batch):
         program = os.getenv("LYU_BINARY", "PETSc_Lyu")
         series = os.getenv("LYU_SERIES", "columns")
         mode = os.getenv("LYU_MODE", "window")
-        limit = 8 if batch in ("survey", "refine") else 5
-        selected = os.getenv("LYU_CASES", "1234567")
+        limit = 8 if batch in ("survey", "refine", "shear", "walls") else 5
+        selected = os.getenv("LYU_CASES", "1234" if batch in ("shear", "walls") else "1234567")
         for i in range(5 if batch == "marginal" else 1, limit):
             if str(i) not in selected:
                 continue
