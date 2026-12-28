@@ -166,9 +166,12 @@ namespace FreeSurface
     bool tangentialRepair =
       false; ///< Restrict surface quality corrections to tangents.
     Real waterViscosity = viscosity, surfaceTension = tension;
-    bool quadraticDiffusion = false; ///< Limit diffusion with the squared gradient defect.
+    bool quadraticDiffusion =
+      false; ///< Limit diffusion with the squared gradient defect.
     bool surfaceRepair = false; ///< Use the current water tangent in quality sweeps.
     bool followFront = false; ///< Concentrate mobile columns ahead of the pole.
+    bool movingRetreat = false; ///< Backtrack mesh motion relative to the moving ball.
+    Vec travel = Vec::Zero(); ///< Accepted rigid translation over the current interval.
 
     friend class Steel;
 

@@ -164,6 +164,9 @@ def details(path, a, row, end, zones):
     re = 2*R*speed/1.e-6
     cf = .075/(math.log10(re)-2)**2
     q = 500*speed**2
+    air_Re = 2*R*speed/1.5e-5
+    unit_drag = .5*1.2*speed**2*np.pi*R**2
+    spin_cf = .075/(math.log10(2*re)-2)**2
     row.update(required_force_N=dB/end, delta_B_mNs=1e3*dB,
                target_tilt_deg=math.degrees(math.atan2(row['inferred_brake_Ns'],observed_lift)),
                tilt_deg=math.degrees(math.atan2(row['brake_Ns'],row['lift_Ns'])),
@@ -171,6 +174,10 @@ def details(path, a, row, end, zones):
                shear_over_normal=dB/row['sum_normal_Ns'], Re=re, ITTC_cf=cf,
                ITTC_loaded_mNs=1e3*cf*q*area_time, ITTC_full_mNs=1e3*cf*q*4*np.pi*R**2*end,
                capillary_mNs=1e3*.072*2*np.pi*R*end, needed_line_m=dB/(.072*end),
+               air_Re=air_Re,air_unit_cd_mNs=unit_drag*end*1e3,
+               air_needed_cd=dB/(unit_drag*end),
+               spin_unit_ITTC_loaded_mNs=1e3*spin_cf*4*q*area_time,
+               shear_cap_mNs=1e3*.06*row['sum_normal_Ns'],
                vx_before=np.interp(end-.0001,a.time,a.vx)-row['exit_vx_m_s'],
                vx_after=np.interp(end+.0001,a.time,a.vx)-row['exit_vx_m_s'],
                one_frame_shift_mm=row['vx_error_m_s']*.1,
@@ -208,7 +215,7 @@ def main():
     rows, zones, frames = [], [], []
     for source, folder in [('D1','saved'), ('E1','runs')]:
         for path in sorted(Path(folder).iterdir()):
-            if path.name.startswith('N_'):
+            if path.name.startswith(('N_', 'S_')):
                 continue
             if not (path/'command').exists():
                 continue

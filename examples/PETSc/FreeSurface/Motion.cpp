@@ -471,8 +471,10 @@ namespace FreeSurface
     {
       fan.resize(n);
       for (const auto& f : surface)
+      {
         for (Index i = 0; i < 3; ++i)
           fan[f[i]].push_back({f[(i + 1) % 3], f[(i + 2) % 3]});
+      }
     }
     const auto relax = [&]() {
       for (Index pass = 0; pass < passes; ++pass)
@@ -561,12 +563,38 @@ namespace FreeSurface
     // achieved displacement, including this change of mesh velocity.
     Index backtracks = 0;
     IndexSet protect;
+    // At a descending front, restoring a vertex to its previous
+    // position can put it inside the advanced sphere. Rigidly carry
+    // the near field and taper that translation to zero at the walls.
+    // This changes only the fallback geometry. The actual displacement
+    // still enters the conservative mass flux.
+    Points carried;
+    const auto anchor = [&]() -> const Points& {
+      if (!movingRetreat || solid || !obstacle)
+        return start;
+      if (carried.empty())
+      {
+        carried = start;
+        const Vec centre = *obstacle - travel;
+        for (Index i = 0; i < n; ++i)
+        {
+          const Real d = (start[i] - centre).norm();
+          const Real s = std::clamp(2.5 - d, Real(0), Real(1));
+          for (Index j = 0; j < 3; ++j)
+          {
+            if (!fixed(i, j))
+              carried[i][j] += s * s * (3 - 2 * s) * travel[j];
+          }
+        }
+      }
+      return carried;
+    };
     const auto retreat = [&](IndexSet cut) {
       constexpr Index limit = 24; // Bisections of a displacement.
       for (Index j = 0; j < limit; ++j)
       {
         // A positive determinant alone cannot prevent remote parts of
-        // a sheet meeting. Keep the affected triangles at their previous
+        // a sheet meeting. Keep the affected triangles at the fallback
         // positions for this step, including during moment correction.
         protect.insert(cut.begin(), cut.end());
         for (const auto& t : wet)
@@ -581,8 +609,9 @@ namespace FreeSurface
         if (cut.empty())
           break;
         ++backtracks;
+        const auto& base = anchor();
         for (Index i : cut)
-          x[i] = protect.count(i) ? start[i] : Vec((start[i] + x[i]) / 2);
+          x[i] = protect.count(i) ? base[i] : Vec((base[i] + x[i]) / 2);
         cut = crossings();
       }
     };
@@ -602,6 +631,29 @@ namespace FreeSurface
     constexpr Real tolerance = 5.e-12; // Mass and first moments in scaled units.
     for (Index pass = 0;; ++pass)
     {
+      if (movingRetreat && obstacle && !solid)
+      {
+        // Projecting an overlap after moment correction can invalidate
+        // the adjacent cell. Approach the carried mesh from the trial
+        // side until the recovered star has positive volume again.
+        const auto inverted = [&](const Tet& t) {
+          return !(edges(x, t).determinant() > 0);
+        };
+        if (std::ranges::any_of(wet, inverted))
+        {
+          retreat(crossings());
+          if (std::ranges::any_of(wet, inverted))
+          {
+            const auto& base = anchor();
+            for (Index k = 0; k < 24 && std::ranges::any_of(wet, inverted); ++k)
+            {
+              for (Index i = 0; i < n; ++i)
+                x[i] = (base[i] + x[i]) / 2;
+              ++backtracks;
+            }
+          }
+        }
+      }
       measure();
       Four error;
       // Accumulate the change directly. In a long tank a single ulp

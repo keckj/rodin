@@ -58,6 +58,41 @@ def commands(batch):
             name,args = angle(float(value),'base',tag='iso')
             args[4] = args[3]
             yield name,args
+    elif batch=='fallback':
+        for label in ('carry','graded','guarded','preserve'):
+            yield reference(label,.075,20)
+            yield reference(label,.05,40)
+            yield shot(7,label,0,1,'fallback',True)
+            yield shot(7,label,0,0,'fallback',True)
+        for h,n in [(.075,20),(.05,40),(.0375,40)]:
+            name,args = reference('carry',h,n)
+            args[4]=args[3]
+            yield name.replace('carry','equalcarry'),args
+        for t in (0,1,2):
+            name,args = shot(7,'carry',0,t,'iso',True)
+            args[4]=args[3]
+            yield name,args
+    elif batch=='resolve':
+        for dt,tag,angles in [(1.5,'iso',[7.53125,7.6875,7.84375,8.15625,8.3125,8.46875,8.78125,8.9375]),
+                              (.75,'short',[7.375,7.6875,8,8.15625,8.3125,8.46875,8.625,8.9375])]:
+            for value in angles:
+                name,args = angle(float(value),'base',dt=dt,tag=tag)
+                args[4]=args[3]
+                yield name,args
+    elif batch=='startup':
+        for h in (.05,.0375):
+            for label in ('base','isotropic'):
+                yield reference(label,h,80)
+    elif batch=='deepcheck':
+        for h,n in [(.075,20),(.05,40),(.0375,40),(.0375,80)]:
+            name,args = reference('isotropic',h,n)
+            args[11]='drivenDeep'
+            yield name.replace('isotropic','frozen'),args
+    elif batch=='frozen':
+        for i in range(1,8):
+            name,args = shot(i,'base',0,1,'frozen',True)
+            args[4]=args[3]
+            yield name,args
     else:
         raise ValueError(batch)
 

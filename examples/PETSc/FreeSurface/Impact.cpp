@@ -574,6 +574,8 @@ namespace FreeSurface
     {
       centre.y() = 0;
       pool.obstacle = centre + step * U;
+      if (pool.movingRetreat)
+        pool.travel = step * U;
     }
     // Discrete work on the two bodies. The velocity projection is a
     // backward Euler impulse, unlike the midpoint material substeps.

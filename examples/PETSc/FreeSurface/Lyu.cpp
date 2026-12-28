@@ -17,6 +17,8 @@
  * Use layers to relax interior drift on the same time scale. Use walls
  * for that case with zero velocity on the outer side and bottom.
  * The driven mode prescribes constant velocity on the layers mesh.
+ * Plunge allows one full frame of descent after the top crosses
+ * still water. Use drivenDeep to check its increased floor clearance.
  * A diagnostic keyword changes a single water treatment. For replay,
  * append a text file of step number and mean x and z speeds in m/s.
  */
@@ -210,14 +212,14 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        const bool driven = mode == "driven" || motion;
+        const bool driven = mode == "driven" || mode == "drivenDeep" || motion;
         Vec prescribed = initial;
         const Real acceleration = driven ? 0 : gravity;
         if (driven && (friction != 0 || spin != 0))
           Alert::Exception() << "Prescribed translation requires slip." << Alert::Raise;
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
-        const bool plunge = mode == "plunge";
+        const bool plunge = mode == "plunge" || mode == "drivenDeep";
         const Real floor = plunge ? std::max(width, Real(4.5)) : width;
         Basin pool(h, Vec(-side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
@@ -247,16 +249,20 @@ namespace FreeSurface
         Real buffer = standardBuffer;
         // Single changes for the paired free and prescribed load tests.
         if (diagnostic == "smooth" || diagnostic == "interface" ||
-          diagnostic == "focus" || diagnostic == "combined")
+          diagnostic == "focus" || diagnostic == "combined" || diagnostic == "carry" ||
+          diagnostic == "guarded" || diagnostic == "graded" || diagnostic == "preserve")
         {
-          if (diagnostic == "smooth" || diagnostic == "combined")
+          const bool all = diagnostic == "combined" || diagnostic == "guarded";
+          pool.movingRetreat = diagnostic == "carry" || diagnostic == "guarded" ||
+            diagnostic == "graded" || diagnostic == "preserve";
+          if (diagnostic == "smooth" || all)
           {
             pool.flux = 1;
             pool.recovered = pool.quadraticDiffusion = true;
           }
-          if (diagnostic == "interface" || diagnostic == "combined")
+          if (diagnostic == "interface" || all || diagnostic == "preserve")
             pool.surfaceRepair = pool.tangentCrest = true;
-          pool.followFront = diagnostic == "focus" || diagnostic == "combined";
+          pool.followFront = diagnostic == "focus" || all || diagnostic == "graded";
         }
         else if (diagnostic == "sharp")
           pool.rounding = 0;
@@ -425,12 +431,14 @@ int main(int argc, char** argv)
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
-          StringView(argv[12]) == "plunge" || StringView(argv[12]) == "driven")))
+          StringView(argv[12]) == "plunge" || StringView(argv[12]) == "drivenDeep" ||
+          StringView(argv[12]) == "driven")))
     {
-      Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window|ale|guard|layers|walls|plunge|driven|replay] "
-                            "[diagnostic] [path]."
-                         << Alert::Raise;
+      Alert::Exception()
+        << "Expected v angle h hz layer reach width dt_us end_us spin "
+           "ratio [dense|window|ale|guard|layers|walls|plunge|driven|drivenDeep|replay] "
+           "[diagnostic] [path]."
+        << Alert::Raise;
     }
     std::array<Real, 11> a;
     for (Index i = 0; i < a.size(); ++i)

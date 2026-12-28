@@ -71,6 +71,15 @@ PY
     shift
     exec python3 -B Advance.py "$@"
     ;;
+  soft)
+    cd "$Q1"
+    exec python3 -B Soft.py "$@"
+    ;;
+  score)
+    cd "$Q1"
+    ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Soft.py score
+    cp out/e1-soft.csv "$D1_STORE/"
+    ;;
   accuracy)
     cd "$Q1"
     shift
@@ -85,6 +94,13 @@ PY
     while kill -0 "$pid" 2>/dev/null; do tail -1 regression.log; sleep 10; done
     cp regression.log "$D1_STORE/logs/"
     wait "$pid" || { tail -30 regression.log; exit 1; }
+    cp "build/$P/PETSc_Entry" PETSc_Soft
+    cp PETSc_Soft "$D1_STORE/"
+    mkdir -p mesh
+    if test ! -f mesh/ball4h.mesh; then
+      (cd mesh && "$Q1"/placement.py env -u LD_LIBRARY_PATH python3 -B ../SoftMesh.py)
+    fi
+    cp -r mesh "$D1_STORE/"
     for shape in plate sphere ring; do
       for mode in sealed bound; do
         dir=$Q1/withdrawal-$shape-$mode
