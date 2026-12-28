@@ -4,6 +4,7 @@
  */
 
 #include "Impact.h"
+#include "WetPatch.h"
 
 namespace FreeSurface
 {
@@ -14,8 +15,10 @@ namespace FreeSurface
    * the elastic solve. Resolve all multipliers by coordinate descent.
    * Use a fresh full pressure solution for the actual gap residual.
    */
-  void Impact::rigidContact(const Vec& velocity, Real inverse, Vector& p, Vector& lambda)
+  void Impact::rigidContact(
+    const Vec& velocity, Real inverse, Vector& p, Vector& lambda, const WetPatch* patch)
   {
+    const Index opening = patch ? patch->size() : 0;
     const auto& cuts = m_pool.trace;
     const Index n = m_pool.x.size(), m = cuts.size(), old = lambda.size();
     lambda.conservativeResize(m);
@@ -78,7 +81,13 @@ namespace FreeSurface
     const auto error = [&](const Vector& r) -> Real {
       Real e = 0;
       for (Index i = 0; i < m; ++i)
-        e = std::max(e, lambda[i] > 0 ? std::abs(r[i]) : -r[i]);
+      {
+        const Real lower = i < opening ? patch->lower(i) : 0;
+        if (i < opening && lambda[i] == 0)
+          e = std::max(e, r[i]);
+        else
+          e = std::max(e, lambda[i] > lower ? std::abs(r[i]) : -r[i]);
+      }
       return e;
     };
     // Same physical acceptance criterion as the dense rigid solve.
@@ -92,7 +101,8 @@ namespace FreeSurface
         for (Index i = 0; i < m; ++i)
         {
           const Real r = (b[i] + mobility.col(i).dot(lambda)) / mobility(i, i);
-          lambda[i] = std::max(Real(0), lambda[i] - r);
+          lambda[i] = i < opening ? std::clamp(lambda[i] - r, patch->lower(i), Real(0))
+                                  : std::max(Real(0), lambda[i] - r);
         }
         // Leave half the allowed residual for nonlocal pressure feedback.
         if (error(b + mobility * lambda) <= tolerance / 2)

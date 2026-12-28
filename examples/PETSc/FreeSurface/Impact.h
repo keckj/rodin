@@ -63,7 +63,8 @@ namespace FreeSurface
       Eigen::ConjugateGradient<Sparse, Eigen::Lower | Eigen::Upper> m_cg;
       bool m_iterative = false;
       Vector pressure(const Vector& rhs) const;
-      void rigidContact(const Vec& velocity, Real inverse, Vector& p, Vector& lambda);
+      void rigidContact(const Vec& velocity, Real inverse, Vector& p, Vector& lambda,
+        const WetPatch* patch);
       Optional<Vec> project(
         Vec centre, Field& V, Real inverse, bool cavity, WetPatch* patch);
   };

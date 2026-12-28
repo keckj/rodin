@@ -163,6 +163,9 @@ namespace FreeSurface
     Real subscale = 1; ///< Weight of pressure-gradient variance and its mass flux.
     Real rigidCut = 1.e-4; ///< Add rigid supporting planes beyond this fraction of h.
     Index rigidStations = stations; ///< Interior and endpoint samples per rigid step.
+    bool tangentialRepair =
+      false; ///< Restrict surface quality corrections to tangents.
+    Real waterViscosity = viscosity, surfaceTension = tension;
 
     friend class Steel;
 

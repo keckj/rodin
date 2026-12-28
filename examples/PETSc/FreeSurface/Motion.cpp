@@ -491,7 +491,7 @@ namespace FreeSurface
                 axis.normalize();
                 // Allow normal relaxation on an unresolved surface star
                 // only after the tangential sweeps have stalled.
-                if (pass < 8)
+                if (pass < 8 || tangentialRepair)
                   B.col(i) -= axis * axis.dot(B.col(i));
               }
             }
@@ -875,7 +875,7 @@ namespace FreeSurface
            << ',' << cap * unit << ','
            << (balanced - kinetic(velocity) - contraction + cap) * unit << ','
            << (contraction - cap) * unit << ',' << -transfer * unit << ','
-           << crestArea * tension * unit << ','
+           << crestArea * surfaceTension * unit << ','
            << crest.colwise().norm().maxCoeff() * radius << ',' << crests << ','
            << backtracks << ',' << retries << std::endl;
   }

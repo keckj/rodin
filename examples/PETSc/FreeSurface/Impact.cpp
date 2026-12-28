@@ -64,10 +64,10 @@ namespace FreeSurface
       {
         const Index i = f[(j + 1) % 3], k = f[(j + 2) % 3];
         G.col(j) = N.cross(x[k] - x[i]) / N.squaredNorm();
-        load.col(f[j]) -= tension * dt * a * G.col(j);
+        load.col(f[j]) -= pool.surfaceTension * dt * a * G.col(j);
         std::array<Index, 2> edge{std::min(i, k), std::max(i, k)};
         if (!boundary.erase(edge))
-          boundary.emplace(edge, -tension * dt * a * G.col(j));
+          boundary.emplace(edge, -pool.surfaceTension * dt * a * G.col(j));
       }
       for (Index i = 0; i < 3; ++i)
       {
@@ -82,7 +82,7 @@ namespace FreeSurface
     }
     Sparse T(n, n);
     T.setFromTriplets(surface.begin(), surface.end());
-    Sparse K = dt * viscosity * L + (dt * dt * tension) * T;
+    Sparse K = dt * pool.waterViscosity * L + (dt * dt * pool.surfaceTension) * T;
     // Explicit viscosity and capillarity on the moving mesh.
     m_predictor =
       pool.velocity + (load - pool.velocity * K) * mass.cwiseInverse().asDiagonal();
@@ -140,8 +140,10 @@ namespace FreeSurface
   {
     if (suction != Suction::Off)
     {
-      if (!m_pool.solid || cavity)
-        Alert::Exception() << "Missing material surface." << Alert::Raise;
+      if (cavity)
+        Alert::Exception() << "Missing contact surface." << Alert::Raise;
+      if (!m_pool.solid)
+        m_pool.obstacle = centre;
       WetPatch patch(m_pool, start, step, suction);
       while (true)
       {
@@ -222,6 +224,8 @@ namespace FreeSurface
             u(k, i) = 0;
         }
       }
+      if (!pass && opening)
+        patch->seed();
       if (elastic)
       {
         const auto begin = std::chrono::steady_clock::now();
@@ -256,8 +260,6 @@ namespace FreeSurface
         U.y() = 0;
         pool.sweep(u, step, centre, U);
       }
-      if (!pass && opening)
-        patch->seed();
       if (trace.size() == old)
       {
         mismatch = 0;
@@ -294,7 +296,7 @@ namespace FreeSurface
       // Pressure response to each touched velocity degree of freedom.
       if (pool.corridor > 0 && !elastic)
       {
-        rigidContact(V.col(0), inverse, p, lambda);
+        rigidContact(V.col(0), inverse, p, lambda, patch);
         continue;
       }
       // Shared vertices and incremental contact planes reuse these solves.

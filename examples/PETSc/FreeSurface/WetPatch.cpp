@@ -18,7 +18,10 @@ namespace FreeSurface
     constexpr Real limit = 99000 / shear; // Atmospheric minus vapour pressure at 20 C.
     const auto& x = pool.x;
     pool.trace.clear();
-    pool.mortar(x, x, start, 1, Basin::Gap::Touch);
+    if (pool.solid)
+      pool.mortar(x, x, start, 1, Basin::Gap::Touch);
+    else
+      pool.check(x, Basin::Gap::Touch);
     for (const Trace& a : pool.trace)
     {
       const auto& f = a.water;

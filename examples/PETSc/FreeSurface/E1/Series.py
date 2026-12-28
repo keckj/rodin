@@ -39,6 +39,25 @@ def commands(batch):
             for i in (2, 4):
                 yield shot(label, i)
             yield driven(label, .075, 20)
+    elif batch == "opening":
+        for label in ('stock', 'sealed', 'bound', 'outlet', 'repair', 'capillary', 'inviscid'):
+            for name,args in [shot(label, 2), shot(label, 4), driven(label, .075, 20)]:
+                args[0] = "PETSc_Opening"
+                if label == "stock":
+                    args[-1] = "base"
+                yield name, args
+    elif batch == "follow":
+        # Compare tangential quality repair separately at smaller step
+        # and finer pitch. D1 has both controls. Retry thin W4 at half step.
+        for i in (2, 4):
+            for f, t in [(0, 1), (1, 0)]:
+                name, args = shot("repair", i, f, t)
+                args[0] = "PETSc_Opening"
+                yield name, args
+        name, args = driven("repair", .05, 20)
+        args[0] = "PETSc_Opening"
+        yield name, args
+        yield shot('thin', 4, 0, 1)
     elif batch == "repeat":
         for label in sys.argv[2:]:
             yield driven(label, .05, 20)

@@ -172,6 +172,11 @@ namespace FreeSurface
       const Vec r = -z * w;
       const Real depth = 1 - r.norm();
       peak = std::max(peak, depth);
+      if (action == Gap::Touch && std::abs(depth) <= gapTolerance * h)
+      {
+        // Opening is measured relative to the current touching plane.
+        trace.push_back({f, {0, 0, 0}, -w.tail<3>(), Vec::UnitX(), r.normalized(), 0});
+      }
       if (action == Gap::Record && depth >= -h)
       {
         leaks << interval << ',' << f[0] << ',' << f[1] << ',' << f[2] << ",-1,"

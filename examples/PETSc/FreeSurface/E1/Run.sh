@@ -51,13 +51,31 @@ PY
   rebuild)
     rsync -a src/$P/ "$Q1/src/$P/"
     cd "$Q1"
+    touch rebuild.log
     cmake --build build --target PETSc_Lyu -j "$(./placement.py)" > rebuild.log 2>&1 &
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do tail -1 rebuild.log; sleep 6; done
     cp rebuild.log "$D1_STORE/logs/"
     wait "$pid" || { tail -30 rebuild.log; exit 1; }
-    cp build/$P/PETSc_Lyu .
-    cp PETSc_Lyu "$D1_STORE/"
+    cp build/$P/PETSc_Lyu PETSc_Opening
+    cp PETSc_Opening "$D1_STORE/"
+    ;;
+  regression)
+    cd "$Q1"
+    touch regression.log
+    cmake --build build --target PETSc_Withdrawal PETSc_Entry PETSc_Replay -j "$(./placement.py)" > regression.log 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do tail -1 regression.log; sleep 10; done
+    cp regression.log "$D1_STORE/logs/"
+    wait "$pid" || { tail -30 regression.log; exit 1; }
+    for shape in plate sphere ring; do
+      for mode in sealed bound; do
+        dir=$Q1/withdrawal-$shape-$mode
+        mkdir -p "$dir"
+        (cd "$dir" && "$Q1"/placement.py "$Q1/build/$P/PETSc_Withdrawal" "$shape" "$mode" | tee result)
+        cp -r "$dir" "$D1_STORE/"
+      done
+    done
     ;;
   save)
     cd "$Q1"
@@ -67,6 +85,11 @@ PY
       cp -r "$dir" saved/
     done
     head -2 saved/W2-m1-t1-*/{cuts,history,transfer,projection,window}.csv
+    ;;
+  recover)
+    cd "$Q1"
+    shift
+    exec ./placement.py python3 -B Recover.py "$@"
     ;;
   reduce)
     cd "$Q1"

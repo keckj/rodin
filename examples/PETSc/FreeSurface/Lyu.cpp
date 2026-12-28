@@ -161,12 +161,11 @@ namespace FreeSurface
      * and speeds as columns leave the mesh.
      * Append a column of still water. Account for exported water separately.
      */
-    static Real translate(
-      Basin& pool, const Points& reference, Index stride, Real centre, bool repair)
+    static Real translate(Basin& pool, const Points& reference, Index stride,
+      Real centre, bool repair, Real buffer)
     {
       if (pool.fits || reference.size() != pool.x.size())
         Alert::Exception() << "Window lost column connectivity." << Alert::Raise;
-      constexpr Real buffer = 1.5; // Radii at the rear wall.
       Real nearest = pool.high.x();
       for (Index i = 0; i < reference.size(); ++i)
       {
@@ -238,6 +237,10 @@ namespace FreeSurface
         if (mode == "dense")
           pool.corridor = 0;
         pool.height = false;
+        Suction suction = Suction::Off;
+        // Shorten the outgoing taper at fixed walls for a clearance check.
+        constexpr Real standardBuffer = 1.5; // Radii at the rear wall.
+        Real buffer = standardBuffer;
         // Single changes for the paired free and prescribed load tests.
         if (diagnostic == "sharp")
           pool.rounding = 0;
@@ -262,6 +265,20 @@ namespace FreeSurface
           pool.rigidCut /= 4;
         else if (diagnostic == "sweep")
           pool.rigidStations *= 2;
+        else if (diagnostic == "outlet")
+          buffer /= 2;
+        else if (diagnostic == "repair")
+          pool.tangentialRepair = true;
+        else if (diagnostic == "inviscid")
+          pool.waterViscosity = 0;
+        else if (diagnostic == "capillary")
+          pool.surfaceTension = 0;
+        else if (diagnostic == "sealed" || diagnostic == "bound")
+        {
+          if (friction != 0)
+            Alert::Exception() << "Use slip for the opening check." << Alert::Raise;
+          suction = diagnostic == "sealed" ? Suction::Sealed : Suction::Bound;
+        }
         else if (diagnostic != "base")
           Alert::Exception() << "Unknown water diagnostic." << Alert::Raise;
         Vec impulse = Vec::Zero(), drag = Vec::Zero();
@@ -314,7 +331,7 @@ namespace FreeSurface
             const Real beforeMass = pool.mass.sum();
             const Vec momentum = pool.velocity * pool.mass;
             const Real nearest =
-              translate(pool, reference, stride, X.x(), mode != "window");
+              translate(pool, reference, stride, X.x(), mode != "window", buffer);
             X.x() -= h;
             origin += h;
             const Vec change = unit * (pool.velocity * pool.mass - momentum);
@@ -330,7 +347,7 @@ namespace FreeSurface
             before = pool.surface;
           Impact water(pool, dt);
           water.reactions = &loads;
-          impulse += water.solve(X, velocity, driven ? 0 : 1 / mass, false);
+          impulse += water.solve(X, velocity, driven ? 0 : 1 / mass, false, suction);
           if (pool.stick)
           {
             // The final momentum correction in the ALE transfer redistributes
