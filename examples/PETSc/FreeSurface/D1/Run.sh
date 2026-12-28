@@ -16,6 +16,19 @@ chmod +x "$Q1/placement.py"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 ulimit -c 0
 case "$1" in
+  rebuild)
+    version=$2
+    shift 2
+    for file in "$@"; do cp "src/$P/$file" "$Q1/src/$P/"; done
+    cd "$Q1"
+    cmake --build build --target PETSc_Lyu -j 8 > "$version.log" 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do tail -1 "$version.log"; sleep 6; done
+    cp "$version.log" "$D1_BUILD/logs/"
+    wait "$pid" || { tail -22 "$version.log";exit 1; }
+    cp "build/$P/PETSc_Lyu" "$version"
+    cp "$version" "$D1_BUILD/"
+    ;;
   build)
     hostname
     grep allowed_list /proc/self/status

@@ -10,11 +10,9 @@ namespace FreeSurface
   /**
    * Solve the rigid projection on long strips without storing the dense
    * response of the entire tank to every touched degree of freedom.
-   * Keep the pressure increment as a variable. Its diagonal block is the
-   * usual stabilized pressure matrix. For fixed pressure, coordinate descent
-   * on the contact rows only couples nearby cuts and the two translations.
-   * Accelerate by CG on the current positive set. Always recheck contact
-   * with a fresh global pressure solve before accepting the result.
+   * Restrict only the derivative to the adjacent pressure nodes, as in
+   * the elastic solve. Resolve all multipliers by coordinate descent.
+   * Use a fresh full pressure solution for the actual gap residual.
    */
   void Impact::rigidContact(const Vec& velocity, Real inverse, Vector& p, Vector& lambda)
   {
@@ -50,11 +48,22 @@ namespace FreeSurface
     B.setFromTriplets(coupling.begin(), coupling.end());
     C.setFromTriplets(stencil.begin(), stencil.end());
     const Sparse H = C.transpose() * C;
-    const Vector diag = H.diagonal() + inverse * axes.colwise().squaredNorm().transpose();
-    const Vector scale = m_system.diagonal().cwiseInverse();
-    const auto apply = [&](const Vector& v) -> Vector {
-      return H * v + inverse * axes.transpose() * (axes * v);
-    };
+    // Include the complete pressure support of each contact row.
+    IndexMap<Index> image;
+    for (const auto& entry : coupling)
+      image.try_emplace(entry.row(), image.size());
+    std::vector<Math::SparseTriplet<Real>> entries;
+    for (const auto& [i, j] : image)
+      entries.emplace_back(i, j, 1);
+    Sparse R(n, image.size());
+    R.setFromTriplets(entries.begin(), entries.end());
+    Eigen::SimplicialLDLT<Sparse> local(R.transpose() * m_system * R);
+    if (local.info() != Eigen::Success)
+      Alert::Exception() << "Invalid rigid pressure restriction." << Alert::Raise;
+    const Sparse D = R.transpose() * B;
+    const Field K = D.transpose() * local.solve(Field(D));
+    const Field A = Field(H) + inverse * axes.transpose() * axes;
+    const Field mobility = A - K;
     const auto error = [&](const Vector& r) -> Real {
       Real e = 0;
       for (Index i = 0; i < m; ++i)
@@ -63,71 +72,29 @@ namespace FreeSurface
     };
     // Same physical acceptance criterion as the dense rigid solve.
     const Real tolerance = 1.e-5 * m_pool.h / step;
-    constexpr Index maxSweeps = 20000, batch = 8, krylov = 48;
-    Vector delta = p - m_pressure;
-    const Vector base = offset + B.transpose() * m_pressure;
-    for (Index sweep = 0; sweep < maxSweeps; sweep += batch)
+    constexpr Index maxSweeps = 20000, maxCorrections = 72;
+    for (Index correction = 0; correction < maxCorrections; ++correction)
     {
-      Vector gap = base + B.transpose() * delta + apply(lambda);
-      for (Index j = 0; j < batch; ++j)
+      const Vector b = offset + B.transpose() * p + K * lambda;
+      for (Index sweep = 0; sweep < maxSweeps; ++sweep)
       {
-        Vec shift = Vec::Zero();
         for (Index i = 0; i < m; ++i)
         {
-          const Real r = gap[i] + shift.x() * axes(0, i) + shift.z() * axes(1, i);
-          const Real next = std::max(Real(0), lambda[i] - r / diag[i]);
-          const Real diff = next - lambda[i];
-          if (diff == 0)
-            continue;
-          lambda[i] = next;
-          for (Sparse::InnerIterator f(H, i); f; ++f)
-            gap[f.row()] += f.value() * diff;
-          shift.x() += inverse * diff * axes(0, i);
-          shift.z() += inverse * diff * axes(1, i);
+          const Real r = (b[i] + mobility.col(i).dot(lambda)) / mobility(i, i);
+          lambda[i] = std::max(Real(0), lambda[i] - r);
         }
-        gap += axes.row(0).transpose() * shift.x() + axes.row(1).transpose() * shift.z();
-        if (error(gap) <= tolerance)
+        // Leave half the allowed residual for nonlocal pressure feedback.
+        if (error(b + mobility * lambda) <= tolerance / 2)
           break;
       }
-      Vector rp = -m_system * delta - B * lambda;
-      const Vector active = (lambda.array() > 0).select(diag.cwiseInverse().array(), 0);
-      // The pressure residual has units of volume rate. Divide its
-      // preconditioned energy norm by the smallest contact mass scale.
-      const Real bound = tolerance * tolerance / diag.maxCoeff();
-      if (rp.dot(scale.cwiseProduct(rp)) <= bound && error(gap) <= tolerance)
-      {
-        delta = -pressure(B * lambda);
-        p = m_pressure + delta;
-        if (error(offset + B.transpose() * p + apply(lambda)) <= tolerance)
-          return;
-        continue;
-      }
-      Vector rc = -gap, dp = scale.cwiseProduct(rp), dc = active.cwiseProduct(rc);
-      Real norm = rp.dot(dp) + rc.dot(dc);
-      // Truncated joint correction. Reject a singular or non-descent
-      // direction, and reproject all negative rows before the next sweep.
-      for (Index j = 0; j < krylov && norm > bound / 4; ++j)
-      {
-        const Vector ap = m_system * dp + B * dc;
-        const Vector ac = B.transpose() * dp + apply(dc);
-        const Real curvature = dp.dot(ap) + dc.dot(ac);
-        if (!(curvature > 0))
-          break;
-        const Real alpha = norm / curvature;
-        delta += alpha * dp;
-        lambda += alpha * dc;
-        rp -= alpha * ap;
-        rc -= alpha * ac;
-        const Vector zp = scale.cwiseProduct(rp), zc = active.cwiseProduct(rc);
-        const Real next = rp.dot(zp) + rc.dot(zc);
-        dp = zp + (next / norm) * dp;
-        dc = zc + (next / norm) * dc;
-        norm = next;
-      }
-      lambda = lambda.cwiseMax(0);
-      if (!delta.allFinite() || !lambda.allFinite())
+      p = m_pressure - pressure(B * lambda);
+      const Real gap = error(offset + B.transpose() * p + A * lambda);
+      if (!lambda.allFinite() || !p.allFinite())
         Alert::Exception() << "Nonfinite rigid contact iterate." << Alert::Raise;
+      if (gap <= tolerance)
+        return;
+      if (correction + 1 == maxCorrections)
+        Alert::Exception() << "Rigid gap " << gap << " limit " << tolerance << Alert::Raise;
     }
-    Alert::Exception() << "Unresolved rigid contact block." << Alert::Raise;
   }
 }

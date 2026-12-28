@@ -143,16 +143,18 @@ namespace FreeSurface
       return grid;
     };
     const bool shot = high.x() > high.y();
+    const bool window = corridor == b.x() && a.x() == -b.x();
     auto xs = axis(b.x(), corridor > 0 ? corridor : (shot ? reach : strip));
     if (a.x() < 0)
     {
-      for (Real s : axis(-a.x(), strip))
+      for (Real s : axis(-a.x(), window ? corridor : strip))
       {
         if (s > 0)
           xs.insert(xs.begin(), -s);
       }
     }
-    const auto ys = axis(b.y(), strip),
+    const Real cross = window ? std::min(strip, std::sqrt(2 * layer) + 2 * h) : strip;
+    const auto ys = axis(b.y(), cross),
                zs = axis(-a.z(), layer > 0 ? layer : strip, vertical);
     const Index layers = zs.size();
     const Index n = xs.size() * ys.size();
@@ -407,8 +409,9 @@ namespace FreeSurface
         return Real(1);
       const Vec p = (x[t[0]] + x[t[1]] + x[t[2]] + x[t[3]]) / 4;
       const Real right = corridor > 0 ? corridor : (high.x() > high.y() ? reach : strip);
+      const Real left = corridor == high.x() && low.x() == -high.x() ? corridor : strip;
       const Real distance =
-        std::max({Real(0), p.x() - right, -strip - p.x(), p.y() - strip, -strip - p.z()});
+        std::max({Real(0), p.x() - right, -left - p.x(), p.y() - strip, -strip - p.z()});
       return h / std::min(Real(2), h + growth * distance);
     };
     // Lift small altitudes before a local MMG repair. Change only

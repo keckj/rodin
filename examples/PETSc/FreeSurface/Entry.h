@@ -155,6 +155,8 @@ namespace FreeSurface
     /// End of a uniform rigid-shot strip, zero for the original grading.
     Real corridor;
 
+    friend class Steel;
+
     /**
      * Advance for @p dt using the pressure correction @p pressure and its continuous gradient @p gradient.
      * Remove any @p excess projection work left over after mixing.

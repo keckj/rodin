@@ -47,6 +47,18 @@ def commands(batch):
                     name = f"S-{height}-n{n}-d{dt}-p{wall}"
                     yield name, ["PETSc_Hurd", root / f"data/q{n}.mesh", height, dt,
                                  80000, wall, root / f"data/q{n}.hex"]
+    elif batch in ("grid", "sensitivity", "marginal"):
+        for i in (range(5, 8) if batch == "marginal" else range(1, 5)):
+            runs = [(f,t,0,0,3) for f in (0,1) for t in (0,1)]
+            if batch == "grid":
+                runs.pop(0)
+            if batch == "sensitivity":
+                runs = [(0,0,s,.06,3) for s in (-1,0,1)] + [(0,0,0,0,4.5)]
+                if i == 1:
+                    runs += [(0,0,s,0,3) for s in (-1,1)]
+            for f, t, s, ratio, width in runs:
+                name, args = steel(i,f,t,s,ratio,width,240)
+                yield name+"-window", ["Moving", *args[1:], "window"]
     elif batch in ("primary", "threshold"):
         for fine in (0, 1):
             for half in (0, 1):
@@ -95,7 +107,7 @@ def sample(proc, folder, node, cpu, elapsed):
         with history.open("rb") as stream:
             stream.seek(max(history.stat().st_size - 2048, 0))
             last = stream.read().decode().strip().splitlines()[-1].split(",")
-        simulated = float(last[1 if (folder / "command").read_text().find("PETSc_Lyu") >= 0 else 0])
+        simulated = float(last[0 if "PETSc_Hurd" in (folder / "command").read_text() else 1])
         with (folder / "placement.jsonl").open("a") as out:
             print(json.dumps(dict(node=node, core=cpu, pid=proc.pid, cpu=int(stat[38]),
                                   pages=dict(pages), elapsed=elapsed, load=seconds/elapsed,
@@ -130,6 +142,7 @@ def main():
                 continue
             folder.mkdir()
             cmd = bind(node, cpu) + [str(root / args[0])] + list(map(str, args[1:]))
+            (folder / "host").write_text(os.uname().nodename + "\n")
             (folder / "command").write_text(" ".join(cmd) + "\n")
             with (folder / "log").open("w") as out:
                 proc = subprocess.Popen(cmd, cwd=folder, stdout=out, stderr=subprocess.STDOUT,

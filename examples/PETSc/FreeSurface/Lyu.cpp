@@ -10,7 +10,8 @@
  * Arguments are speed (m/s), incidence (degrees), horizontal and vertical
  * pitch, fine layer thickness, downstream reach and wall clearance (radii),
  * step and end time (microseconds), signed peripheral/launch speed and
- * shear limit. Append dense to check the original small-domain projection.
+ * shear limit. Append dense to check the original small-domain projection
+ * or window to move the mesh by whole columns.
  */
 #include "Impact.h"
 #include <chrono>
@@ -93,9 +94,41 @@ namespace FreeSurface
       return sum;
     }
 
+    /**
+     * Move one column forward in the undisturbed coordinates. Copy the
+     * overlap exactly except in the trailing layer. There taper displacements
+     * and speeds by a quadratic envelope as columns leave the mesh.
+     * Append a column of still water. Account for exported water separately.
+     */
+    static void translate(Basin& pool, const Points& reference, Index stride)
+    {
+      if (pool.fits || reference.size() != pool.x.size())
+        Alert::Exception() << "Window lost column connectivity." << Alert::Raise;
+      constexpr Real buffer = 1.5; // Radii at the rear wall.
+      for (Index i = 0; i < reference.size(); ++i)
+      {
+        const Vec& q = reference[i];
+        if (q.x() == pool.high.x())
+        {
+          pool.x[i] = q;
+          pool.velocity.col(i).setZero();
+          continue;
+        }
+        const Index j = i + stride;
+        const Real d = q.x() - pool.low.x();
+        const Real fraction = std::min(buffer, d) / std::min(buffer, d + pool.h);
+        const Real weight = fraction * fraction;
+        pool.x[i] = q + weight * (pool.x[j] - reference[j]);
+        pool.velocity.col(i) = weight * pool.velocity.col(j);
+      }
+      pool.measure();
+      if (!pool.crossings().empty())
+        Alert::Exception() << "Window surface intersection." << Alert::Raise;
+    }
+
     public:
       static void run(Real speed, Real angle, Real h, Real hz, Real layer, Real length,
-        Real width, Real us, Real end, Real spin, Real friction, bool dense)
+        Real width, Real us, Real end, Real spin, Real friction, StringView mode)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
@@ -103,10 +136,19 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        Basin pool(h, Vec(-width, 0, -width), Vec(length + width, width, width), 0, false,
-          length, hz, layer);
+        const bool window = mode == "window";
+        const Real side = window ? h * std::ceil(width / h) : width;
+        Basin pool(h, Vec(-side, 0, -width), Vec(window ? side : length + side, width, width),
+          0, false, window ? side : length, hz, layer);
+        const Points reference = window ? pool.x : Points{};
+        Index stride = 0;
+        while (stride < reference.size() && reference[stride].x() == -side)
+          ++stride;
+        Real origin = 0;
+        std::ofstream shifts("window.csv");
+        shifts << "step,x_R,water_kg_change,px_Ns_change,pz_Ns_change\n" << std::setprecision(16);
         // Keep the original rigid grading and solver on the short control.
-        if (dense)
+        if (mode == "dense")
           pool.corridor = 0;
         pool.height = false;
         Vec impulse = Vec::Zero(), drag = Vec::Zero();
@@ -126,7 +168,7 @@ namespace FreeSurface
             kg * (wave * (U - initial) + time * 1.e-6 * 9.81 * Vec::UnitZ());
           const Real closure = std::hypot(
             balance.x() - impulse.x() * unit, balance.z() - impulse.z() * unit);
-          out << k << ',' << time * 1.e-6 << ',' << radius * X.x() << ','
+          out << k << ',' << time * 1.e-6 << ',' << radius * (origin + X.x()) << ','
               << radius * X.z() << ',' << wave * U.x() << ',' << wave * U.z() << ','
               << omega * wave / radius << ',' << impulse.x() * unit << ','
               << impulse.z() * unit << ',' << drag.x() * unit << ',' << drag.z() * unit
@@ -146,13 +188,24 @@ namespace FreeSurface
             std::cout << "exit" << std::endl;
             break;
           }
-          if (X.x() + 1 >= length || X.z() - 2 <= -width || time >= end)
+          if (origin + X.x() + 1 >= length || X.z() - 2 <= -width || time >= end)
           {
             std::cout << "limit" << std::endl;
             break;
           }
           const Real dt = us * 1.e-6 * wave / radius;
           U.z() -= gravity * dt / 2;
+          if (window && X.x() >= h)
+          {
+            const Real beforeMass = pool.mass.sum();
+            const Vec momentum = pool.velocity * pool.mass;
+            translate(pool, reference, stride);
+            X.x() -= h;
+            origin += h;
+            const Vec change = unit * (pool.velocity * pool.mass - momentum);
+            shifts << k << ',' << origin << ',' << kg * (pool.mass.sum() - beforeMass) / mass
+                   << ',' << change.x() << ',' << change.z() << '\n';
+          }
           Field velocity(3, 1);
           velocity.col(0) = U;
           Vector loads;
@@ -182,10 +235,11 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc != 12 && !(argc == 13 && StringView(argv[12]) == "dense"))
+    if (argc != 12 && !(argc == 13 &&
+        (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window")))
     {
       Alert::Exception()
-        << "Expected v angle h hz layer reach width dt_us end_us spin ratio [dense]."
+        << "Expected v angle h hz layer reach width dt_us end_us spin ratio [dense|window]."
         << Alert::Raise;
     }
     std::array<Real, 11> a;
@@ -198,7 +252,8 @@ int main(int argc, char** argv)
     if (a[1] >= 90 || a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
     FreeSurface::Steel::run(
-      a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], argc == 13);
+      a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10],
+      argc == 13 ? StringView(argv[12]) : StringView("strip"));
   }
   catch (const std::exception& e)
   {
