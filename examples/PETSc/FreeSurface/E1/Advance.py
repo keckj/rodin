@@ -124,13 +124,13 @@ def commands(batch):
                     args[3],args[4],args[12]=h,h,'tall'
                     yield name,args
             for value in (9.25,10.5,11.125,11.75,12.375,13.):
-                name,args = angle(value,'arc',h=.25,tag='tall'+str(width),width=width)
+                name,args = angle(value,'arc',h=.25,tag='tall'+format(width,'g'),width=width)
                 args[4],args[12]=args[3],'tall'
                 yield name,args
     elif batch=='halve':
         width=float(sys.argv[2])
         for value in sys.argv[3:]:
-            name,args = angle(float(value),'arc',h=.25,tag='tall'+str(width),width=width)
+            name,args = angle(float(value),'arc',h=.25,tag='tall'+format(width,'g'),width=width)
             args[4],args[12]=args[3],'tall'
             yield name,args
     elif batch=='wider':

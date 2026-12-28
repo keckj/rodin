@@ -50,6 +50,21 @@ def read(path):
         return list(csv.DictReader(stream))
 
 
+def prescribed(extra):
+    rows={r['run']:r for r in extra}
+    for mode in ('floor','isotropic'):
+        def result(h,n):
+            r=rows[f'N_R-{mode}-{h}-{n}-b2.25']
+            assert r['event']=='driven'
+            return [float(r['error_B']),float(r['error_L'])]
+        err=result(.0375,160)
+        grid=[abs(x-y) for x,y in zip(err,result(.05,160))]
+        time=[abs(x-y) for x,y in zip(err,result(.0375,80))]
+        ok=all(abs(e)<=limit and max(g,t)<limit/2
+               for e,g,t,limit in zip(err,grid,time,(.30,.20)))
+        print('Prescribed',mode,'errors',err,'pitch',grid,'step',time,'passed',ok)
+
+
 def numerical(r):
     if r['event']!='exit' or r['case'] not in ('W2','W4'):
         return False
@@ -110,6 +125,17 @@ def main():
         if '--final' in sys.argv and group in ('iso','short','coarse'):
             assert lo and hi and hi-lo<=.16
     save('angles',angular)
+    for group in ('tall3','tall4.5'):
+        valid=[r for r in angular if r['run'].split('-')[1]==group
+               and r['event'] in ('exit','depth limit') and r['taper_within_radius']=='False']
+        returns=[float(r['input_deg']) for r in valid if r['event']=='exit']
+        descents=[float(r['input_deg']) for r in valid if r['event']=='depth limit']
+        print('Deep comparison',group,'returns',sorted(returns),'descents',sorted(descents))
+        if returns and descents:
+            if max(returns)<min(descents):
+                print('Depth bracket',group,max(returns),min(descents))
+            else:
+                print('Nonmonotone depth outcomes',group)
     steel=[r for r in extra if '-frozen-base-' in r['run']]
     save('frozen',steel)
     for r in steel:
@@ -132,7 +158,24 @@ def main():
     if '--final' in sys.argv:
         assert len(steel)==7 and {r['case'] for r in soft}=={'V2','A','B'}
         assert not any(r['status']=='active' for r in results)
+        assert len({r['run'] for r in results})==len(results)
         assert {r['run'] for r in results}=={p.name for p in Path('runs').iterdir() if p.is_dir()}
+        assert all(r['event'] in ('immersion','exit') for r in steel+soft)
+        for r in first+extra:
+            if r['event'] in ('immersion','exit','replay','driven','depth limit'):
+                assert abs(float(r['volume_residual_m3']))<1e-12,r['run']
+                assert float(r['cut_closure_Ns'])<1e-10,r['run']
+        prescribed(extra)
+        print('Taper at or inside R',*[r['run'] for r in first+extra
+              if r.get('min_trailing_clearance_R') and float(r['min_trailing_clearance_R'])<=1
+              and r['event'] in ('immersion','exit','depth limit')])
+        for group in ('W2','W4'):
+            data=[r for r in first+extra if r.get('case')==group and numerical(r)]
+            print('Closest taper',group,min(float(r['min_trailing_clearance_R']) for r in data))
+        print('Failure messages',Counter(r.get('stop','').split(' at ')[0][:20]
+              for r in results if r['event'] in ('input failure','censored')))
+        print('Matching prefixes', sum(bool(r['prefix']) for r in extra),
+              max(float(r['prefix_max_diff']) for r in extra if r['prefix']))
         print('All run directories accounted for')
 
 
