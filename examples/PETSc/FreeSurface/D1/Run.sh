@@ -74,8 +74,12 @@ PY
     cp build/$P/PETSc_{Hurd,Lyu} .
     ./placement.py ./PETSc_Hurd
     ;;
-  compare)
+  compare|report)
     cd "$Q1"
+    if test "$1" = report; then
+      ./placement.py env -u LD_LIBRARY_PATH python3 -B Compare.py > "$D1_STORE/logs/reduction.log"
+      exec ./placement.py env -u LD_LIBRARY_PATH python3 -B Audit.py
+    fi
     shift
     exec ./placement.py env -u LD_LIBRARY_PATH python3 -B Compare.py "$@"
     ;;

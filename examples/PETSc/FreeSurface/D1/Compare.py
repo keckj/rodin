@@ -101,6 +101,7 @@ def water(row, a, args, path):
                lift_Ns=at(a.iz), sum_normal_Ns=at(a.normal), shear_x_Ns=at(a.tx),
                shear_z_Ns=at(a.tz), omega_rad_s=at(a.omega),
                observed_after_crossing_us=(a.time[-1]-t)*1.e6,
+               complete_frame=a.time[-1]-t >= 100.e-6-1.e-12,
                after_delta_m_s=math.hypot(a.vx[-1], a.vz[-1])-speed,
                after_delta_deg=math.degrees(math.atan2(a.vz[-1], a.vx[-1]))-beta)
     if "measured_exit_m_s" in row:
@@ -189,9 +190,14 @@ def reduce():
                            for s in records), samples=len(records))
         rows.append(row)
     rows.sort(key=lambda r:(r.get("case",""), r["process_status"]!="0", r["run"]))
-    keys = list(dict.fromkeys(k for row in rows for k in row))
+    main = ["case", "run", "binary", "domain", "process_status", "stop", "event",
+            "input_m_s", "input_deg", "measured_event", "measured_exit_m_s", "measured_exit_deg",
+            "exit_m_s", "exit_deg", "speed_error_m_s", "angle_error_deg", "vx_error_m_s",
+            "inferred_brake_Ns", "inferred_dpz_Ns", "inferred_lift_Ns", "brake_Ns", "lift_Ns",
+            "exit_time_s", "h_R", "hz_R", "dt_us", "spin_ratio", "shear_cap", "wall_R"]
+    keys = main + list(dict.fromkeys(k for row in rows for k in row if k not in main))
     with (archive / "d1-table.csv").open("w") as out:
-        writer = csv.DictWriter(out, keys)
+        writer = csv.DictWriter(out, keys, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     for row in rows:
