@@ -89,7 +89,7 @@ PY
     cd "$Q1"
     shift
     ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Summary.py "$@" | tee out/e1-summary.txt
-    cp out/e1-{all.csv,angles.csv,frozen.csv,uncertainty.csv,summary.txt} "$D1_STORE/"
+    cp out/e1-{all.csv,angles.csv,frozen.csv,uncertainty.csv,trials.csv,summary.txt} "$D1_STORE/"
     if test "${1:-}" = --final; then
       cp out/e1-table.csv "$D1_STORE/e1-initial.csv"
       cp out/e1-all.csv "$D1_STORE/e1-table.csv"
@@ -99,7 +99,7 @@ PY
     cd "$Q1"
     shift
     ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Accuracy.py "$@" | tee out/e1-accuracy.txt
-    cp out/e1-accuracy* "$D1_STORE/"
+    cp out/e1-accuracy* out/e1-continued.csv "$D1_STORE/"
     ;;
   regression)
     cd "$Q1"

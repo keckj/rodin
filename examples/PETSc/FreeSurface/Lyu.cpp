@@ -252,11 +252,14 @@ namespace FreeSurface
         // Single changes for the paired free and prescribed load tests.
         if (diagnostic == "smooth" || diagnostic == "interface" ||
           diagnostic == "focus" || diagnostic == "combined" || diagnostic == "carry" ||
-          diagnostic == "guarded" || diagnostic == "graded" || diagnostic == "preserve")
+          diagnostic == "guarded" || diagnostic == "graded" || diagnostic == "preserve" ||
+          diagnostic == "arc" || diagnostic == "arcCarry")
         {
           const bool all = diagnostic == "combined" || diagnostic == "guarded";
           pool.movingRetreat = diagnostic == "carry" || diagnostic == "guarded" ||
-            diagnostic == "graded" || diagnostic == "preserve";
+            diagnostic == "graded" || diagnostic == "preserve" ||
+            diagnostic == "arcCarry";
+          pool.meridian = diagnostic == "arc" || diagnostic == "arcCarry";
           if (diagnostic == "smooth" || all)
           {
             pool.flux = 1;

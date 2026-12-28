@@ -390,6 +390,18 @@ namespace FreeSurface
         // mesh speed into the tangent plane in the expression below.
         slide = speedScale / h * (column(i) - x[i]);
         slide.z() = 0;
+        if (meridian && obstacle && !solid)
+        {
+          // In the symmetry plane t = (nz,0,-nx) points along increasing
+          // surface arc length. Projecting the horizontal slip relative
+          // to the body gives nz * slip along t, which stalls at a vertical
+          // face and reverses on overhangs. Restore the missing component.
+          // Off the plane the unnormalised tangent vanishes continuously
+          // at a lateral normal. This adds no normal mesh velocity.
+          const Vec axis = normal.col(i);
+          const Vec tangent(axis.z(), 0, -axis.x());
+          slide += (1 - axis.z()) * (slide.x() - travel.x() / dt) * tangent;
+        }
       }
       motion.col(i) = slide + normal.col(i) * normal.col(i).dot(velocity.col(i) - slide);
       // A folded one-ring no longer resolves a normal. Round such

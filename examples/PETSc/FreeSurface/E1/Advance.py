@@ -39,6 +39,14 @@ def commands(batch):
             for i in (2,4):
                 for label in selected:
                     yield shot(i,label,f,0)
+    elif batch=='middle':
+        for i in (2,4):
+            for label in selected:
+                name,args = shot(i,label,0,0,'middle')
+                _,fine = shot(i,label,1,0)
+                for j in (3,4):
+                    args[j]=(args[j]+fine[j])/2
+                yield name,args
     elif batch=='entry':
         for t in (1,0):
             for label in selected:
@@ -103,6 +111,47 @@ def commands(batch):
         for value in (7.375,7.6875,8.,8.15625,8.3125,8.46875,8.625,8.78125,8.9375,9.25,9.09375):
             name,args = angle(value,'base',h=.25,tag='coarse')
             args[4]=args[3]
+            yield name,args
+    elif batch=='arc':
+        for label in ('arc','arcCarry'):
+            for h,n in ((.075,20),(.05,40)):
+                yield reference(label,h,n)
+                name,args = reference(label,h,n)
+                args[4],args[12]=args[3],'drivenDeep'
+                yield name.replace(label,'floor'+label),args
+            for t in (1,2):
+                for h,tag in ((.1875,'meridian'),(.25,'arcwide')):
+                    name,args = shot(7,label,0,t,tag,True)
+                    args[3],args[4],args[12]=h,h,'through'
+                    yield name,args
+            for i in (2,4):
+                yield shot(i,label,0,0,'meridian')
+    elif batch=='refine':
+        for i in (2,4):
+            for f,t in ((1,1),(0,2)):
+                name,args = shot(i,'base',f,t,'refine',True)
+                args[4]=args[3]
+                yield name,args
+        for value in (7.375,7.53125,7.6875,7.84375,8.,8.15625,8.3125,8.46875,8.625):
+            name,args = angle(value,'base',h=.15,tag='fine')
+            args[4]=args[3]
+            yield name,args
+    elif batch=='clearance':
+        for h,tag in ((.1875,'deep'),(.25,'larger')):
+            for width in (3,4.5):
+                for label in ('base','carry'):
+                    name,args = shot(7,label,0,2,tag+str(width),True,width)
+                    args[3],args[4],args[5],args[12]=h,h,2.25,'through'
+                    yield name,args
+    elif batch=='return':
+        for label in ('base','carry'):
+            for t in (1,2):
+                name,args = shot(7,label,0,t,'coarse',True)
+                args[3],args[4],args[12]=.25,.25,'through'
+                yield name,args
+        for value in (9.40625,9.5625,9.71875,9.875,10.03125,10.1875,10.5,11.125,12.375):
+            name,args = angle(value,'base',h=.25,tag='long')
+            args[4],args[12]=args[3],'through'
             yield name,args
     elif batch=='descent':
         for label in ('carry','base'):

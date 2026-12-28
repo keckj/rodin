@@ -574,7 +574,7 @@ namespace FreeSurface
     {
       centre.y() = 0;
       pool.obstacle = centre + step * U;
-      if (pool.movingRetreat)
+      if (pool.movingRetreat || pool.meridian)
         pool.travel = step * U;
     }
     // Discrete work on the two bodies. The velocity projection is a

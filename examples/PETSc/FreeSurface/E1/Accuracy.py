@@ -12,6 +12,34 @@ from Campaign import root, archive
 from Reduce import placement, details, budgets, save
 
 
+def continuation(path, a, row):
+    """Keep terminal clearance and return separate from first full immersion."""
+    earlier = {
+        'past':'iso', 'pastcoarse':'coarse', 'pastshort':'short',
+        'through':'frozen', 'continued':'iso',
+        'layered':'fallback' if row['treatment']=='carry' else 'deep'
+    }
+    tag = path.name.split('-')[1]
+    original = path.with_name(path.name.replace('-'+tag+'-', '-'+earlier.get(tag, tag)+'-'))
+    if original != path and (original/'history.csv').exists():
+        b = history(original)
+        k = min(len(a),len(b))
+        delta = max(max(abs(a[key][:k]-b[key][:k])) for key in ('time','x','z','vx','vz','ix','iz'))
+        assert delta < 1.e-10, (path,original,delta)
+        row.update(prefix=original.name,prefix_steps=k-1,prefix_max_diff=delta)
+    submerged = np.flatnonzero(a.z<=-R)
+    if len(submerged):
+        j = submerged[0]
+        row['full_depth_s'] = a.time[j]
+        up = np.flatnonzero(a.vz[j:]>0)
+        if len(up):
+            row['turn_after_full_s'] = a.time[j+up[0]]
+    row['floor_clearance_R'] = min(a.z)/R+row['floor_R']-1
+    if row['stop']=='limit':
+        row['limit_reason'] = ('floor' if row['floor_clearance_R']<=1 else
+                               'travel' if row['last_x_R']+1>=row['reach_R'] else 'time')
+
+
 def steel(path, status, row, zones):
     cmd = (path/'command').read_text().split()
     args = cmd[cmd.index('-c')+3:]
@@ -22,7 +50,9 @@ def steel(path, status, row, zones):
                stop=re.sub(r'\x1b\[[0-9;]*m', '', (path/'log').read_text()).strip().split('\n')[-1][-200:],
                wall_s=a.wall[-1],last_time_s=a.time[-1],last_vz_m_s=a.vz[-1],
                last_z_R=a.z[-1]/R, h_R=float(args[2]),hz_R=float(args[3]),dt_us=float(args[7]),
-               max_nodal_mass_defect=max(a.defect),min_quality=min(a.qmin))
+               max_nodal_mass_defect=max(a.defect),min_quality=min(a.qmin),
+               wall_R=float(args[6]),floor_R=(float(args[6]) if args[11] in ('driven','layers')
+                                              else max(4.5,float(args[6]))))
     end = a.time[-1]
     if name.startswith('R-'):
         row.update(domain='driven', case='R',velocity_error_m_s=max(a.velocity_error_m_s))
@@ -40,6 +70,10 @@ def steel(path, status, row, zones):
             row.update(measured(int(name[1])))
             assert abs(float(args[0])-row['input_m_s'])<1.e-12
         water(row,a,args,path)
+        if 'min_trailing_clearance_R' in row:
+            row['taper_within_radius']=row['min_trailing_clearance_R']<=1
+        if row['mode']=='through':
+            continuation(path,a,row)
         if row['event']=='exit':
             end=row['exit_time_s']
         elif status in ('0','recovered') and row['stop']=='immersed':
@@ -72,7 +106,10 @@ def main():
             row['event']='censored'
             steel(path,status,row,zones)
         else:
-            row.update(event='input failure',stop=(path/'log').read_text().strip())
+            cmd = (path/'command').read_text().split()
+            row.update(event='input failure',stop=(path/'log').read_text().strip(),
+                       program=Path(cmd[cmd.index('-c')+2]).name,
+                       arguments=' '.join(cmd[cmd.index('-c')+3:]))
             print(row['run'],row['event'],row['stop'])
         if row['event']=='driven':
             print(row['run'],*(round(row[k],6) for k in ('mean_B_N','mean_L_N','error_B','error_L',
@@ -87,6 +124,7 @@ def main():
                 if file.is_file():
                     assert filecmp.cmp(file,dest/file.name,shallow=False),file
     save('accuracy',rows)
+    save('continued',[r for r in rows if r.get('mode')=='through'])
     if zones:
         save('accuracy-zones',zones)
     print('Total',len(rows),'pending',sum(r['status']=='active' for r in rows))

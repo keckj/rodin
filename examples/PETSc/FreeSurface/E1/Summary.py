@@ -6,7 +6,43 @@ from pathlib import Path
 from statistics import median
 import sys
 from Reduce import save
-from Compare import measured
+from Compare import measured, mass
+
+
+def trials(extra, final):
+    results={r['run']:r for r in extra}
+    out=[]
+    for i in (2,4):
+        for family,grid in [('trial','00'),('middle','00'),('trial','10')]:
+            key=f'N_W{i}-{family}-'
+            control=results.get(key+'base-'+grid)
+            for label in ('base','smooth','interface','focus','combined'):
+                r=results.get(key+label+'-'+grid)
+                if not r:
+                    continue
+                v={k:r[k] for k in ('run','event','h_R','last_time_s','exit_vx_m_s',
+                    'exit_deg','brake_Ns','lift_Ns','depth_R','mixing_sum','volume_residual_m3',
+                    'cut_closure_Ns','max_nodal_mass_defect','min_quality')}
+                if control and r['event']==control['event']=='exit':
+                    for field,name,scale in [('brake_Ns','gain_m_s',1/mass),
+                                             ('lift_Ns','delta_L_mNs',1000),
+                                             ('mixing_sum','delta_mixing_J',1),
+                                             ('front_above_water_B_mNs','delta_upper_front_mNs',1)]:
+                        v[name]=(float(r[field])-float(control[field]))*scale
+                    assert abs(v['gain_m_s']+float(r['exit_vx_m_s'])-float(control['exit_vx_m_s']))<1e-9
+                    print(r['run'], *(round(v[k],5) for k in
+                          ('gain_m_s','delta_L_mNs','delta_mixing_J','delta_upper_front_mNs')))
+                out.append(v)
+    if final:
+        assert len(out)==30
+    save('trials',out)
+    for label in ('base','smooth','interface','focus','combined'):
+        completed=[r for r in extra if r['treatment']==label and r['event'] in ('exit','driven')
+                   and ('-trial-' in r['run'] or '-middle-' in r['run'] or
+                        r['run'].startswith('N_R-'+label+'-'))]
+        if completed:
+            print('Conservation', label,len(completed),*[max(abs(float(r[k])) for r in completed)
+                  for k in ('volume_residual_m3','max_nodal_mass_defect','cut_closure_Ns')])
 
 
 def read(path):
@@ -60,15 +96,19 @@ def main():
                           ('all numerical',full)]:
             limits.append(envelope(c,tag,group))
     save('uncertainty',limits)
+    trials(extra, '--final' in sys.argv)
     angular=[r for r in extra if r['run'].startswith('N_C-')]
-    for group in ('scan','iso','short','coarse'):
+    for group in ('scan','iso','short','coarse','fine'):
         data=sorted((r for r in angular if r['run'].split('-')[1]==group and r['input_deg']),
                     key=lambda r:float(r['input_deg']))
         print(group,[(float(r['input_deg']),r['event']) for r in data])
         lo=max((float(r['input_deg']) for r in data if r['event']=='exit'),default=None)
         hi=min((float(r['input_deg']) for r in data if r['event']=='immersion'),default=None)
         if lo and hi:
+            assert lo < hi
             print('bracket',group,lo,hi,'degrees above reference',lo-18/7.78**.5,hi-18/7.78**.5)
+        if '--final' in sys.argv and group in ('iso','short','coarse'):
+            assert lo and hi and hi-lo<=.16
     save('angles',angular)
     steel=[r for r in extra if '-frozen-base-' in r['run']]
     save('frozen',steel)

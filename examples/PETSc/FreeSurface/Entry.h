@@ -171,6 +171,7 @@ namespace FreeSurface
     bool surfaceRepair = false; ///< Use the current water tangent in quality sweeps.
     bool followFront = false; ///< Concentrate mobile columns ahead of the pole.
     bool movingRetreat = false; ///< Backtrack mesh motion relative to the moving ball.
+    bool meridian = false; ///< Slide mesh vertices along steep water faces.
     Vec travel = Vec::Zero(); ///< Accepted rigid translation over the current interval.
 
     friend class Steel;
