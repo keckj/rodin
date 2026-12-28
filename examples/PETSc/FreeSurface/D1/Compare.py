@@ -102,6 +102,13 @@ def solid(row, a, args):
     j = mask[np.argmin(a.width[mask])]
     t = (a.time[j]-a.time[i])*1.e3
     dp, dm, dlag = a.width[i]-peak, a.width[j]-minimum, t-lag
+    with (archive / "fig12.csv").open() as stream:
+        measured = [(float(r["t_from_peak_ms"]), float(r["width_over_D"]))
+                    for r in csv.DictReader(stream) if float(r["height_m"]) == height
+                    and float(r["t_from_peak_ms"]) <= 50]
+    errors = [np.interp(a.time[i]+ms*.001, a.time, a.width)-w for ms,w in measured]
+    row.update(width_rms_first_50ms=math.sqrt(np.mean(np.square(errors))),
+               width_points=len(errors))
     row.update(event="dry", peak=a.width[i], minimum=a.width[j], peak_time_s=a.time[i],
                lag_ms=t, peak_error=dp, min_error=dm, lag_error_ms=dlag,
                within_dry_limits=max(abs(dp), abs(dm))<=.05 and abs(dlag)<=5)
