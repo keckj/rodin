@@ -149,8 +149,19 @@ def reduce():
               ["exit_m_s","exit_deg","depth_R","peak","minimum","lag_ms"] if k in row])
 
 
+def observations():
+    rows = [measured(i) for i in range(1,8)]
+    with (archive / "d1-observations.csv").open("w") as stream:
+        writer = csv.DictWriter(stream, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    print((archive / "d1-observations.csv").read_text())
+
+
 if __name__ == "__main__":
-    if "control" in sys.argv:
+    if "observations" in sys.argv:
+        observations()
+    elif "control" in sys.argv:
         control()
     else:
         reduce()

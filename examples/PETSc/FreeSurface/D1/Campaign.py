@@ -110,7 +110,7 @@ def main():
     if batch == "dry":
         node, cpu, lock = reserve()
         for n in (4, 6, 8):
-            subprocess.run(bind(node, cpu) + ["python3", str(fs / "QuadraticBall.py"),
+            subprocess.run(bind(node, cpu) + ["env", "-u", "LD_LIBRARY_PATH", "python3", str(fs / "QuadraticBall.py"),
                            str(root / f"data/q{n}"), str(n)], check=True)
         lock.close()
     todo = list(commands(batch))

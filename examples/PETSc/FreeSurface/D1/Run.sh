@@ -64,7 +64,7 @@ PY
   compare)
     cd "$Q1"
     shift
-    exec ./placement.py python3 -B Compare.py "$@"
+    exec ./placement.py env -u LD_LIBRARY_PATH python3 -B Compare.py "$@"
     ;;
   *)
     cd "$Q1"
