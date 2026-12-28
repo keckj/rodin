@@ -49,7 +49,7 @@ def measured(i):
     return row
 
 
-def water(row, a, args):
+def water(row, a, args, path):
     h, hz, layer, reach, width, dt, end, spin, mu = map(float, args[2:11])
     depth = max(0., 1 - min(a.z)/R)
     chord = 2 * math.sqrt(max(0., 1 - max(0., 1-depth)**2))
@@ -57,13 +57,31 @@ def water(row, a, args):
                spin_ratio=spin, shear_cap=mu, initial_nodes=a.nodes[0], initial_tets=a.cells[0],
                depth_R=depth, initial_dz_intervals=min(layer, depth)/hz,
                max_chord_pitches=chord/h, max_penetration_m=max(a.penetration),
+               time_at_depth_s=a.time[np.argmin(a.z)], min_quality=min(a.qmin),
+               max_nodal_mass_defect=max(a.defect), mmg_fits=int(a.fits[-1]),
                closure_Ns=max(a.closure), volume_drift=max(abs(a.volume/a.volume[0]-1)),
                last_time_s=a.time[-1], last_x_R=a.x[-1]/R, last_z_R=a.z[-1]/R,
                last_vx_m_s=a.vx[-1], last_vz_m_s=a.vz[-1], wall_s=a.wall[-1],
                last_brake_Ns=-a.ix[-1], last_lift_Ns=a.iz[-1])
+    if len(a) > 1:
+        row.update(peak_dvx_m_s=max(abs(np.diff(a.vx))), peak_dvz_m_s=max(abs(np.diff(a.vz))))
+    if row["domain"] in ("window", "ale"):
+        row["quality_warnings"] = 0
+        if (path/"quality.csv").is_file():
+            row["quality_warnings"] = len((path/"quality.csv").read_text().splitlines())
+        if (path/"window.csv").is_file():
+            with (path/"window.csv").open() as stream:
+                w = list(csv.DictReader(stream))
+            if w:
+                row.update(shifts=len(w),
+                           shift_mass_kg=sum(float(t["water_kg_change"]) for t in w),
+                           shift_px_Ns=sum(float(t["px_Ns_change"]) for t in w),
+                           shift_pz_Ns=sum(float(t["pz_Ns_change"]) for t in w))
+                if "nearest_R" in w[0]:
+                    row["min_trailing_clearance_R"] = min(float(t["nearest_R"]) for t in w)
     ids = np.where((a.z[:-1] < R) & (a.z[1:] >= R) & (a.vz[1:] > 0))[0]
     if not len(ids):
-        row["event"] = "entry" if a.time[-1] >= .050 and a.z[-1] < -R and a.vz[-1] < 0 else "censored"
+        row["event"] = "entry" if a.time[-1] >= .050-1.e-12 and a.z[-1] < -R and a.vz[-1] < 0 else "censored"
         return
     k = ids[0]
     f = (R-a.z[k])/(a.z[k+1]-a.z[k])
@@ -71,10 +89,15 @@ def water(row, a, args):
         return v[k] + f * (v[k+1]-v[k])
     vx, vz, t = at(a.vx), at(a.vz), at(a.time)
     speed, beta = math.hypot(vx, vz), math.degrees(math.atan2(vz, vx))
+    expected_x = mass*(a.vx[0]-vx)
+    expected_z = mass*(vz-a.vz[0]+g*t)
+    assert math.hypot(expected_x+at(a.ix),expected_z-at(a.iz)) < 1.e-10
+    assert math.hypot(at(a.tx),at(a.tz)) <= mu*at(a.normal) + 1.e-12
     row.update(event="exit", exit_time_s=t, exit_x_R=at(a.x)/R, exit_m_s=speed,
                exit_deg=beta, exit_vx_m_s=vx, exit_vz_m_s=vz, brake_Ns=-at(a.ix),
                lift_Ns=at(a.iz), sum_normal_Ns=at(a.normal), shear_x_Ns=at(a.tx),
                shear_z_Ns=at(a.tz), omega_rad_s=at(a.omega),
+               observed_after_crossing_us=(a.time[-1]-t)*1.e6,
                after_delta_m_s=math.hypot(a.vx[-1], a.vz[-1])-speed,
                after_delta_deg=math.degrees(math.atan2(a.vz[-1], a.vx[-1]))-beta)
     if "measured_exit_m_s" in row:
@@ -125,7 +148,12 @@ def reduce():
         program = Path(command[command.index("-c")+2]).name
         row = dict(run=path.name, process_status=status, binary=program,
                    domain="dry" if path.name.startswith("S-") else
-                   ("window" if "window" in args else "strip"))
+                   (args[-1] if args[-1] in ("window","ale") else "strip"))
+        if (path/"host").is_file():
+            row["host"] = (path/"host").read_text().strip()
+        if status != "active":
+            log = (path/"log").read_text().strip().splitlines()
+            row["stop"] = log[-1][:95] if log else "retired" if status=="-15" else status
         if path.name.startswith("W"):
             row.update(measured(int(path.name[1])))
         if not (path / "history.csv").exists() or status == "active":
@@ -133,7 +161,7 @@ def reduce():
         else:
             a = history(path)
             if path.name.startswith("W"):
-                water(row, a, args)
+                water(row, a, args, path)
             elif path.name.startswith("S-"):
                 solid(row, a, args)
             else:

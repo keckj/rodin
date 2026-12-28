@@ -155,6 +155,10 @@ namespace FreeSurface
     /// End of a uniform rigid-shot strip, zero for the original grading.
     Real corridor;
 
+    /// Optional tangential relaxation to the original surface columns.
+    const Points* columns = nullptr;
+    Real speedScale = 0;
+
     friend class Steel;
 
     /**

@@ -351,6 +351,15 @@ namespace FreeSurface
         6; // Heuristic acceleration of tangential smoothing near contact.
       if (obstacle && held.count(i))
         slide *= nearRate;
+      if (columns)
+      {
+        // A material vertex carried along with the ball can reach the
+        // outlet in reference coordinates while still touching steel.
+        // Relax horizontal drift in one pitch of travel. Project this
+        // mesh speed into the tangent plane in the expression below.
+        slide = speedScale / h * ((*columns)[i] - x[i]);
+        slide.z() = 0;
+      }
       motion.col(i) = slide + normal.col(i) * normal.col(i).dot(velocity.col(i) - slide);
       // A folded one-ring no longer resolves a normal. Round such
       // crests towards the ring centroid, keeping all the water.

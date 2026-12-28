@@ -52,6 +52,17 @@ namespace FreeSurface
     IndexMap<Index> image;
     for (const auto& entry : coupling)
       image.try_emplace(entry.row(), image.size());
+    // Include a further ring of the pressure stencil. It reduces the
+    // iteration count on thin surface layers without truncating the
+    // pressure solution used for the contact residual.
+    IndexVector support;
+    for (const auto& [i, j] : image)
+      support.push_back(i);
+    for (Index i : support)
+    {
+      for (Sparse::InnerIterator f(m_system, i); f; ++f)
+        image.try_emplace(f.row(), image.size());
+    }
     std::vector<Math::SparseTriplet<Real>> entries;
     for (const auto& [i, j] : image)
       entries.emplace_back(i, j, 1);
@@ -87,7 +98,10 @@ namespace FreeSurface
         if (error(b + mobility * lambda) <= tolerance / 2)
           break;
       }
-      p = m_pressure - pressure(B * lambda);
+      const Vector guess = m_pressure - p;
+      p = m_pressure - m_cg.solveWithGuess(B * lambda, guess);
+      if (m_cg.info() != Eigen::Success)
+        Alert::Exception() << "Contact pressure iteration failed." << Alert::Raise;
       const Real gap = error(offset + B.transpose() * p + A * lambda);
       if (!lambda.allFinite() || !p.allFinite())
         Alert::Exception() << "Nonfinite rigid contact iterate." << Alert::Raise;

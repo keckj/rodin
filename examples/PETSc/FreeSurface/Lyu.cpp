@@ -11,7 +11,8 @@
  * pitch, fine layer thickness, downstream reach and wall clearance (radii),
  * step and end time (microseconds), signed peripheral/launch speed and
  * shear limit. Append dense to check the original small-domain projection
- * or window to move the mesh by whole columns.
+ * or window to move the mesh by whole columns. Use ale to also
+ * reposition vertices tangentially on the translation time scale.
  */
 #include "Impact.h"
 #include <chrono>
@@ -100,11 +101,13 @@ namespace FreeSurface
      * and speeds by a quadratic envelope as columns leave the mesh.
      * Append a column of still water. Account for exported water separately.
      */
-    static void translate(Basin& pool, const Points& reference, Index stride)
+    static Real translate(
+      Basin& pool, const Points& reference, Index stride, Real centre)
     {
       if (pool.fits || reference.size() != pool.x.size())
         Alert::Exception() << "Window lost column connectivity." << Alert::Raise;
       constexpr Real buffer = 1.5; // Radii at the rear wall.
+      Real nearest = pool.high.x();
       for (Index i = 0; i < reference.size(); ++i)
       {
         const Vec& q = reference[i];
@@ -118,12 +121,15 @@ namespace FreeSurface
         const Real d = q.x() - pool.low.x();
         const Real fraction = std::min(buffer, d) / std::min(buffer, d + pool.h);
         const Real weight = fraction * fraction;
+        if (weight < 1)
+          nearest = std::min(nearest, centre - pool.x[j].x());
         pool.x[i] = q + weight * (pool.x[j] - reference[j]);
         pool.velocity.col(i) = weight * pool.velocity.col(j);
       }
       pool.measure();
       if (!pool.crossings().empty())
         Alert::Exception() << "Window surface intersection." << Alert::Raise;
+      return nearest;
     }
 
     public:
@@ -136,18 +142,23 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        const bool window = mode == "window";
+        const bool window = mode == "window" || mode == "ale";
         const Real side = window ? h * std::ceil(width / h) : width;
         Basin pool(h, Vec(-side, 0, -width),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
+        if (mode == "ale")
+        {
+          pool.columns = &reference;
+          pool.speedScale = speed / wave;
+        }
         Index stride = 0;
         while (stride < reference.size() && reference[stride].x() == -side)
           ++stride;
         Real origin = 0;
         std::ofstream shifts("window.csv");
-        shifts << "step,x_R,water_kg_change,px_Ns_change,pz_Ns_change\n"
+        shifts << "step,x_R,water_kg_change,px_Ns_change,pz_Ns_change,nearest_R\n"
                << std::setprecision(16);
         // Keep the original rigid grading and solver on the short control.
         if (mode == "dense")
@@ -201,13 +212,13 @@ namespace FreeSurface
           {
             const Real beforeMass = pool.mass.sum();
             const Vec momentum = pool.velocity * pool.mass;
-            translate(pool, reference, stride);
+            const Real nearest = translate(pool, reference, stride, X.x());
             X.x() -= h;
             origin += h;
             const Vec change = unit * (pool.velocity * pool.mass - momentum);
             shifts << k << ',' << origin << ','
                    << kg * (pool.mass.sum() - beforeMass) / mass << ',' << change.x()
-                   << ',' << change.z() << '\n';
+                   << ',' << change.z() << ',' << nearest << '\n';
           }
           Field velocity(3, 1);
           velocity.col(0) = U;
@@ -240,10 +251,11 @@ int main(int argc, char** argv)
   {
     if (argc != 12 &&
       !(argc == 13 &&
-        (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window")))
+        (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
+          StringView(argv[12]) == "ale")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window]."
+                            "ratio [dense|window|ale]."
                          << Alert::Raise;
     }
     std::array<Real, 11> a;
