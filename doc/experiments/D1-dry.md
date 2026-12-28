@@ -24,6 +24,8 @@ N = 8, maximum step 10 µs, plate penalty 400 G/R. Signed errors are calculation
 |1.53|1.512|−0.115|0.905|+0.077|25.20|−2.80|0.085 (25)|
 |2.26|1.581|−0.082|0.885|+0.092|22.39|−7.62|0.095 (26)|
 
+![Measured widths and the finest finite-element histories for the first 50 ms after maximum spread](d1-dry.svg)
+
 The 0.53 m peak passes the 0.05 amplitude test. Its minimum just misses it and that individual verdict is sensitive to reading error. The 1.53 m peak misses by more than twice the allowance. Only the 1.53 m lag is within 5 ms. The gate requires every test at every height.
 
 ## Numerical checks
