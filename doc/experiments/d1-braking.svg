@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="405" viewBox="0 0 1040 405" font-family="Helvetica, Arial, sans-serif">
+<title>Horizontal braking impulse on the steel sphere</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="38" y="42" text-anchor="start" fill="#162e43" font-size="26" font-weight="bold">Horizontal braking impulse on the steel sphere</text>
+<text x="38" y="73" text-anchor="start" fill="#526777" font-size="16" font-weight="normal">Impulse (mN s)</text>
+<rect x="305.5" y="62.5" width="11" height="11" fill="#162e43"/>
+<text x="327" y="73" text-anchor="start" fill="#162e43" font-size="16" font-weight="normal">Inferred from Lyu et al., Table 1</text>
+<polyline points="645.00,68.00 674.00,68.00" fill="none" stroke="#007772" stroke-width="9" stroke-linejoin="round"/>
+<text x="685" y="73" text-anchor="start" fill="#007772" font-size="16" font-weight="normal">Rodin, fine mesh and smaller step</text>
+<polyline points="114.00,108.00 114.00,337.00" fill="none" stroke="#dbe3e7" stroke-width="1" stroke-linejoin="round"/>
+<text x="114.0" y="101" text-anchor="middle" fill="#526777" font-size="14" font-weight="normal">0</text>
+<polyline points="276.50,108.00 276.50,337.00" fill="none" stroke="#dbe3e7" stroke-width="1" stroke-linejoin="round"/>
+<text x="276.5" y="101" text-anchor="middle" fill="#526777" font-size="14" font-weight="normal">5</text>
+<polyline points="439.00,108.00 439.00,337.00" fill="none" stroke="#dbe3e7" stroke-width="1" stroke-linejoin="round"/>
+<text x="439.0" y="101" text-anchor="middle" fill="#526777" font-size="14" font-weight="normal">10</text>
+<polyline points="601.50,108.00 601.50,337.00" fill="none" stroke="#dbe3e7" stroke-width="1" stroke-linejoin="round"/>
+<text x="601.5" y="101" text-anchor="middle" fill="#526777" font-size="14" font-weight="normal">15</text>
+<polyline points="764.00,108.00 764.00,337.00" fill="none" stroke="#dbe3e7" stroke-width="1" stroke-linejoin="round"/>
+<text x="764.0" y="101" text-anchor="middle" fill="#526777" font-size="14" font-weight="normal">20</text>
+<polyline points="926.50,108.00 926.50,337.00" fill="none" stroke="#dbe3e7" stroke-width="1" stroke-linejoin="round"/>
+<text x="926.5" y="101" text-anchor="middle" fill="#526777" font-size="14" font-weight="normal">25</text>
+<text x="38" y="140" text-anchor="start" fill="#162e43" font-size="18" font-weight="bold">W1</text>
+<rect x="188.77140581626946" y="118.5" width="11" height="11" fill="#162e43"/>
+<text x="208.27140581626946" y="129" text-anchor="start" fill="#162e43" font-size="14" font-weight="normal">2.47</text>
+<polyline points="114.00,145.00 153.60,145.00" fill="none" stroke="#007772" stroke-width="10" stroke-linejoin="round"/>
+<text x="178.69134703889006" y="150" text-anchor="start" fill="#007772" font-size="14" font-weight="bold">1.22</text>
+<polyline points="152.27,145.00 164.69,145.00" fill="none" stroke="#162e43" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="152.27,138.00 152.27,152.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="164.69,138.00 164.69,152.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="38" y="198" text-anchor="start" fill="#162e43" font-size="18" font-weight="bold">W2</text>
+<rect x="451.084506188428" y="176.5" width="11" height="11" fill="#162e43"/>
+<text x="470.584506188428" y="187" text-anchor="start" fill="#162e43" font-size="14" font-weight="normal">10.54</text>
+<polyline points="114.00,203.00 323.36,203.00" fill="none" stroke="#007772" stroke-width="10" stroke-linejoin="round"/>
+<text x="338.41568123900015" y="208" text-anchor="start" fill="#007772" font-size="14" font-weight="bold">6.44</text>
+<polyline points="318.11,203.00 324.42,203.00" fill="none" stroke="#162e43" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="318.11,196.00 318.11,210.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="324.42,196.00 324.42,210.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="38" y="256" text-anchor="start" fill="#162e43" font-size="18" font-weight="bold">W3</text>
+<rect x="616.7867480447167" y="234.5" width="11" height="11" fill="#162e43"/>
+<text x="636.2867480447167" y="245" text-anchor="start" fill="#162e43" font-size="14" font-weight="normal">15.64</text>
+<polyline points="114.00,261.00 479.10,261.00" fill="none" stroke="#007772" stroke-width="10" stroke-linejoin="round"/>
+<text x="493.0958332286331" y="266" text-anchor="start" fill="#007772" font-size="14" font-weight="bold">11.23</text>
+<polyline points="464.17,261.00 479.10,261.00" fill="none" stroke="#162e43" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="464.17,254.00 464.17,268.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="479.10,254.00 479.10,268.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="38" y="314" text-anchor="start" fill="#162e43" font-size="18" font-weight="bold">W4</text>
+<rect x="919.9788657265037" y="292.5" width="11" height="11" fill="#162e43"/>
+<text x="939.4788657265037" y="303" text-anchor="start" fill="#162e43" font-size="14" font-weight="normal">24.97</text>
+<polyline points="114.00,319.00 611.24,319.00" fill="none" stroke="#007772" stroke-width="10" stroke-linejoin="round"/>
+<text x="625.2364897117843" y="324" text-anchor="start" fill="#007772" font-size="14" font-weight="bold">15.30</text>
+<polyline points="586.99,319.00 611.24,319.00" fill="none" stroke="#162e43" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="586.99,312.00 586.99,326.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="611.24,312.00 611.24,326.00" fill="none" stroke="#162e43" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="38" y="378" text-anchor="start" fill="#526777" font-size="16" font-weight="normal">Whiskers span the four grid and step combinations. The simulations start without spin and use slip.</text>
+</svg>
