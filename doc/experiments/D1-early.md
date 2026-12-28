@@ -25,3 +25,14 @@ First complete family, 28 December, runs ending in m0-t0-s0-f0-b3-l240-out. The 
 |W4|2.254|43.53|4.13|+4.78|−0.19|+4.78|18.29|10.66|
 
 Each speed misses its predeclared allowance. These four angles are within 0.30°. Minimum rear clearances were 1.24, 1.01, 0.77 and 0.34 R. This open box tapers the wake and adds still water. A separate version that keeps interior columns aligned places that layer beyond 1.6 R in W2–4 and gives 53.84, 50.92 and 46.22 m/s at 2.42°, 3.42° and 4.18°. The first unprotected coarse W1 had stopped at 0.687 ms, and a previous W4 exited at 10.37°. No exit was inferred from a failed prefix. See d1-methods.md for the solver revisions and d1-table.csv for individual runs.
+
+## Update at 12:11 UTC
+
+The comparison mesh with interior relaxation has now completed W1–4 at both steps. The nearest point in the outgoing layer was at least 1.57 R behind the centre in every run. On this grid the positive horizontal errors persist. The finer mesh is still running.
+
+|Case|Base exit m/s, °|Half-step exit m/s, °|Base horizontal error m/s|Base brake, lift mN s|
+|---|---|---|---:|---|
+|W1|57.48, 1.00|57.46, 1.00|+0.67|1.54, 2.91|
+|W2|53.84, 2.42|53.76, 2.42|+2.98|6.37, 6.90|
+|W3|50.92, 3.42|50.74, 3.42|+3.48|10.77, 9.54|
+|W4|46.22, 4.18|45.82, 4.18|+7.46|14.55, 10.99|
