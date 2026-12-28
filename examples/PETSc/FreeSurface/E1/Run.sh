@@ -61,10 +61,10 @@ PY
     cp build/$P/PETSc_Lyu "$name"
     cp "$name" "$D1_STORE/"
     ;;
-  replay)
+  replay|cross)
     cd "$Q1"
-    ./placement.py env -u LD_LIBRARY_PATH python3 -B Readings.py
-    exec python3 -B Series.py replay
+    ./placement.py env -u LD_LIBRARY_PATH python3 -B Readings.py "$1"
+    exec python3 -B Series.py "$1"
     ;;
   regression)
     cd "$Q1"
@@ -97,12 +97,27 @@ PY
     shift
     exec ./placement.py python3 -B Recover.py "$@"
     ;;
+  restore)
+    cd "$Q1"
+    for file in "$D1_STORE"/runs/*/code; do
+      test -f "$file" || continue
+      folder=$(dirname "$file")
+      test ! -e "runs/${folder##*/}" || continue
+      cp -r "$folder" runs/
+    done
+    ;;
   figure)
     cd "$Q1"
     ./placement.py python3 -B Figure.py
     cp out/e1-impulse.svg "$D1_STORE/"
     ./placement.py env MAGICK_THREAD_LIMIT=1 convert -background white -font "$Q1/src/brand/fonts/static/Manrope-Regular.ttf" out/e1-impulse.svg out/e1-impulse.png
     cp out/e1-impulse.png "$D1_STORE/"
+    ;;
+  check)
+    cd "$Q1"
+    shift
+    ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Check.py "$@" | tee out/e1-checks.txt
+    cp out/e1-{checks.txt,pairs.csv} "$D1_STORE/"
     ;;
   reduce)
     cd "$Q1"

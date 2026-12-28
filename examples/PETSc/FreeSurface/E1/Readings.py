@@ -1,6 +1,7 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Illustrative consistency tests on Fig. 2, using manual readings in image pixels."""
 from pathlib import Path
+import sys
 import numpy as np
 from Compare import R, history
 
@@ -40,9 +41,12 @@ def readings(row, a):
 
 
 if __name__ == '__main__':
+    cross = sys.argv[1:] == ['cross']
     for i in (2,4):
-        a = history(Path('saved')/f'W{i}-m0-t0-s0-f0-b3-l240-layers')
+        source = (Path('runs')/f'W{i}-repair-00' if cross else
+                  Path('saved')/f'W{i}-m0-t0-s0-f0-b3-l240-layers')
+        a = history(source)
         dt = np.diff(a.time)
-        with open(f'path{i}.txt', 'w') as stream:
+        with open(f'{"cross" if cross else "path"}{i}.txt', 'w') as stream:
             for k, (vx,vz) in enumerate(zip(np.diff(a.x)/dt, np.diff(a.z)/dt), 1):
                 print(k, vx, vz, file=stream)

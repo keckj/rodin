@@ -17,7 +17,12 @@ def check():
         dest = archive / path.name
         if (dest/"code").exists():
             continue
-        record = json.loads((path/"placement.jsonl").read_text().splitlines()[-1])
+        samples = path/"placement.jsonl"
+        if not samples.exists() or not samples.stat().st_size:
+            print(path.name, 'waiting for a PID sample or archive', flush=True)
+            active.append(path)
+            continue
+        record = json.loads(samples.read_text().splitlines()[-1])
         task = Path('/proc')/str(record['pid'])
         history = (path/"history.csv").read_text().splitlines()[-1].split(',')
         live = (task/'cwd').resolve() == path

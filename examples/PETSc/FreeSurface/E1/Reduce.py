@@ -129,7 +129,7 @@ def details(path, a, row, end, zones):
                front_above_water_B_mNs=B[(nx>0)&(data[:,5]>0)]@fraction[(nx>0)&(data[:,5]>0)]*1e3,
                max_height_mm=1e3*max(data[fraction>0,5]),
                peak_wet_mm2=max(a.wet[a.time<=end])*1e6)
-    if row['source'] != 'D1':
+    if row['event'] == 'driven':
         return
     peak = a.time[np.argmin(a.z)]
     cuts = [0, peak*2/3, peak+(end-peak)/3, end]
@@ -149,6 +149,8 @@ def details(path, a, row, end, zones):
                               L_mNs=l*1000, mean_loaded_mm2=A/(t1-t0)*1e6,
                               pressure_kPa=2*(normal@w)/A/1e3 if A else ''))
     assert np.allclose(total,[row['brake_Ns'],row['lift_Ns']],rtol=0,atol=1.e-10)
+    if row['source'] != 'D1':
+        return
     dB = row['inferred_brake_Ns']-row['brake_Ns']
     observed_lift = row['inferred_lift_Ns'] or row['inferred_dpz_Ns']
     support_bound(row, nx, nz, 2*normal*fraction, observed_lift, 'load_factor')
@@ -185,8 +187,10 @@ def budgets(path, a, row, end):
     if min(len(p),len(tr)) >= n:
         for label in ('contact','pressure','projection','recoil','net','afterTransfer'):
             row[label+'_J'] = 2*p[label][:n]@w
-        for label in ('mixing','total','near','crestCount'):
+        for label in ('mixing','total','near'):
             row[label+'_sum'] = 2*tr[label][:n]@w
+        for label in ('crestCount','backtracks','gapRetries'):
+            row[label+'_sum'] = int(sum(tr[label][:n][w>0]))
         assert abs(row['net_J']-row['total_sum']-row['afterTransfer_J']) < 1.e-10
     if row['event'] == 'exit':
         row['loss_J'] = mass*(row['input_m_s']**2-row['exit_m_s']**2)/2
@@ -226,11 +230,13 @@ def main():
                     end = row['exit_time_s']
                     if source == "D1" and "m1-t1" in path.name:
                         frames.append(readings(row,a))
-            elif path.name.startswith('P'):
+            elif path.name.startswith(('P','T')):
                 case = 'W'+path.name[1]
-                a0 = history(Path('saved')/(case+'-m0-t0-s0-f0-b3-l240-layers'))
-                control = next(r for r in rows if r['run'].startswith(case+'-m0-t0-'))
-                end = control['exit_time_s']
+                source_path = (Path('runs')/(case+'-repair-00') if path.name.startswith('T')
+                               else Path('saved')/(case+'-m0-t0-s0-f0-b3-l240-layers'))
+                a0 = history(source_path)
+                k = np.flatnonzero((a0.z[:-1]<R)&(a0.z[1:]>=R)&(a0.vz[1:]>0))[0]
+                end = np.interp(R,a0.z[k:k+2],a0.time[k:k+2])
                 assert max(a.velocity_error_m_s) < 1.e-12
                 assert np.allclose(a.time,a0.time[:len(a)],rtol=0,atol=1.e-14)
                 distance = max(np.hypot(a.x-a0.x[:len(a)],a.z-a0.z[:len(a)]))
@@ -264,7 +270,8 @@ def comparison(rows):
     changes = []
     second = {'sealed','bound','repair','outlet','capillary','inviscid','stock'}
     for label in sorted({k.split('-')[1] for k in results}):
-        baseline = 'stock' if label in second else 'base'
+        baseline = ('stock' if label in second else
+                    'midpoint' if label in ('central', 'recover') else 'base')
         change = dict(change=label, control=baseline)
         for case in ('W2', 'W4', 'R'):
             suffix = '0.075-20-b2.25' if case=='R' else '00'
