@@ -12,7 +12,7 @@ The primary measure runs long more often than short. For the soft, intermediate 
 
 Of the original runs, 42 resolved directly, 26 needed more time and six failed. T26, T33, T49, T50, T57 and T58 resolved at 50 µs, with extra duration also needed for T58. T73 needed two extensions. The 68 completed at 100 µs give 7 short, 31 within and 30 long. The ±4% chart allowance on q implies about ±2% on inferred speed. Launch uncertainty is additional to the time ranges.
 
-Only three primary Fig. 7 launches and B meet the [cross-figure matching rule](ReboundPlan.md). These are compatible settings without confirmed common shot identities.
+Only three primary Fig. 7 launches and B meet the [cross-figure matching rule](ReboundMethod.md). These are compatible settings without confirmed common shot identities.
 
 |Fig. 7 or named case|Fig. 5|Conditional range, ms|Computed at rebound launch, ms|Computed at timing launch, ms|
 |---|---|---:|---:|---:|

@@ -1,0 +1,479 @@
+--- a/examples/PETSc/FreeSurface/Ball.h
++++ b/examples/PETSc/FreeSurface/Ball.h
+@@ -8,7 +8,6 @@
+
+ #include "Entry.h"
+ #include "BallContact.h"
+-#include <algorithm>
+ #include <chrono>
+ #include <fstream>
+ #include <iomanip>
+@@ -43,7 +42,7 @@
+   }
+
+   /**
+-   * @brief Mixed P1 or Q2 displacement with one constant pressure per macroelement.
++   * @brief Mixed P1 displacement with one constant pressure per macroelement.
+    *
+    * ## Architecture
+    *
+@@ -112,6 +111,12 @@
+       return true;
+     }
+
++    struct Stress
++    {
++      Tensor P, C;
++      Real J;
++    };
++
+     struct Sample
+     {
+       std::array<Index, 3> nodes;
+@@ -139,8 +144,7 @@
+        * @param scale Elastic energy multiplier relative to the reference shear modulus.
+        * @param bricks Optional Q2 tensor connectivity in the numbering of the linear trace mesh.
+        */
+-      Ball(MMG::Mesh& mesh, bool half, Real wall, Real bulk, Real viscosity, size_t order,
+-        const char* bricks = nullptr, Real scale = 1)
++      Ball(MMG::Mesh& mesh, bool half, Real wall, Real bulk, Real viscosity, size_t order, const char* bricks = nullptr, Real scale = 1)
+         : m_wall(wall),
+           m_bulk(bulk),
+           m_scale(scale),
+@@ -148,11 +152,9 @@
+           m_selfEnergy(0),
+           m_analyzed(false)
+       {
+-        if (!(wall >= 0 && bulk >= 0 && viscosity >= 0 && scale > 0 &&
+-              std::isfinite(scale)))
++        if (!(wall >= 0 && bulk >= 0 && viscosity >= 0 && scale > 0 && std::isfinite(scale)))
+         {
+-          Alert::Exception() << "Expected nonnegative stiffnesses and viscosity and a "
+-                                "positive shear scale."
++          Alert::Exception() << "Expected nonnegative stiffnesses and viscosity and a positive shear scale."
+                              << Alert::Raise;
+         }
+         mesh.getConnectivity().compute(2, 3);
+@@ -206,11 +208,17 @@
+         for (auto& B : m_B)
+           B = pattern;
+         m_volume = Vector::Zero(groups);
++        m_stress.resize(m_cells.size());
++        m_star.resize(n);
++        if(bricks) throw std::runtime_error("P1 only in the threaded control");
+         for (auto& K : m_cells)
+         {
+           m_volume[K.group] += K.volume;
+           for (Index i = 0; i < 4; ++i)
++          {
+             K.entries[i] = &pattern.coeffRef(K.nodes[i], K.group) - pattern.valuePtr();
++            m_star[K.nodes[i]].emplace_back(&K - m_cells.data(), i);
++          }
+         }
+         if (!groups || m_volume.minCoeff() <= 0)
+         {
+@@ -239,16 +247,10 @@
+               if (!(input >> v) || v >= mesh.getVertexCount())
+                 Alert::Exception() << "Invalid Q2 connectivity." << Alert::Raise;
+               i = V.getDOFs(0, v)[0];
+-              if (!pattern.coeff(i, g))
+-              {
+-                Alert::Exception()
+-                  << "Q2 cell and linear support disagree." << Alert::Raise;
+-              }
++              if (!pattern.coeff(i,g))
++                Alert::Exception() << "Q2 cell and linear support disagree." << Alert::Raise;
+             }
+-            auto unique = ids;
+-            std::sort(unique.begin(), unique.end());
+-            if (std::adjacent_find(unique.begin(), unique.end()) != unique.end() ||
+-              pattern.innerVector(g).nonZeros() != ids.size())
++            if (pattern.innerVector(g).nonZeros() != ids.size())
+               Alert::Exception() << "Expected 27 vertices per Q2 cell." << Alert::Raise;
+             for (Index j = 0; j < q.getSize(); ++j)
+             {
+@@ -257,29 +259,24 @@
+               for (Index i = 0; i < ids.size(); ++i)
+               {
+                 const auto& x = element.getNode(i);
+-                const Index pos = std::lround(2 * x[0] + 6 * x[1] + 18 * x[2]);
++                const Index pos = std::lround(2*x[0]+6*x[1]+18*x[2]);
+                 K.nodes[i] = ids.at(pos);
+                 K.entries[i] = &pattern.coeffRef(K.nodes[i], g) - pattern.valuePtr();
+-                const auto d = basis.getGradient(j, i);
+-                K.gradient.col(i) = Vec(d[0], d[1], d[2]);
++                const auto d = basis.getGradient(j,i);
++                K.gradient.col(i) = Vec(d[0],d[1],d[2]);
+               }
+               const Tensor J = K.deformation(m_X);
+-              const Real det = J.determinant();
+-              if (!(det > 0 && std::isfinite(det)))
++              if (!(J.determinant() > 0))
+                 Alert::Exception() << "Folded Q2 reference map." << Alert::Raise;
+-              K.volume = q.getWeight(j) * det;
++              K.volume = q.getWeight(j) * J.determinant();
+               K.gradient = J.inverse().transpose() * K.gradient;
+               m_volume[g] += K.volume;
+               for (Index i = 0; i < ids.size(); ++i)
+-                m_mass[K.nodes[i]] += K.volume * basis.getBasis(j, i);
++                m_mass[K.nodes[i]] += K.volume * basis.getBasis(j,i);
+             }
+           }
+-          if (!m_mass.allFinite() || !(m_mass.minCoeff() > 0) ||
+-            !(input >> std::ws).eof())
+-          {
+-            Alert::Exception() << "Invalid lumped mass or extra Q2 cells."
+-                               << Alert::Raise;
+-          }
++          if (!(m_mass.minCoeff() > 0) || !(input >> std::ws).eof())
++            Alert::Exception() << "Invalid lumped mass or extra Q2 cells." << Alert::Raise;
+           for (Index j = 0; j < 3; ++j)
+           {
+             for (Index i = 0; i < n; ++i)
+@@ -340,39 +337,59 @@
+         Vector& weight, Vector& impulse, Real& defect)
+       {
+         Field r = Field::Zero(3, X.cols());
+-        const bool first = !impulse.size();
++        const bool first = !weight.size();
++        if(first)weight=m_mass;
++        auto& solver=guess->factor;
+         for (auto& B : m_B)
+           std::fill_n(B.valuePtr(), B.nonZeros(), 0.);
+-        const bool valid = integrate([&](const auto& K) {
++        bool invalid = false;
++#ifdef _OPENMP
++#pragma omp parallel for reduction(|| : invalid)
++#endif
++        for (Index k = 0; k < m_cells.size(); ++k)
++        {
++          const auto& K = m_cells[k];
+           const Tensor F = K.deformation(X), H = K.deformation(Y);
+           const Real J = F.determinant(), L = H.determinant();
+           if (!(L > 0 && ((F + H) / 2).determinant() > 0))
+-            return false;
++          {
++            invalid = true;
++            continue;
++          }
+           const Real secant = J == L ? 1 / J : std::log1p((L - J) / J) / (L - J);
+           const Tensor C = volumeGradient(F, H);
+           Tensor P = (F + H) / 2 + (m_bulk * (J + L - 1 - 1 / (J * L)) / 4 - secant) * C;
+           P *= m_scale;
+           if (m_viscosity > 0)
+             P += viscous((F + H) / 2, K.deformation(W));
+-          for (Index i = 0; i < K.nodes.size(); ++i)
++          m_stress[k] = {P, C, J};
++        }
++        if (invalid)
++          return {};
++        // Each vertex owns one residual column and one row of each B.
++        // Gather its incident cells in the original order at any thread count.
++#ifdef _OPENMP
++#pragma omp parallel for
++#endif
++        for (Index v = 0; v < m_star.size(); ++v)
++        {
++          for (const auto& [k, i] : m_star[v])
+           {
++            const auto& K = m_cells[k];
++            const auto& [P, C, J] = m_stress[k];
+             const Vec g = K.volume * K.gradient.col(i);
+-            r.col(K.nodes[i]) += P * g;
++            r.col(v) += P * g;
+             const Vec b = C * g;
+             // Approximate the mean diagonal of the viscous block
+             // eta J (|grad N|^2 I + grad N grad N^T) using the volume secant.
+             if (first)
+             {
+-              weight[K.nodes[i]] +=
+-                (2 * h / 3) * m_viscosity * b.squaredNorm() / (J * K.volume);
++              weight[v] += (2 * h / 3) * m_viscosity * b.squaredNorm() / (J * K.volume);
+             }
+             for (Index j = 0; j < 3; ++j)
+               m_B[j].valuePtr()[K.entries[i]] += b[j];
+           }
+-          return true;
+-        });
+-        if (!valid)
+-          return {};
++        }
+         if (m_wall > 0)
+         {
+           for (const auto& s : m_skin)
+@@ -392,6 +409,9 @@
+         if (first)
+         {
+           weight.array() /= m_mass.array();
++        }
++        if(!impulse.size())
++        {
+           impulse = Vector::Zero(m_volume.size());
+           Sparse S(m_volume.size(), m_volume.size());
+           for (Index j = 0; j < 3; ++j)
+@@ -400,13 +420,13 @@
+             const Vector D = m_inverse[j].cwiseQuotient(weight);
+             S += Sparse(B.transpose() * (D.asDiagonal() * B));
+           }
+-          if (!m_analyzed)
++          if (true)
+           {
+-            m_solver.analyzePattern(S);
++            solver.analyzePattern(S);
+             m_analyzed = true;
+           }
+-          m_solver.factorize(S);
+-          if (m_solver.info() != Eigen::Success || m_solver.vectorD().minCoeff() <= 0)
++          solver.factorize(S);
++          if (solver.info() != Eigen::Success || solver.vectorD().minCoeff() <= 0)
+             Alert::Exception() << "Singular pressure Schur complement." << Alert::Raise;
+         }
+         Field U = W;
+@@ -419,7 +439,7 @@
+             weight.transpose().array();
+           rhs += m_B[j].transpose() * U.row(j).transpose();
+         }
+-        const Vector correction = m_solver.solve(rhs);
++        const Vector correction = solver.solve(rhs);
+         impulse += correction;
+         rhs.setZero();
+         for (Index j = 0; j < 3; ++j)
+@@ -445,8 +465,8 @@
+         constexpr Real relative = 1.e-10;
+         constexpr size_t limit = 160; // Allow slow decay under large viscous stretch.
+
+-        Vector weight = m_mass, impulse;
+-        U = V;
++        Vector weight, impulse=guess->q;
++        U=impulse.size()?guess->U:V;
+         iterations = 0;
+         while (iterations < limit)
+         {
+@@ -487,6 +507,8 @@
+           if (change <= relative * std::max(Real(1), updated.cwiseAbs().maxCoeff()))
+           {
+             U = updated;
++            guess->U=U;
++            guess->q=impulse;
+             if (m_viscosity > 0)
+             {
+               const Field midpoint = X + h / 2 * U;
+@@ -519,6 +541,13 @@
+         return false;
+       }
+
++      struct Guess
++      {
++        Field U;
++        Vector q;
++        Eigen::SimplicialLDLT<Sparse> factor;
++      };
++      Guess* guess=nullptr;
+       Real m_wall, m_bulk, m_scale, m_viscosity, m_selfEnergy;
+       Optional<BallContact> m_contact;
+       Field m_X;
+@@ -528,6 +557,8 @@
+       std::array<Sparse, 3> m_B;
+       Eigen::SimplicialLDLT<Sparse> m_solver;
+       bool m_analyzed;
++      std::vector<Stress> m_stress;
++      std::vector<std::vector<std::pair<Index, Index>>> m_star;
+       std::vector<Cell> m_cells;
+       std::vector<QuadraticPoint> m_quadratic;
+       std::vector<Sample> m_skin;
+--- a/examples/PETSc/FreeSurface/Entry.h
++++ b/examples/PETSc/FreeSurface/Entry.h
+@@ -11,6 +11,7 @@
+ #include <Rodin/Math/Vector.h>
+ #include <Rodin/Math/SparseMatrix.h>
+ #include <fstream>
++#include <cstdlib>
+ #include <Eigen/Geometry>
+ #include <Eigen/Eigenvalues>
+
+@@ -27,14 +28,22 @@
+   using Points = std::vector<Vec>;
+
+   // Length, density and stress units for both phases.
+-  constexpr Real radius = 0.0262, density = 937, shear = 12300;
++  inline Real positive(const char* key)
++  {
++    const char* raw=std::getenv(key);
++    const Real value=raw ? std::stod(raw) : 0.;
++    if (!(value>0 && std::isfinite(value)))
++      throw std::invalid_argument(key);
++    return value;
++  }
++  inline const Real radius=positive("R_MM")/1000, density=positive("RHO_SOLID"), shear=positive("G_KPA")*1000;
+   const Real wave = std::sqrt(shear / density);
+-  constexpr Real rho = 1000 / density, gravity = 9.81 * radius * density / shear;
++  inline const Real rho = 1000 / density, gravity = 9.81 * radius * density / shear;
+   // Accuracy of the material/mesh contact solve as a fraction of pitch.
+   constexpr Real gapTolerance = 0.001;
+   // Test quarter steps including the endpoint to capture reclosures.
+   constexpr Index stations = 4;
+-  constexpr Real tension = 0.072 / (shear * radius);
++  inline const Real tension = 0.072 / (shear * radius);
+   const Real viscosity = 0.001 * wave / (shear * radius);
+
+   /// @returns Edge matrix of tetrahedron @p t in coordinates @p x.
+--- a/examples/PETSc/FreeSurface/Entry.cpp
++++ b/examples/PETSc/FreeSurface/Entry.cpp
+@@ -25,6 +25,7 @@
+  * Fractional step limits are rounded to the nearest nanosecond.
+  */
+ #include "Ball.h"
++#include <map>
+ #include "Impact.h"
+ #include "Traction.h"
+
+@@ -59,7 +60,7 @@
+       {
+         const auto begin = std::chrono::steady_clock::now();
+         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
+-        constexpr Real energy = shear * radius * radius * radius;
++        const Real energy = shear * radius * radius * radius;
+         const Real momentum = energy / wave;
+         const bool faceted = mode == "faceted";
+         const bool prescribed = mode == "oblique" || mode == "incline" || faceted;
+@@ -261,6 +262,7 @@
+           const Real delta = ticks * 1.e-9 * wave / radius;
+           if (rigid)
+             V.row(2).array() -= gravity * delta / 2;
++          std::map<std::pair<Index,Index>, Ball::Guess> trial;
+           Impact water(pool, delta);
+           Field W;
+           Real dissipated = 0, reaction = 0;
+@@ -318,14 +320,20 @@
+                 Index count;
+                 Real change;
+                 const Real parts = Real(steps * units) / span;
+-                if (!ball.advance(
+-                      Y, W, load, delta / parts, dissipated, count, change, stage))
++                auto& seed = trial[{j,span}];
++                ball.guess = &seed;
++                const bool reuse = seed.q.size();
++                if (!ball.advance(Y, W, load, delta / parts, dissipated, count, change, stage))
+                 {
++                  if (reuse)
++                  {
++                    seed.q.resize(0);
++                    continue;
++                  }
+                   if (span == 1)
+                     Alert::Exception() << "Material iteration failed." << Alert::Raise;
+                   span /= 2;
+-                  std::ofstream("bisect.csv", std::ios::app)
+-                    << step << ',' << j << ',' << span << '\n';
++                  std::ofstream("bisect.csv", std::ios::app) << step << ',' << j << ',' << span << '\n';
+                   continue;
+                 }
+                 water.arms += (Y - delta / (2 * parts) * stage) / parts;
+@@ -404,19 +412,18 @@
+   using namespace Rodin;
+   try
+   {
+-    const bool bisect = argc > 17 && StringView(argv[argc - 1]) == "bisect";
++    const bool bisect = argc > 17 && StringView(argv[argc-1]) == "bisect";
+     if (bisect)
+       --argc;
+     Real factor = 1;
+-    const bool scale = argc >= 19 && StringView(argv[argc - 2]) == "G";
++    const bool scale = argc >= 19 && StringView(argv[argc-2]) == "G";
+     if (scale)
+     {
+-      factor = std::stod(argv[argc - 1]);
++      factor = std::stod(argv[argc-1]);
+       argc -= 2;
+     }
+-    if ((scale || bisect) &&
+-      (StringView(argv[2]) != "skip" || StringView(argv[16]) != "off" ||
+-        (argc > 17 && StringView(argv[17]) != "q2")))
++    if ((scale || bisect) && (StringView(argv[2]) != "skip" ||
++        StringView(argv[16]) != "off" || (argc > 17 && StringView(argv[17]) != "q2")))
+       Alert::Exception() << "Solid controls require a free slip shot." << Alert::Raise;
+     if (argc < 11 || argc == 18 || argc > 19)
+     {
+@@ -482,8 +489,7 @@
+     }
+     MMG::Mesh mesh;
+     mesh.load(argv[1], IO::FileFormat::MEDIT);
+-    FreeSurface::Ball ball(
+-      mesh, true, 0, 64, std::stod(argv[9]), 6, quadratic ? argv[18] : nullptr, factor);
++    FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6, quadratic ? argv[18] : nullptr, factor);
+     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
+       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
+       flux, minmod, recovered, rounding, tangentCrest, argc <= 13 || std::stoi(argv[13]),
+--- a/examples/PETSc/FreeSurface/Impact.cpp
++++ b/examples/PETSc/FreeSurface/Impact.cpp
+@@ -193,7 +193,7 @@
+     std::vector<std::pair<Field, Field>> secants;
+     Real seconds = 0;
+     Index evaluations = 0, iterations = 0;
+-    constexpr Index limit = 72; // Refinements of the moved contact geometry.
++    constexpr Index limit = 288; // Refinements of the moved contact geometry.
+     for (Index pass = 0;; ++pass)
+     {
+       const Index old = lambda.size();
+@@ -442,7 +442,7 @@
+       }
+
+       // Projected coordinate descent tolerates repeated closest features.
+-      constexpr Index sweeps = 20000; // Cap slow convergence for nearly duplicate cuts.
++      constexpr Index sweeps = 80000; // Cap slow convergence for nearly duplicate cuts.
+       const Real tolerance =
+         elastic ? gapTolerance / 10 : 1.e-5; // Linearized gap in pitch units.
+       for (Index sweep = 0;; ++sweep)
+@@ -582,7 +582,7 @@
+       constraint += p.dot(m_div[d] * u.row(d).transpose());
+     const Real recoil = inverse * (force.x() * force.x() + force.z() * force.z()) / 2;
+     const Real net = work + constraint - kinetic - recoil;
+-    constexpr Real joule = shear * radius * radius * radius;
++    const Real joule = shear * radius * radius * radius;
+     if (pool.audit)
+     {
+       Field fluid(3, n);
+--- a/examples/PETSc/FreeSurface/WetPatch.cpp
++++ b/examples/PETSc/FreeSurface/WetPatch.cpp
+@@ -15,7 +15,7 @@
+       m_round(0),
+       m_unilateral(false)
+   {
+-    constexpr Real limit = 99000 / shear; // Atmospheric minus vapour pressure at 20 C.
++    const Real limit = 99000 / shear; // Atmospheric minus vapour pressure at 20 C.
+     const auto& x = pool.x;
+     pool.trace.clear();
+     pool.mortar(x, x, start, 1, Basin::Gap::Touch);
+@@ -130,7 +130,7 @@
+         interior += value;
+       }
+     }
+-    constexpr Real area = radius * radius;
++    const Real area = radius * radius;
+     const Real unit = shear * area * radius / wave;
+     std::ofstream out("suction.csv", std::ios::app);
+     if (!pool.interval && !m_round)
+--- a/examples/PETSc/FreeSurface/Traction.cpp
++++ b/examples/PETSc/FreeSurface/Traction.cpp
+@@ -208,7 +208,7 @@
+                          << change << " work " << work << " momentum " << mismatch
+                          << " torque " << torque.y() << Alert::Raise;
+     }
+-    constexpr Real energy = shear * radius * radius * radius;
++    const Real energy = shear * radius * radius * radius;
+     const Real momentum = energy / wave;
+     std::ofstream out("traction.csv", std::ios::app);
+     if (pool.interval == 1)
+--- a/examples/PETSc/FreeSurface/WaterAudit.cpp
++++ b/examples/PETSc/FreeSurface/WaterAudit.cpp
+@@ -10,8 +10,8 @@
+ {
+   namespace
+   {
+-    constexpr Real volume = 2 * radius * radius * radius;
+-    constexpr Real kg = density * volume, joule = shear * volume;
++    const Real volume = 2 * radius * radius * radius;
++    const Real kg = density * volume, joule = shear * volume;
+     const Real momentum = wave * kg;
+
+     // Integrate the area vector of the linearly moving triangle in unit time.
