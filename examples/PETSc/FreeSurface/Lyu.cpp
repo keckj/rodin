@@ -16,6 +16,8 @@
  * reposition vertices tangentially on the translation time scale.
  * Use layers to relax interior drift on the same time scale. Use walls
  * for that case with zero velocity on the outer side and bottom.
+ * The driven mode prescribes constant velocity on the layers mesh.
+ * A final diagnostic keyword changes a single water treatment.
  */
 #include "Impact.h"
 #include <chrono>
@@ -199,7 +201,8 @@ namespace FreeSurface
 
     public:
       static void run(Real speed, Real angle, Real h, Real hz, Real layer, Real length,
-        Real width, Real us, Real end, Real spin, Real friction, StringView mode)
+        Real width, Real us, Real end, Real spin, Real friction, StringView mode,
+        StringView diagnostic)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
@@ -207,13 +210,17 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
+        const bool driven = mode == "driven";
+        const Real acceleration = driven ? 0 : gravity;
+        if (driven && (friction != 0 || spin != 0))
+          Alert::Exception() << "Prescribed translation requires slip." << Alert::Raise;
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
         Basin pool(h, Vec(-side, 0, -width),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
-        if (mode == "ale" || mode == "layers" || mode == "walls")
+        if (mode == "ale" || mode == "layers" || mode == "walls" || driven)
         {
           pool.columns = &reference;
           pool.speedScale = speed / wave;
@@ -231,11 +238,38 @@ namespace FreeSurface
         if (mode == "dense")
           pool.corridor = 0;
         pool.height = false;
+        // Single changes for the paired free and prescribed load tests.
+        if (diagnostic == "sharp")
+          pool.rounding = 0;
+        else if (diagnostic == "tangent")
+          pool.tangentCrest = true;
+        else if (diagnostic == "height")
+          pool.height = true;
+        else if (diagnostic == "midpoint")
+          pool.flux = 1;
+        else if (diagnostic == "central")
+          pool.flux = 0;
+        else if (diagnostic == "recover")
+        {
+          pool.flux = 1;
+          pool.recovered = true;
+        }
+        else if (diagnostic == "relax")
+          pool.speedScale /= 2;
+        else if (diagnostic == "pressure")
+          pool.subscale /= 2;
+        else if (diagnostic == "tight")
+          pool.rigidCut /= 4;
+        else if (diagnostic == "sweep")
+          pool.rigidStations *= 2;
+        else if (diagnostic != "base")
+          Alert::Exception() << "Unknown water diagnostic." << Alert::Raise;
         Vec impulse = Vec::Zero(), drag = Vec::Zero();
         Real normal = 0;
         std::ofstream out("history.csv");
         out << "step,time,x,z,vx,vz,omega,ix,iz,tx,tz,normal,wet,penetration,defect,"
-               "volume,nodes,cells,fits,qmin,wall,closure\n"
+               "volume,nodes,cells,fits,qmin,wall,"
+            << (driven ? "velocity_error_m_s" : "closure") << '\n'
             << std::setprecision(16);
         const Real volume = radius * radius * radius / rho;
         Optional<Real> exitTime;
@@ -258,7 +292,7 @@ namespace FreeSurface
               << pool.wet.size() << ',' << pool.fits << ',' << pool.quality << ','
               << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
                    .count()
-              << ',' << closure << std::endl;
+              << ',' << (driven ? wave * (U - initial).norm() : closure) << std::endl;
           if (!out || !U.allFinite() || !X.allFinite() || !std::isfinite(omega))
             Alert::Exception() << "Invalid steel trajectory." << Alert::Raise;
           if (X.z() >= 1 && U.z() > 0 && !exitTime)
@@ -274,7 +308,7 @@ namespace FreeSurface
             break;
           }
           const Real dt = us * 1.e-6 * wave / radius;
-          U.z() -= gravity * dt / 2;
+          U.z() -= acceleration * dt / 2;
           if (window && X.x() >= h)
           {
             const Real beforeMass = pool.mass.sum();
@@ -296,7 +330,7 @@ namespace FreeSurface
             before = pool.surface;
           Impact water(pool, dt);
           water.reactions = &loads;
-          impulse += water.solve(X, velocity, 1 / mass, false);
+          impulse += water.solve(X, velocity, driven ? 0 : 1 / mass, false);
           if (pool.stick)
           {
             // The final momentum correction in the ALE transfer redistributes
@@ -317,7 +351,7 @@ namespace FreeSurface
             impulse += change;
             drag += change;
           }
-          U.z() -= gravity * dt / 2;
+          U.z() -= acceleration * dt / 2;
         }
       }
   };
@@ -329,14 +363,16 @@ int main(int argc, char** argv)
   try
   {
     if (argc != 12 &&
-      !(argc == 13 &&
+      !((argc == 13 || argc == 14) &&
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
-          StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls")))
+          StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
+          StringView(argv[12]) == "driven")))
     {
-      Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window|ale|guard|layers|walls]."
-                         << Alert::Raise;
+      Alert::Exception()
+        << "Expected v angle h hz layer reach width dt_us end_us spin "
+           "ratio [dense|window|ale|guard|layers|walls|driven] [diagnostic]."
+        << Alert::Raise;
     }
     std::array<Real, 11> a;
     for (Index i = 0; i < a.size(); ++i)
@@ -348,7 +384,8 @@ int main(int argc, char** argv)
     if (a[1] >= 90 || a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
     FreeSurface::Steel::run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9],
-      a[10], argc == 13 ? StringView(argv[12]) : StringView("strip"));
+      a[10], argc >= 13 ? StringView(argv[12]) : StringView("strip"),
+      argc == 14 ? StringView(argv[13]) : StringView("base"));
   }
   catch (const std::exception& e)
   {

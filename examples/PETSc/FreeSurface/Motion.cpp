@@ -712,10 +712,11 @@ namespace FreeSurface
         dp[j] = pressure[t[j + 1]] - pressure[t[0]];
       for (Index i : t)
       {
-        relative +=
-          (rho * (velocity.col(i) - (x[i] - start[i]) / dt) + gradient.col(i)) / 4;
+        relative += (rho * (velocity.col(i) - (x[i] - start[i]) / dt) +
+                      subscale * gradient.col(i)) /
+          4;
       }
-      relative -= G * dp;
+      relative -= subscale * (G * dp);
       const Vec b = dt * volume / 4 * G.transpose() * relative;
       const std::array<Real, 4> r{-b.sum(), b[0], b[1], b[2]};
       for (Index i = 1; i < 4; ++i)

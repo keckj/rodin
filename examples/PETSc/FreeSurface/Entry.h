@@ -160,6 +160,9 @@ namespace FreeSurface
     Real speedScale = 0;
     bool layered = false;
     bool stick = false; ///< Clamp the outer side and floor for the wall check.
+    Real subscale = 1; ///< Weight of pressure-gradient variance and its mass flux.
+    Real rigidCut = 1.e-4; ///< Add rigid supporting planes beyond this fraction of h.
+    Index rigidStations = stations; ///< Interior and endpoint samples per rigid step.
 
     friend class Steel;
 

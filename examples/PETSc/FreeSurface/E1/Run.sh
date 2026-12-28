@@ -1,0 +1,86 @@
+#!/bin/bash
+# Distributed under the Boost Software License, Version 1.0.
+# Launch via on.sh on the dedicated compute node.
+set -eo pipefail
+test -n "$OAR_JOB_ID" && [[ $(hostname -s) == kraken-c[0-9]* ]] || exit 1
+export Q1=/tmp/$USER-splash-braking-$OAR_JOB_ID D1_STORE=$PWD/e1
+P=examples/PETSc/FreeSurface
+mkdir -p "$Q1"/{src,build,runs,saved,out} "$D1_STORE"/{logs,runs}
+cp src/$P/D1/{placement,Campaign,Compare}.py "$Q1/"
+cp src/$P/E1/*.py "$Q1/" 2>/dev/null || true
+chmod +x "$Q1/placement.py"
+. ./env.sh
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+ulimit -c 0
+case "$1" in
+  build)
+    hostname
+    grep allowed_list /proc/self/status
+    df -h /tmp
+    rsync -a --exclude third-party src/ "$Q1/src/"
+    rsync -a --exclude .git /hoyt/keckj/splash-contact/src/third-party/ "$Q1/src/third-party/"
+    cd "$Q1"
+    export SLOT_LIMIT=$(python3 -B - <<'PY'
+from placement import slots
+from collections import Counter
+mem=int(open('/proc/meminfo').read().split('MemAvailable:')[1].split()[0])
+print(min(len(slots()),max(1,mem//(4*1024**2))))
+PY
+)
+    echo "Build concurrency $SLOT_LIMIT"
+    trap 'cp -f configure.log compile.log "$D1_STORE/logs/"' EXIT
+    touch compile.log
+    ./placement.py cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
+      -DCMAKE_CXX_FLAGS=-march=native -DRODIN_INSTALL_RESOURCES=OFF \
+      -DRODIN_USE_MPI=ON -DRODIN_USE_OPENMP=ON -DRODIN_USE_KOKKOS=ON \
+      -DRODIN_USE_PETSC=ON -DRODIN_BUILD_EXAMPLES=ON -DRODIN_BUILD_UNIT_TESTS=OFF \
+      -DRODIN_BUILD_CONVERGENCE_TESTS=OFF -DRODIN_BUILD_MANUFACTURED_TESTS=OFF \
+      -DRODIN_WITH_PY=OFF \
+      -DCMAKE_PREFIX_PATH="$S/hdf5-install;$S/boost-install;$S/eigen-install;$S/kokkos-install;$PETSC_DIR" \
+      -DBoost_ROOT="$S/boost-install" -DHDF5_ROOT="$S/hdf5-install" \
+      -DKokkos_DIR="$S/kokkos-install/lib/cmake/Kokkos" \
+      -DCMAKE_CXX_COMPILER_LAUNCHER="$Q1/placement.py" \
+      -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
+    cmake --build build --target PETSc_Lyu -j "$SLOT_LIMIT" > compile.log 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do tail -1 compile.log | cut -c1-160; sleep 10; done
+    wait "$pid" || { grep -E "error:|Error|undefined reference" compile.log | head -15 | cut -c1-260; exit 1; }
+    cp build/$P/PETSc_Lyu .
+    cp PETSc_Lyu "$D1_STORE/"
+    ;;
+  rebuild)
+    rsync -a src/$P/ "$Q1/src/$P/"
+    cd "$Q1"
+    cmake --build build --target PETSc_Lyu -j "$(./placement.py)" > rebuild.log 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do tail -1 rebuild.log; sleep 6; done
+    cp rebuild.log "$D1_STORE/logs/"
+    wait "$pid" || { tail -30 rebuild.log; exit 1; }
+    cp build/$P/PETSc_Lyu .
+    cp PETSc_Lyu "$D1_STORE/"
+    ;;
+  save)
+    cd "$Q1"
+    for dir in /hoyt/keckj/splash-datasets/d1/runs/W[234]-m[01]-t[01]-s0-f0-b3-l240-layers; do
+      test "$(cat "$dir/code")" = 0
+      echo "${dir##*/}"
+      cp -r "$dir" saved/
+    done
+    head -2 saved/W2-m1-t1-*/{cuts,history,transfer,projection,window}.csv
+    ;;
+  reduce)
+    cd "$Q1"
+    for file in "$D1_STORE"/runs/*/code; do
+      if test -f "$file"; then
+        name=$(basename "$(dirname "$file")")
+        cp "$file" "runs/$name/"
+      fi
+    done
+    ./placement.py env -u LD_LIBRARY_PATH python3 -B Reduce.py
+    cp out/* "$D1_STORE/"
+    ;;
+  *)
+    cd "$Q1"
+    exec python3 -B Series.py "$@"
+    ;;
+esac

@@ -91,7 +91,7 @@ namespace FreeSurface
     m_predictor.row(2).array() -= pool.g * dt;
     // Orthogonal subscales. The pressure-gradient variance vanishes
     // identically on affine fields, including the hydrostatic head.
-    Sparse A = L / rho;
+    Sparse A = pool.subscale * (L / rho);
     Vector b = Vector::Zero(n);
     for (Index j = 0; j < 3; ++j)
     {
@@ -107,10 +107,10 @@ namespace FreeSurface
       }
       const Sparse average = D.transpose() * all.asDiagonal() * D;
 
-      A += Sparse(D * inverse.asDiagonal() * D.transpose()) - average;
+      A += Sparse(D * inverse.asDiagonal() * D.transpose()) - pool.subscale * average;
       b -= D * u;
     }
-    // The projected terms cancel in the interior.
+    // At unit weight the projected terms cancel in the interior.
     constexpr Real cancellation =
       1.e-16; // Drop roundoff after cancellation in scaled units.
     A.prune(1., cancellation);

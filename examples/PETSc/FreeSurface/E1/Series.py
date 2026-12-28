@@ -1,0 +1,58 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""Dispatch the predeclared cases through D1's bound, sampled serial slots."""
+import math
+import sys
+import Campaign
+
+variants = ('base', 'sharp', 'tangent', 'midpoint', 'central', 'recover',
+            'height', 'pressure', 'relax', 'tight', 'sweep', 'deep', 'thin')
+
+
+def driven(label, h, steps, width=2.25):
+    speed = math.hypot(30, 10)
+    angle = math.degrees(math.atan2(10, 30))
+    hz = h / (4 if label == 'thin' else 2)
+    depth = .6 if label == 'deep' else .3
+    name = f"R-{label}-{h}-{steps}-b{width}"
+    key = 'base' if label in ('deep', 'thin') else label
+    return name, ["PETSc_Lyu", speed, angle, h, hz, depth, 240, width,
+                  10.5 / steps, 10.5, 0, 0, "driven", key]
+
+
+def shot(label, i, fine=0, half=0):
+    name, args = Campaign.steel(i, fine, half, width=3, reach=240)
+    if label == 'deep':
+        args[5] *= 2
+    if label == 'thin':
+        args[4] /= 2
+    key = 'base' if label in ('deep', 'thin') else label
+    return f"W{i}-{label}-{fine}{half}", args + ["layers", key]
+
+
+def commands(batch):
+    if batch == "reference":
+        for h in (.075, .05):
+            for steps in (10, 20):
+                yield driven('base', h, steps)
+    elif batch == "controls":
+        for label in sys.argv[2:] or variants:
+            for i in (2, 4):
+                yield shot(label, i)
+            yield driven(label, .075, 20)
+    elif batch == "repeat":
+        for label in sys.argv[2:]:
+            yield driven(label, .05, 20)
+            for i in (2, 4):
+                for f, t in [(0, 1), (1, 0), (1, 1)]:
+                    yield shot(label, i, f, t)
+    elif batch == "resolution":
+        for label in sys.argv[2:] or ['base']:
+            for h, n in [(.05, 20), (.05, 40), (.0375, 20), (.0375, 40)]:
+                yield driven(label, h, n)
+    else:
+        raise ValueError(batch)
+
+
+if __name__ == '__main__':
+    Campaign.commands = commands
+    Campaign.main()

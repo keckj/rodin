@@ -118,7 +118,6 @@ namespace FreeSurface
     penetration = 0;
     // Each plane touches the moved face at the closest point of the
     // closed triangle. Retain the old planes during nonlinear refinement.
-    constexpr Real tolerance = 1.e-4; // Fraction of pitch.
     BallContact::Pair pair;
     pair.split = 1;
     for (const auto& f : surface)
@@ -135,15 +134,15 @@ namespace FreeSurface
         held.insert(i);
       // Sample intermediate configurations as well as the endpoint to
       // catch closing and reopening within one step.
-      for (Index k = stations; k > 0; --k)
+      for (Index k = rigidStations; k > 0; --k)
       {
-        const Real fraction = Real(k) / stations;
+        const Real fraction = Real(k) / rigidStations;
         const BallContact::Patch trial = z + fraction * change;
         const auto weights = pair.closest(trial);
         const Vec a = -trial * weights;
         const Real gap = a.norm() - 1;
         penetration = std::max(penetration, -gap);
-        if (gap >= -tolerance * h)
+        if (gap >= -rigidCut * h)
           continue;
         const Vec normal = a.normalized();
         const Real offset = (-normal.dot(z * weights) - 1) / fraction;
