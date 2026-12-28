@@ -27,7 +27,13 @@ namespace FreeSurface
   using Points = std::vector<Vec>;
 
   // Length, density and stress units for both phases.
+#ifdef RODIN_LYU
+  // Keep the original velocity unit for the mesh smoother. The rigid
+  // body's measured mass enters separately in Lyu.cpp.
+  constexpr Real radius = 0.0035, density = 937, shear = 12300;
+#else
   constexpr Real radius = 0.0262, density = 937, shear = 12300;
+#endif
   const Real wave = std::sqrt(shear / density);
   constexpr Real rho = 1000 / density, gravity = 9.81 * radius * density / shear;
   // Accuracy of the material/mesh contact solve as a fraction of pitch.
@@ -143,7 +149,11 @@ namespace FreeSurface
       swept;
 
     /// Create a tank between @p a and @p b at pitch @p spacing, with @p seed for grading perturbations and @p cavity for the free pulse.
-    Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity);
+    Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity,
+      Real length = 0, Real vertical = 0, Real layer = 0);
+
+    /// End of a uniform rigid-shot strip, zero for the original grading.
+    Real corridor;
 
     /**
      * Advance for @p dt using the pressure correction @p pressure and its continuous gradient @p gradient.

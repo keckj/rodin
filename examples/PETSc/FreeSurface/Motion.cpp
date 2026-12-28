@@ -108,23 +108,26 @@ namespace FreeSurface
     }
   }
 
-  Basin::Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity)
+  Basin::Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity,
+    Real length, Real vertical, Real layer)
     : h(spacing),
       g(gravity),
       low(a),
-      high(b)
+      high(b),
+      corridor(length)
   {
     // Q3e cavity grading. In the tank grade to two radii beyond the wake.
     std::mt19937 engine(seed);
     constexpr Real jitter = 0.1; // Fraction of pitch for mesh sensitivity.
     std::uniform_real_distribution<Real> perturb(-jitter, jitter);
-    const auto axis = [&](Real end, Real fine) {
+    const auto axis = [&](Real end, Real fine, Real pitch = 0) {
       std::vector<Real> grid{0};
       const Real ceiling = cavity ? 2 * h : 2;
       while (true)
       {
         const Real step =
-          std::min(ceiling, h + growth * std::max(0., grid.back() - fine));
+          std::min(ceiling, (pitch > 0 ? pitch : h) +
+            growth * std::max(0., grid.back() - fine));
         if (cavity ? (grid.back() >= fine && end - grid.back() <= 1.35 * ceiling)
                    : (end - grid.back() < 1.5 * step))
           break;
@@ -141,7 +144,7 @@ namespace FreeSurface
       return grid;
     };
     const bool shot = high.x() > high.y();
-    auto xs = axis(b.x(), shot ? reach : strip);
+    auto xs = axis(b.x(), corridor > 0 ? corridor : (shot ? reach : strip));
     if (a.x() < 0)
     {
       for (Real s : axis(-a.x(), strip))
@@ -150,7 +153,7 @@ namespace FreeSurface
           xs.insert(xs.begin(), -s);
       }
     }
-    const auto ys = axis(b.y(), strip), zs = axis(-a.z(), strip);
+    const auto ys = axis(b.y(), strip), zs = axis(-a.z(), layer > 0 ? layer : strip, vertical);
     const Index layers = zs.size();
     const Index n = xs.size() * ys.size();
     Vector area = Vector::Zero(n);
@@ -403,7 +406,7 @@ namespace FreeSurface
       if (low.x() == 0)
         return Real(1);
       const Vec p = (x[t[0]] + x[t[1]] + x[t[2]] + x[t[3]]) / 4;
-      const Real right = high.x() > high.y() ? reach : strip;
+      const Real right = corridor > 0 ? corridor : (high.x() > high.y() ? reach : strip);
       const Real distance =
         std::max({Real(0), p.x() - right, -strip - p.x(), p.y() - strip, -strip - p.z()});
       return h / std::min(Real(2), h + growth * distance);

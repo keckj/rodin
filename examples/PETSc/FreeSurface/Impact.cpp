@@ -116,7 +116,7 @@ namespace FreeSurface
     A.prune(1., cancellation);
     // Bound the fill of the three-dimensional factor on fine grids.
     constexpr Real fine = 0.125; // Empirical crossover in radii for the graded corridor.
-    m_iterative = pool.solid && pool.h <= fine;
+    m_iterative = (pool.solid && pool.h <= fine) || pool.corridor > 0;
     if (m_iterative)
     {
       m_system = std::move(A);
@@ -292,6 +292,11 @@ namespace FreeSurface
                            << " mismatch " << mismatch << " cuts " << m << Alert::Raise;
       }
       // Pressure response to each touched velocity degree of freedom.
+      if (pool.corridor > 0 && !elastic)
+      {
+        rigidContact(V.col(0), inverse, p, lambda);
+        continue;
+      }
       // Shared vertices and incremental contact planes reuse these solves.
       const Index prior = basis.size();
       for (Index i = old; i < m; ++i)
