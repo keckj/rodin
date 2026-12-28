@@ -18,6 +18,10 @@
  * In compression-only skip runs append cf or ratio and its coefficient
  * for a split tangential impulse on loaded faces.
  * Probe discards the wet trial and advances the original unilateral solution.
+ * For a quadratic solid append q2 and the .hex path after off.
+ * Append G and a positive shear multiplier to a free skip, with or without
+ * q2. This scales only the elastic potential, including its volume penalty.
+ * Append bisect last to halve rejected solid intervals as in PETSc_Ball.
  * Fractional step limits are rounded to the nearest nanosecond.
  */
 #include "Ball.h"
@@ -45,12 +49,13 @@ namespace FreeSurface
        * Use @p tangentCrest to remove normal displacement from crest relaxation.
        * Set @p backspin in rad/s about the negative y axis for elastic entry.
        * Measure @p incidence in degrees down from the horizontal.
+       * Enable @p bisect for recovery from a rejected material substep.
        * Use @p suction for opening contacts on the triangulated skin.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
         bool recovered, Real rounding, bool tangentCrest, bool height, Real backspin,
-        Real incidence, Suction suction, Traction traction)
+        Real incidence, Suction suction, Traction traction, bool bisect)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -161,17 +166,17 @@ namespace FreeSurface
             mean = V * m / mass;
             dp += V * m;
             solid = V.colwise().squaredNorm().dot(m) / 2;
-            for (const auto& K : ball.m_cells)
-            {
+            ball.integrate([&](const auto& K) {
               const Tensor F = K.deformation(X);
               const Real J = F.determinant();
               if (!(J > 0))
                 Alert::Exception() << "Invalid solid endpoint." << Alert::Raise;
               jmin = std::min(jmin, J);
-              solid += K.volume *
+              solid += ball.m_scale * K.volume *
                 ((F.squaredNorm() - 3) / 2 - std::log(J) +
                   ball.m_bulk * (J - 1) * (J - 1) * (1 + 1 / J) / 4);
-            }
+              return true;
+            });
           }
           Real attack = 0, stretch = 0, rotation = 0;
           if (!cavity)
@@ -280,15 +285,15 @@ namespace FreeSurface
             // Approximate only the derivative of the contact response
             // by the diagonal of the viscous midpoint system.
             Vector weight = m;
-            for (const auto& K : ball.m_cells)
-            {
+            ball.integrate([&](const auto& K) {
               const Tensor F = K.deformation(X);
               const Tensor G = F.inverse().transpose();
               const Real scale =
                 4 * delta * ball.m_viscosity * K.volume * F.determinant() / 9;
-              for (Index j = 0; j < 4; ++j)
+              for (Index j = 0; j < K.nodes.size(); ++j)
                 weight[K.nodes[j]] += scale * (G * K.gradient.col(j)).squaredNorm();
-            }
+              return true;
+            });
             for (auto& d : water.diagonal)
               d.array() *= m.array() / weight.array();
             water.start = X;
@@ -302,20 +307,36 @@ namespace FreeSurface
               W = V;
               dissipated = 0;
               water.arms = Field::Zero(3, V.cols());
-              for (Index j = 0; j < steps; ++j)
+              // Restoring the requested grid at aligned ticks keeps every
+              // trial inside the current constant-impulse water interval.
+              constexpr Index subdivisions = 1024;
+              const Index units = bisect ? subdivisions : 1;
+              Index span = units;
+              for (Index j = 0; j < steps * units;)
               {
                 Field stage;
                 Index count;
                 Real change;
+                const Real parts = Real(steps * units) / span;
                 if (!ball.advance(
-                      Y, W, load, delta / steps, dissipated, count, change, stage))
-                  Alert::Exception() << "Material iteration failed." << Alert::Raise;
-                water.arms += (Y - delta / (2 * steps) * stage) / steps;
-                for (const auto& K : ball.m_cells)
+                      Y, W, load, delta / parts, dissipated, count, change, stage))
                 {
+                  if (span == 1)
+                    Alert::Exception() << "Material iteration failed." << Alert::Raise;
+                  span /= 2;
+                  std::ofstream("bisect.csv", std::ios::app)
+                    << step << ',' << j << ',' << span << '\n';
+                  continue;
+                }
+                water.arms += (Y - delta / (2 * parts) * stage) / parts;
+                j += span;
+                if (span < units && j % (2 * span) == 0)
+                  span *= 2;
+                ball.integrate([&](const auto& K) {
                   if (!(K.deformation(Y).determinant() > 0))
                     Alert::Exception() << "Invalid solid substep." << Alert::Raise;
-                }
+                  return true;
+                });
                 checkSkin(body, Y);
               }
               return Y;
@@ -383,12 +404,26 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
+    const bool bisect = argc > 17 && StringView(argv[argc - 1]) == "bisect";
+    if (bisect)
+      --argc;
+    Real factor = 1;
+    const bool scale = argc >= 19 && StringView(argv[argc - 2]) == "G";
+    if (scale)
+    {
+      factor = std::stod(argv[argc - 1]);
+      argc -= 2;
+    }
+    if ((scale || bisect) &&
+      (StringView(argv[2]) != "skip" || StringView(argv[16]) != "off" ||
+        (argc > 17 && StringView(argv[17]) != "q2")))
+      Alert::Exception() << "Solid controls require a free slip shot." << Alert::Raise;
     if (argc < 11 || argc == 18 || argc > 19)
     {
       Alert::Exception() << "Expected mesh mode pitch dt_us end_us speed seed gap_mm "
                             "viscosity substep_us [off-centering [rounding [height "
                             "[backspin_rad_s [incidence_deg [off|probe|sealed|bound "
-                            "[cf|ratio value]]]]]]]."
+                            "[cf|ratio value or q2 path]]]]]]] [G factor] [bisect]."
                          << Alert::Raise;
     }
     const auto h = std::stod(argv[3]), speed = std::stod(argv[6]);
@@ -429,7 +464,10 @@ int main(int argc, char** argv)
     else if (rule != "off")
       Alert::Exception() << "Unknown suction rule." << Alert::Raise;
     FreeSurface::Traction traction;
-    if (argc == 19)
+    const bool quadratic = argc == 19 && StringView(argv[17]) == "q2";
+    if (quadratic && (StringView(argv[2]) != "skip" || suction != Suction::Off))
+      Alert::Exception() << "Expected skip and off with Q2." << Alert::Raise;
+    if (argc == 19 && !quadratic)
     {
       const Real value = std::stod(argv[18]);
       if (StringView(argv[2]) != "skip" || suction != Suction::Off ||
@@ -444,11 +482,12 @@ int main(int argc, char** argv)
     }
     MMG::Mesh mesh;
     mesh.load(argv[1], IO::FileFormat::MEDIT);
-    FreeSurface::Ball ball(mesh, true, 0, 64, std::stod(argv[9]), 6);
+    FreeSurface::Ball ball(
+      mesh, true, 0, 64, std::stod(argv[9]), 6, quadratic ? argv[18] : nullptr, factor);
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, recovered, rounding, tangentCrest, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, bisect);
   }
   catch (const std::exception& e)
   {

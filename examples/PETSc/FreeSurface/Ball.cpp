@@ -12,7 +12,8 @@
  * for spin), wall stiffness in G/R, extra volume stiffness in G and
  * output stride (zero disables snapshots), optional Kelvin-Voigt viscosity in Pa s
  * and contact quadrature degree (defaults 0 and 6). Append -half for symmetry
- * across y = 0. Cases are mode, spin, free, drift, wall, oblique, patch and
+ * across y = 0. A final .hex file selects Q2/P0 volume integration.
+ * Cases are mode, spin, free, drift, wall, oblique, patch and
  * replay. The last reads pressure.bin in native Real format. Supply the face
  * count, sample count and period in seconds, then sorted zero-based triples of
  * P1 indices in lexicographic order. Each interval contains one triple per
@@ -60,16 +61,64 @@ namespace FreeSurface
       Tensor F = Tensor::Identity() / std::sqrt(stretch);
       F(2, 2) = stretch;
       X = F * m_X;
-      const Tensor P = F - F.inverse().transpose();
-      const BoundaryNormal normal(mesh);
-      P1 space(mesh);
-      for (auto face = mesh.getBoundary(); face; ++face)
+      const Tensor P = m_scale * (F - F.inverse().transpose());
+      if (!m_quadratic.empty())
       {
-        const Point x(*face, Polytope::Traits(face->getGeometry()).getCentroid());
-        const auto a = normal(x);
-        const Vec traction = P * Vec(a[0], a[1], a[2]);
-        for (Index i : space.getDOFs(2, face->getIndex()))
-          load.col(i) += face->getMeasure() * traction / (3 * m_mass[i]);
+        // Integrate the prescribed nominal traction on each curved
+        // reference face. Opposite contributions cancel on shared faces.
+        constexpr auto type = Polytope::Type::Quadrilateral;
+        constexpr Index points = 3; // Q2 test times the oriented area vector.
+        const auto& q = QF::QuadratureFormula::get<QF::GaussLegendre>(type, points);
+        const H1Element<2, Real> face(type), cell(Polytope::Type::Hexahedron);
+        const auto& basis = face.getTabulation(q);
+        Index previous = m_volume.size();
+        for (const auto& K : m_quadratic)
+        {
+          if (K.group == previous)
+            continue;
+          previous = K.group;
+          for (Index k = 0; k < 3; ++k)
+          {
+            for (Real side : {0., 1.})
+            {
+              std::array<Index, 9> ids;
+              for (Index i = 0; i < ids.size(); ++i)
+              {
+                Math::SpatialPoint u{{0., 0., 0.}};
+                u[k] = side;
+                u[(k + 1) % 3] = face.getNode(i)[0];
+                u[(k + 2) % 3] = face.getNode(i)[1];
+                ids[i] = K.nodes.at(cell.getNodeIndex(u).value());
+              }
+              for (Index j = 0; j < q.getSize(); ++j)
+              {
+                Vec a = Vec::Zero(), b = Vec::Zero();
+                for (Index i = 0; i < ids.size(); ++i)
+                {
+                  const auto d = basis.getGradient(j, i);
+                  a += d[0] * m_X.col(ids[i]);
+                  b += d[1] * m_X.col(ids[i]);
+                }
+                const Vec force = (2 * side - 1) * q.getWeight(j) * P * a.cross(b);
+                for (Index i = 0; i < ids.size(); ++i)
+                  load.col(ids[i]) += basis.getBasis(j, i) * force / m_mass[ids[i]];
+              }
+            }
+          }
+        }
+      }
+      else
+      {
+        const BoundaryNormal normal(mesh);
+        P1 space(mesh);
+        for (auto face = mesh.getBoundary(); face; ++face)
+        {
+          const Point x(*face, Polytope::Traits(face->getGeometry()).getCentroid());
+          const auto a = normal(x);
+          const Vec traction = P * Vec(a[0], a[1], a[2]);
+          for (Index i : space.getDOFs(2, face->getIndex()))
+            load.col(i) += face->getMeasure() * traction / (3 * m_mass[i]);
+        }
       }
       // The reaction on the symmetry cut is not an imposed acceleration.
       for (Index i = 0; i < n; ++i)
@@ -191,8 +240,7 @@ namespace FreeSurface
       Vector defect = Vector::Zero(m_volume.size());
       Real elastic = 0, jmin = std::numeric_limits<Real>::max(), jmax = 0, square = 0,
            strain = 0;
-      for (const auto& K : m_cells)
-      {
+      integrate([&](const auto& K) {
         const Tensor F = K.deformation(X);
         const Real J = F.determinant();
         if (!(J > 0))
@@ -202,10 +250,11 @@ namespace FreeSurface
         jmax = std::max(jmax, J);
         defect[K.group] += K.volume * (J - 1);
         square += K.volume * (J - 1) * (J - 1);
-        elastic += K.volume *
+        elastic += m_scale * K.volume *
           ((F.squaredNorm() - 3) / 2 - std::log(J) +
             m_bulk * (J - 1) * (J - 1) * (1 + 1 / J) / 4);
-      }
+        return true;
+      });
       Real contact = 0, gap = std::numeric_limits<Real>::max();
       for (const auto& s : m_skin)
       {
@@ -264,11 +313,11 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
-    if (argc < 9 || argc > 11)
+    if (argc < 9 || argc > 12)
     {
-      Alert::Exception()
-        << "Expected mesh case dt steps speed stiffness bulk stride [viscosity [order]]."
-        << Alert::Raise;
+      Alert::Exception() << "Expected mesh case dt steps speed stiffness bulk stride "
+                            "[viscosity [order [bricks]]]."
+                         << Alert::Raise;
     }
     if (!(std::stod(argv[3]) > 0))
       Alert::Exception() << "Expected a positive time step." << Alert::Raise;
@@ -279,7 +328,8 @@ int main(int argc, char** argv)
     if (half)
       name.remove_suffix(5);
     FreeSurface::Ball ball(mesh, half, std::stod(argv[6]), std::stod(argv[7]),
-      argc > 9 ? std::stod(argv[9]) : 0, argc > 10 ? std::stoul(argv[10]) : 6);
+      argc > 9 ? std::stod(argv[9]) : 0, argc > 10 ? std::stoul(argv[10]) : 6,
+      argc > 11 ? argv[11] : nullptr);
     ball.run(mesh, name, std::stod(argv[3]), std::stoul(argv[4]), std::stod(argv[5]),
       std::stoul(argv[8]));
   }

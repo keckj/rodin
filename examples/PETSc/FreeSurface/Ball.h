@@ -8,12 +8,15 @@
 
 #include "Entry.h"
 #include "BallContact.h"
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <iomanip>
 #include <numbers>
 #include <Eigen/SparseCholesky>
 #include <Rodin/QF/WitherdenVincent.h>
+#include <Rodin/QF/GaussLegendre.h>
+#include <Rodin/Variational/H1.h>
 #include "Flow.h"
 
 namespace FreeSurface
@@ -40,7 +43,7 @@ namespace FreeSurface
   }
 
   /**
-   * @brief Mixed P1 displacement with one constant pressure per macroelement.
+   * @brief Mixed P1 or Q2 displacement with one constant pressure per macroelement.
    *
    * ## Architecture
    *
@@ -68,6 +71,47 @@ namespace FreeSurface
       }
     };
 
+    /// One integration point of an isoparametric Q2 cell with a constant multiplier.
+    struct QuadraticPoint
+    {
+      std::array<Index, 27> nodes, entries;
+      Math::FixedSizeMatrix<Real, 3, 27> gradient;
+      Index group;
+      Real volume;
+
+      /// @returns Material gradient of the nodal field @p x.
+      Tensor deformation(const Field& x) const
+      {
+        Tensor F = Tensor::Zero();
+        for (Index i = 0; i < nodes.size(); ++i)
+          F.noalias() += x.col(nodes[i]) * gradient.col(i).transpose();
+        return F;
+      }
+    };
+
+    /// Apply @p visit at the volume points of the selected element.
+    template <class Visitor>
+    bool integrate(Visitor visit) const
+    {
+      if (m_quadratic.empty())
+      {
+        for (const auto& K : m_cells)
+        {
+          if (!visit(K))
+            return false;
+        }
+      }
+      else
+      {
+        for (const auto& K : m_quadratic)
+        {
+          if (!visit(K))
+            return false;
+        }
+      }
+      return true;
+    }
+
     struct Sample
     {
       std::array<Index, 3> nodes;
@@ -92,17 +136,23 @@ namespace FreeSurface
        * @param bulk Additional stiffness on the unresolved volume change, in G.
        * @param viscosity Kelvin-Voigt viscosity in Pa s.
        * @param order Quadrature degree for the wall potential.
+       * @param scale Elastic energy multiplier relative to the reference shear modulus.
+       * @param bricks Optional Q2 tensor connectivity in the numbering of the linear trace mesh.
        */
-      Ball(MMG::Mesh& mesh, bool half, Real wall, Real bulk, Real viscosity, size_t order)
+      Ball(MMG::Mesh& mesh, bool half, Real wall, Real bulk, Real viscosity, size_t order,
+        const char* bricks = nullptr, Real scale = 1)
         : m_wall(wall),
           m_bulk(bulk),
+          m_scale(scale),
           m_viscosity(viscosity * wave / (radius * shear)),
           m_selfEnergy(0),
           m_analyzed(false)
       {
-        if (!(wall >= 0 && bulk >= 0 && viscosity >= 0))
+        if (!(wall >= 0 && bulk >= 0 && viscosity >= 0 && scale > 0 &&
+              std::isfinite(scale)))
         {
-          Alert::Exception() << "Expected nonnegative stiffnesses and viscosity."
+          Alert::Exception() << "Expected nonnegative stiffnesses and viscosity and a "
+                                "positive shear scale."
                              << Alert::Raise;
         }
         mesh.getConnectivity().compute(2, 3);
@@ -167,6 +217,78 @@ namespace FreeSurface
           Alert::Exception() << "Expected contiguous pressure labels from one."
                              << Alert::Raise;
         }
+        if (bricks)
+        {
+          // The tetrahedra supply the contact triangulation and the sparse
+          // support of the multiplier. Integrate the volume on Q2 cells only.
+          constexpr auto type = Polytope::Type::Hexahedron;
+          constexpr Index points = 3; // det DX has degree at most five in each variable.
+          const auto& q = QF::QuadratureFormula::get<QF::GaussLegendre>(type, points);
+          const H1Element<2, Real> element(type);
+          const auto& basis = element.getTabulation(q);
+          std::ifstream input(bricks);
+          m_mass.setZero();
+          m_volume.setZero();
+          m_quadratic.reserve(groups * q.getSize());
+          for (Index g = 0; g < groups; ++g)
+          {
+            std::array<Index, 27> ids;
+            for (auto& i : ids)
+            {
+              Index v;
+              if (!(input >> v) || v >= mesh.getVertexCount())
+                Alert::Exception() << "Invalid Q2 connectivity." << Alert::Raise;
+              i = V.getDOFs(0, v)[0];
+              if (!pattern.coeff(i, g))
+              {
+                Alert::Exception()
+                  << "Q2 cell and linear support disagree." << Alert::Raise;
+              }
+            }
+            auto unique = ids;
+            std::sort(unique.begin(), unique.end());
+            if (std::adjacent_find(unique.begin(), unique.end()) != unique.end() ||
+              pattern.innerVector(g).nonZeros() != ids.size())
+              Alert::Exception() << "Expected 27 vertices per Q2 cell." << Alert::Raise;
+            for (Index j = 0; j < q.getSize(); ++j)
+            {
+              auto& K = m_quadratic.emplace_back();
+              K.group = g;
+              for (Index i = 0; i < ids.size(); ++i)
+              {
+                const auto& x = element.getNode(i);
+                const Index pos = std::lround(2 * x[0] + 6 * x[1] + 18 * x[2]);
+                K.nodes[i] = ids.at(pos);
+                K.entries[i] = &pattern.coeffRef(K.nodes[i], g) - pattern.valuePtr();
+                const auto d = basis.getGradient(j, i);
+                K.gradient.col(i) = Vec(d[0], d[1], d[2]);
+              }
+              const Tensor J = K.deformation(m_X);
+              const Real det = J.determinant();
+              if (!(det > 0 && std::isfinite(det)))
+                Alert::Exception() << "Folded Q2 reference map." << Alert::Raise;
+              K.volume = q.getWeight(j) * det;
+              K.gradient = J.inverse().transpose() * K.gradient;
+              m_volume[g] += K.volume;
+              for (Index i = 0; i < ids.size(); ++i)
+                m_mass[K.nodes[i]] += K.volume * basis.getBasis(j, i);
+            }
+          }
+          if (!m_mass.allFinite() || !(m_mass.minCoeff() > 0) ||
+            !(input >> std::ws).eof())
+          {
+            Alert::Exception() << "Invalid lumped mass or extra Q2 cells."
+                               << Alert::Raise;
+          }
+          for (Index j = 0; j < 3; ++j)
+          {
+            for (Index i = 0; i < n; ++i)
+            {
+              if (m_inverse[j][i] != 0)
+                m_inverse[j][i] = 1 / m_mass[i];
+            }
+          }
+        }
         if (!QF::WitherdenVincent::isAvailable(order, Polytope::Type::Triangle))
           Alert::Exception() << "Unavailable contact rule." << Alert::Raise;
         std::ofstream faces("skin.dat");
@@ -221,18 +343,18 @@ namespace FreeSurface
         const bool first = !impulse.size();
         for (auto& B : m_B)
           std::fill_n(B.valuePtr(), B.nonZeros(), 0.);
-        for (const auto& K : m_cells)
-        {
+        const bool valid = integrate([&](const auto& K) {
           const Tensor F = K.deformation(X), H = K.deformation(Y);
           const Real J = F.determinant(), L = H.determinant();
           if (!(L > 0 && ((F + H) / 2).determinant() > 0))
-            return {};
+            return false;
           const Real secant = J == L ? 1 / J : std::log1p((L - J) / J) / (L - J);
           const Tensor C = volumeGradient(F, H);
           Tensor P = (F + H) / 2 + (m_bulk * (J + L - 1 - 1 / (J * L)) / 4 - secant) * C;
+          P *= m_scale;
           if (m_viscosity > 0)
             P += viscous((F + H) / 2, K.deformation(W));
-          for (Index i = 0; i < 4; ++i)
+          for (Index i = 0; i < K.nodes.size(); ++i)
           {
             const Vec g = K.volume * K.gradient.col(i);
             r.col(K.nodes[i]) += P * g;
@@ -247,7 +369,10 @@ namespace FreeSurface
             for (Index j = 0; j < 3; ++j)
               m_B[j].valuePtr()[K.entries[i]] += b[j];
           }
-        }
+          return true;
+        });
+        if (!valid)
+          return {};
         if (m_wall > 0)
         {
           for (const auto& s : m_skin)
@@ -365,12 +490,12 @@ namespace FreeSurface
             if (m_viscosity > 0)
             {
               const Field midpoint = X + h / 2 * U;
-              for (const auto& K : m_cells)
-              {
+              integrate([&](const auto& K) {
                 const Tensor D = K.deformation(U);
                 dissipated += h * K.volume *
                   viscous(K.deformation(midpoint), D).cwiseProduct(D).sum();
-              }
+                return true;
+              });
             }
             X += h * U;
             V = 2 * U - V;
@@ -394,7 +519,7 @@ namespace FreeSurface
         return false;
       }
 
-      Real m_wall, m_bulk, m_viscosity, m_selfEnergy;
+      Real m_wall, m_bulk, m_scale, m_viscosity, m_selfEnergy;
       Optional<BallContact> m_contact;
       Field m_X;
       Field m_pressure; ///< Signed pressure moments for the standalone replay.
@@ -404,6 +529,7 @@ namespace FreeSurface
       Eigen::SimplicialLDLT<Sparse> m_solver;
       bool m_analyzed;
       std::vector<Cell> m_cells;
+      std::vector<QuadraticPoint> m_quadratic;
       std::vector<Sample> m_skin;
       std::vector<Tri> m_faces;
   };
