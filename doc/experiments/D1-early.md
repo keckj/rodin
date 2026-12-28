@@ -36,3 +36,7 @@ The comparison mesh with interior relaxation has now completed W1–4 at both st
 |W2|53.84, 2.42|53.76, 2.42|+2.98|6.37, 6.90|
 |W3|50.92, 3.42|50.74, 3.42|+3.48|10.77, 9.54|
 |W4|46.22, 4.18|45.82, 4.18|+7.46|14.55, 10.99|
+
+## Update at 12:25 UTC
+
+The finer grid and step checks are complete for W2–4. The predicted horizontal exit velocities are high by 2.93, 3.15 and 6.92 m/s on the fine mesh with the smaller step. The full spans over the two grids and two steps are 0.14, 0.33 and 0.53 m/s. Each excess exceeds its span plus the planned speed allowance (0.755, 1.124 and 1.794 m/s respectively). The three angles are within 0.30°. This is evidence for a braking deficit on steel without a cover. It leaves the cause open. Fine W1 is still running.
