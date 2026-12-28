@@ -21,6 +21,8 @@
  * Fractional step limits are rounded to the nearest nanosecond.
  * Append --rim pitch to resolve the moving skin and raised water in skip or incline.
  * Use --deep-rim pitch to refine the initial water column as well.
+ * Append --flight last in compression-only skip runs to change the water
+ * step to 100 microseconds after separation. Terminate on renewed contact.
  */
 #include "Ball.h"
 #include <chrono>
@@ -50,11 +52,13 @@ namespace FreeSurface
        * Use @p suction for opening contacts on the triangulated skin.
        * Apply @p traction after contact and optionally refine to @p rimPitch,
        * including the initial column for @p deep.
+       * For @p flight retain the material step in the unloaded part of a skip.
        */
       static void run(Ball& ball, StringView mode, Real h, Index dt, Index duration,
         Real speed, Index seed, Real gap, Index substep, Real flux, bool minmod,
         bool recovered, Real rounding, bool height, Real backspin, Real incidence,
-        Suction suction, Traction traction, Optional<Real> rimPitch, bool deep)
+        Suction suction, Traction traction, Optional<Real> rimPitch, bool deep,
+        bool flight)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real angle = incidence * std::numbers::pi_v<Real> / 180;
@@ -66,6 +70,16 @@ namespace FreeSurface
                    rigid = mode == "rigid" || mode == "skim";
         const bool tank = rigid || mode == "skip" || mode == "incline";
         const bool shot = tank || prescribed, cavity = mode == "cavity";
+        constexpr Index flightStep = 100000;
+        if (flight &&
+          (mode != "skip" || suction != Suction::Off || traction || dt >= flightStep ||
+            flightStep % dt || dt % substep))
+        {
+          Alert::Exception() << "Flight requires a compression-only skip with material "
+                                "steps dividing the water step and water steps "
+                                "dividing 100 microseconds."
+                             << Alert::Raise;
+        }
         if (!shot && !fixed && !cavity)
           Alert::Exception() << "Unknown entry mode." << Alert::Raise;
         Field X = ball.m_X;
@@ -151,6 +165,8 @@ namespace FreeSurface
         std::ofstream peak("peak.csv");
         peak << "step,i,local,x,y,z,u,v,w,m,dx,dz,boundary\n" << std::setprecision(16);
         Index time = 0;
+        Index lastWet = 0;
+        bool airborne = false;
         // Keep the prescribed 1.5 ms comparison on a uniform time grid.
         const Index cadence = prescribed ? 1500000 : 1000000;
         for (Index step = 0;; ++step)
@@ -255,9 +271,36 @@ namespace FreeSurface
             pool.save(time / 1000, body, X);
           if (!out || !dp.allFinite())
             Alert::Exception() << "Invalid history." << Alert::Raise;
+          if (airborne &&
+            (pool.contactArea > 0 || X.row(2).minCoeff() <= 0 || mean.z() <= 0))
+            Alert::Exception() << "Lost separation in flight." << Alert::Raise;
           if (time == duration)
             break;
-          const Index ticks = std::min({dt, duration - time, cadence - time % cadence});
+          if (flight && !airborne)
+          {
+            if (pool.contactArea > 0)
+              lastWet = time;
+            // Require a full dry output interval after contact. The water still
+            // advances and the contact search remains active on the larger step.
+            if (lastWet && time - lastWet >= cadence && time % flightStep == 0 &&
+              X.row(2).minCoeff() > 0 && mean.z() > 0)
+            {
+              airborne = true;
+              std::ofstream state("dry.txt");
+              state << std::setprecision(17) << time << ' ' << X.cols() << ' ' << step
+                    << '\n';
+              for (Index i = 0; i < X.cols(); ++i)
+              {
+                state << X.col(i).transpose() << ' ' << V.col(i).transpose() << ' '
+                      << m[i] << '\n';
+              }
+              state.close();
+              if (!state)
+                Alert::Exception() << "Cannot save dry state." << Alert::Raise;
+            }
+          }
+          const Index cap = airborne ? flightStep : dt;
+          const Index ticks = std::min({cap, duration - time, cadence - time % cadence});
           const Real delta = ticks * 1.e-9 * wave / radius;
           if (rigid)
             V.row(2).array() -= gravity * delta / 2;
@@ -389,6 +432,9 @@ int main(int argc, char** argv)
   try
   {
     Optional<Real> rimPitch;
+    const bool flight = argc >= 12 && StringView(argv[argc - 1]) == "--flight";
+    if (flight)
+      --argc;
     const bool deep = argc >= 13 && StringView(argv[argc - 2]) == "--deep-rim";
     if (deep || (argc >= 13 && StringView(argv[argc - 2]) == "--rim"))
     {
@@ -461,7 +507,8 @@ int main(int argc, char** argv)
     FreeSurface::Entry::run(ball, argv[2], h, dt, ticks(argv[5]), speed,
       std::stoul(argv[7]), std::stod(argv[8]) * 0.001 / FreeSurface::radius, substep,
       flux, minmod, recovered, rounding, argc <= 13 || std::stoi(argv[13]),
-      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, rimPitch, deep);
+      argc > 14 ? std::stod(argv[14]) : 0, incidence, suction, traction, rimPitch, deep,
+      flight);
   }
   catch (const std::exception& e)
   {
