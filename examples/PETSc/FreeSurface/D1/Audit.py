@@ -69,6 +69,7 @@ def prefixes():
 
 def silicone(runs):
     measured = records("fig12.csv")
+    save("d1-fig12.csv", measured)
     samples = []
     for h in (".53","1.53","2.26"):
         data = {}

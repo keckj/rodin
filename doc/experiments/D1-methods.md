@@ -34,6 +34,21 @@ JOB=2134940 ./on.sh "$R dry"
 
 The `report` step uses `d1/fig12.csv`, generated on the node by `D1/Fig12.py <public-PDF> <output>`. The original command lines live with the individual histories, including the additional W1 pitches and deeper W7 checks. Parameter order for the Lyu executable is speed, angle, horizontal pitch, vertical pitch, fine layer thickness, downstream reach, boundary offset, step and end in µs, signed spin ratio, shear coefficient and mesh treatment. Lengths are in ball radii. Use the same physical arguments for any comparison. The unmodified dry calculation is described in the separate plate report.
 
+The `custom` batch takes a name and a command separated by colons. These two examples repeat the additional W1 grid and the longest W7 descent. A rejected calculation returns a nonzero status after archiving its last accepted state.
+
+```bash
+./on.sh "$R custom W1-middle-t0:PETSc_Lyu:58.58:1.04:.075:.025:.125:240:3:1.5:50000:0:0:layers W1-middle-t1:PETSc_Lyu:58.58:1.04:.075:.025:.125:240:3:.75:50000:0:0:layers"
+./on.sh "$R custom W7-wide-t2:PETSc_Lyu:56.78:10.23:.1875:.09375:.75:240:4.5:.75:50000:0:0:layers"
+```
+
+### Reading the report files
+
+The report writes two observation tables. `d1-observations.csv` holds the steel inputs, measured exits and momentum changes inferred from those endpoints. `d1-fig12.csv` holds the dry square markers. `d1-width.csv` compares the first 50 ms of those widths to three dry meshes, with each clock aligned at maximum spread.
+
+In `d1-table.csv`, use the exact form `W{shot}-m{mesh}-t{step}-s0-f0-b3-l240-layers` for the steel reference runs. Mesh 0 is coarse and 1 is fine. Step 0 is the larger step, 1 is half and 2 is a quarter. W5–7 alone have the quarter step. The remaining fields in the name give spin, shear cap, distance to the boundary, downstream reach and mesh treatment. Earlier solver trials and deliberate stops remain in the file. The event, process status and frame columns identify the usable exits. Some early interrupted trials lack a host or a placement sample. A blank numeric field means unavailable. All impulses are in N s in the files. A positive `vx_error_m_s` means too little braking.
+
+`d1-refinement.csv` includes only groups of four exits followed for a full extra frame. The `planned` rows use the two original grids and time steps. The other rows distinguish the W1 intermediate grid and the smaller time steps on W5 and W6. `d1-prefixes.csv` compares solver versions only over their common time interval. `d1-reactions.csv` checks the integrated impulse up to the interpolated crossing for the Layers and fixed-wall exits. The two SVGs are drawn from the report tables.
+
 ## Water calculation
 
 The sphere has uniform solid inertia, mass 1.397 g and radius 3.5 mm. The inherited reference density and shear modulus only set numerical units. The fitted P1 velocity and pressure mesh covers half the tank by reflection. It includes gravity, explicit viscosity and surface tension, pressure stabilization, a swept unilateral normal contact and donor transfer. Air, a wetting law and tensile contact forces are absent. Time zero is first touch. Contact checks sample four stations. The violating cut criterion is 10⁻⁴ h, the linearized projected gap limit 10⁻⁵ h, and the post-transport geometric gap limit 10⁻³ h. Pressure and mass-flux graph solves use relative tolerance 10⁻¹⁰. The nodal continuity check is 10⁻¹⁰ in scaled mass units. The mass and horizontal moment tolerance is 5 × 10⁻¹² in scaled units. The height constraint is off under contact. Crest rounding, the donor scheme and zero mesh jitter are retained.

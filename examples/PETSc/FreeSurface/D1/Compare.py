@@ -208,7 +208,7 @@ def reduce():
 def observations():
     rows = [measured(i) for i in range(1,8)]
     with (archive / "d1-observations.csv").open("w") as stream:
-        writer = csv.DictWriter(stream, list(rows[0]))
+        writer = csv.DictWriter(stream, list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     print((archive / "d1-observations.csv").read_text())
@@ -220,4 +220,5 @@ if __name__ == "__main__":
     elif "control" in sys.argv:
         control()
     else:
+        observations()
         reduce()
