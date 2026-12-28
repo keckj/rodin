@@ -33,7 +33,8 @@ namespace FreeSurface
 
       /// Allocate identity metrics at @p count volume points.
       explicit Hurd(Index count)
-        : m_metric(count, Tensor::Identity()), m_trial(count)
+        : m_metric(count, Tensor::Identity()),
+          m_trial(count)
       {}
 
       /// @returns Dynamic nominal stress in units of G at point @p i from old and midpoint gradients @p F and @p A over @p seconds.
@@ -42,7 +43,8 @@ namespace FreeSurface
         const auto flow = [](const Tensor& X, const Tensor& Q) -> Tensor {
           const Tensor C = X.transpose() * X / std::pow(X.determinant(), Real(2) / 3);
           const Real stretch = std::sqrt(Q.inverse().trace()) - std::sqrt(Real(3));
-          return (-3 * rate * G / referenceStress * std::pow(stretch + offset, exponent)) *
+          return (-3 * rate * G / referenceStress *
+                   std::pow(stretch + offset, exponent)) *
             (Q * C * Q - (C * Q).trace() / 3 * Q);
         };
         const auto normalize = [](const Tensor& Q) -> Tensor {

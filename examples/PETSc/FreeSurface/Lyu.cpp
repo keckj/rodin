@@ -94,8 +94,8 @@ namespace FreeSurface
     }
 
     public:
-      static void run(Real speed, Real angle, Real h, Real hz, Real layer,
-        Real length, Real width, Real us, Real end, Real spin, Real friction, bool dense)
+      static void run(Real speed, Real angle, Real h, Real hz, Real layer, Real length,
+        Real width, Real us, Real end, Real spin, Real friction, bool dense)
       {
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
@@ -103,8 +103,8 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        Basin pool(h, Vec(-width, 0, -width), Vec(length + width, width, width),
-          0, false, length, hz, layer);
+        Basin pool(h, Vec(-width, 0, -width), Vec(length + width, width, width), 0, false,
+          length, hz, layer);
         // Keep the original rigid grading and solver on the short control.
         if (dense)
           pool.corridor = 0;
@@ -113,7 +113,8 @@ namespace FreeSurface
         Real normal = 0;
         std::ofstream out("history.csv");
         out << "step,time,x,z,vx,vz,omega,ix,iz,tx,tz,normal,wet,penetration,defect,"
-               "volume,nodes,cells,fits,qmin,wall,closure\n" << std::setprecision(16);
+               "volume,nodes,cells,fits,qmin,wall,closure\n"
+            << std::setprecision(16);
         const Real volume = radius * radius * radius / rho;
         Optional<Real> exitTime;
         // Allow one more 10 kHz frame to detect continuing spray load.
@@ -121,9 +122,10 @@ namespace FreeSurface
         for (Index k = 0;; ++k)
         {
           const Real time = k * us;
-          const Vec balance = kg * (wave * (U - initial) + time * 1.e-6 * 9.81 * Vec::UnitZ());
-          const Real closure = std::hypot(balance.x() - impulse.x() * unit,
-            balance.z() - impulse.z() * unit);
+          const Vec balance =
+            kg * (wave * (U - initial) + time * 1.e-6 * 9.81 * Vec::UnitZ());
+          const Real closure = std::hypot(
+            balance.x() - impulse.x() * unit, balance.z() - impulse.z() * unit);
           out << k << ',' << time * 1.e-6 << ',' << radius * X.x() << ','
               << radius * X.z() << ',' << wave * U.x() << ',' << wave * U.z() << ','
               << omega * wave / radius << ',' << impulse.x() * unit << ','
@@ -132,7 +134,8 @@ namespace FreeSurface
               << ',' << pool.penetration * radius << ',' << pool.defect << ','
               << 2 * pool.mass.sum() * volume << ',' << pool.x.size() << ','
               << pool.wet.size() << ',' << pool.fits << ',' << pool.quality << ','
-              << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin).count()
+              << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
+                   .count()
               << ',' << closure << std::endl;
           if (!out || !U.allFinite() || !X.allFinite() || !std::isfinite(omega))
             Alert::Exception() << "Invalid steel trajectory." << Alert::Raise;
@@ -180,7 +183,11 @@ int main(int argc, char** argv)
   try
   {
     if (argc != 12 && !(argc == 13 && StringView(argv[12]) == "dense"))
-      Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin ratio [dense]." << Alert::Raise;
+    {
+      Alert::Exception()
+        << "Expected v angle h hz layer reach width dt_us end_us spin ratio [dense]."
+        << Alert::Raise;
+    }
     std::array<Real, 11> a;
     for (Index i = 0; i < a.size(); ++i)
     {
@@ -190,8 +197,8 @@ int main(int argc, char** argv)
     }
     if (a[1] >= 90 || a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
-    FreeSurface::Steel::run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8],
-      a[9], a[10], argc == 13);
+    FreeSurface::Steel::run(
+      a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], argc == 13);
   }
   catch (const std::exception& e)
   {

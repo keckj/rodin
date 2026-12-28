@@ -48,8 +48,8 @@ namespace FreeSurface
         constexpr Real g = 9.81;
         const Real c = std::sqrt(Hurd::G / Hurd::massDensity);
         const Real unit = Hurd::R / c;
-        ball.m_network.emplace(ball.m_quadratic.empty() ? ball.m_cells.size()
-                                                       : ball.m_quadratic.size());
+        ball.m_network.emplace(
+          ball.m_quadratic.empty() ? ball.m_cells.size() : ball.m_quadratic.size());
         Field X = ball.m_X, V = Field::Zero(3, X.cols()), load = V, U;
         V.row(2).setConstant(-std::sqrt(2 * g * height) / c);
         load.row(2).setConstant(-g * unit / c);
@@ -75,10 +75,10 @@ namespace FreeSurface
           });
           out << t * 1.e-6 / subdivisions << ','
               << (X.row(0).maxCoeff() - X.row(0).minCoeff()) / 2 << ','
-              << X.row(1).maxCoeff() << ',' << (1 + X.row(2).minCoeff()) * Hurd::R
-              << ',' << c * V.row(2).dot(ball.m_mass) / ball.m_mass.sum() << ','
-              << low << ',' << high << ',' << iterations << ',' << change << ','
-              << failures << std::endl;
+              << X.row(1).maxCoeff() << ',' << (1 + X.row(2).minCoeff()) * Hurd::R << ','
+              << c * V.row(2).dot(ball.m_mass) / ball.m_mass.sum() << ',' << low << ','
+              << high << ',' << iterations << ',' << change << ',' << failures
+              << std::endl;
           if (!out)
             Alert::Exception() << "Failed to write drop." << Alert::Raise;
           if (t == last)
@@ -108,7 +108,10 @@ int main(int argc, char** argv)
     if (argc == 1)
       return EXIT_SUCCESS;
     if (argc != 6 && argc != 7)
-      Alert::Exception() << "Expected mesh height dt_us end_us penalty [bricks]." << Alert::Raise;
+    {
+      Alert::Exception() << "Expected mesh height dt_us end_us penalty [bricks]."
+                         << Alert::Raise;
+    }
     const Real height = std::stod(argv[2]), wall = std::stod(argv[5]);
     const Index dt = std::stoul(argv[3]), end = std::stoul(argv[4]);
     if (!(height > 0 && wall > 0 && dt && end))

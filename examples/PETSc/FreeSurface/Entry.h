@@ -149,8 +149,8 @@ namespace FreeSurface
       swept;
 
     /// Create a tank between @p a and @p b at pitch @p spacing, with @p seed for grading perturbations and @p cavity for the free pulse.
-    Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity,
-      Real length = 0, Real vertical = 0, Real layer = 0);
+    Basin(Real spacing, Vec a, Vec b, Index seed, bool cavity, Real length = 0,
+      Real vertical = 0, Real layer = 0);
 
     /// End of a uniform rigid-shot strip, zero for the original grading.
     Real corridor;
