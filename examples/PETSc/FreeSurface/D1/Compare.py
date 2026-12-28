@@ -65,7 +65,7 @@ def water(row, a, args, path):
                last_brake_Ns=-a.ix[-1], last_lift_Ns=a.iz[-1])
     if len(a) > 1:
         row.update(peak_dvx_m_s=max(abs(np.diff(a.vx))), peak_dvz_m_s=max(abs(np.diff(a.vz))))
-    if row["domain"] in ("window", "ale", "guard"):
+    if row["domain"] in ("window", "ale", "guard", "layers"):
         row["quality_warnings"] = 0
         if (path/"quality.csv").is_file():
             row["quality_warnings"] = len((path/"quality.csv").read_text().splitlines())
@@ -151,7 +151,7 @@ def reduce():
         program = Path(command[command.index("-c")+2]).name
         row = dict(run=path.name, process_status=status, binary=program,
                    domain="dry" if path.name.startswith("S-") else
-                   (args[-1] if args[-1] in ("window","ale","guard") else "strip"))
+                   (args[-1] if args[-1] in ("window","ale","guard","layers") else "strip"))
         if (path/"host").is_file():
             row["host"] = (path/"host").read_text().strip()
         if status != "active":
@@ -178,7 +178,7 @@ def reduce():
                 remote = sum(p for s in records for n,p in s["pages"].items()
                              if int(n)!=s["node"])
                 rate = last["rate"]
-                if path.name.endswith("-local") or path.name in {f"W{i}-window" for i in range(1,5)}:
+                if last["simulated"] > 1:
                     # The initial custom binary logger reported steps/s.
                     rate *= float(args[7])*1.e-6
                 row.update(numa=last["node"], cpu=last["core"], cpu_fraction=last["load"],

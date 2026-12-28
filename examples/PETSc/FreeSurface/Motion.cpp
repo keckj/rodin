@@ -302,6 +302,19 @@ namespace FreeSurface
     W.setFromTriplets(entries.begin(), entries.end());
     const Vector weights = W * Vector::Ones(n);
     Field motion = velocity;
+    if (columns && layered)
+    {
+      // Interior mesh motion is arbitrary in ALE. Initialize the
+      // harmonic extension by relaxing drift relative to a vertically
+      // stretched copy of the still mesh, without moving the bottom.
+      // The top plane is numbered first and all planes have its stride.
+      for (Index i = mobile.size(); i < n; ++i)
+      {
+        Vec target = (*columns)[i];
+        target.z() += (1 - target.z() / low.z()) * x[i % mobile.size()].z();
+        motion.col(i) = speedScale / h * (target - x[i]);
+      }
+    }
     // The tangential surface velocity is free. Use the minimum speed
     // satisfying the normal condition in the slip-wall tangent space.
     Field normal = Field::Zero(3, n), centre = Field::Zero(3, n);

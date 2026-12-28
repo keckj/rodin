@@ -158,6 +158,7 @@ namespace FreeSurface
     /// Optional tangential relaxation to the original surface columns.
     const Points* columns = nullptr;
     Real speedScale = 0;
+    bool layered = false;
 
     friend class Steel;
 

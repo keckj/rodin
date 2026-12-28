@@ -14,6 +14,7 @@
  * or window to move the mesh by whole columns. Use guard to repair
  * outlet geometry after the shift. Use ale to also
  * reposition vertices tangentially on the translation time scale.
+ * Use layers to relax interior drift on the same time scale.
  */
 #include "Impact.h"
 #include <chrono>
@@ -205,16 +206,17 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        const bool window = mode == "window" || mode == "ale" || mode == "guard";
+        const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
         Basin pool(h, Vec(-side, 0, -width),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
-        if (mode == "ale")
+        if (mode == "ale" || mode == "layers")
         {
           pool.columns = &reference;
           pool.speedScale = speed / wave;
+          pool.layered = mode == "layers";
         }
         Index stride = 0;
         while (stride < reference.size() && reference[stride].x() == -side)
@@ -316,10 +318,11 @@ int main(int argc, char** argv)
     if (argc != 12 &&
       !(argc == 13 &&
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
-          StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard")))
+          StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
+          StringView(argv[12]) == "layers")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window|ale|guard]."
+                            "ratio [dense|window|ale|guard|layers]."
                          << Alert::Raise;
     }
     std::array<Real, 11> a;
