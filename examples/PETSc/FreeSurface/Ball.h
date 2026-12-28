@@ -7,6 +7,7 @@
 #define RODIN_FREESURFACE_BALL_H
 
 #include "Entry.h"
+#include "Hurd.h"
 #include "BallContact.h"
 #include <algorithm>
 #include <chrono>
@@ -322,6 +323,7 @@ namespace FreeSurface
         size_t stride);
 
       friend class Entry;
+      friend class DryDrop;
 
     private:
       /// @returns Viscous nominal stress for midpoint gradient @p A and material velocity gradient @p D.
@@ -343,6 +345,7 @@ namespace FreeSurface
         const bool first = !impulse.size();
         for (auto& B : m_B)
           std::fill_n(B.valuePtr(), B.nonZeros(), 0.);
+        Index point = 0;
         const bool valid = integrate([&](const auto& K) {
           const Tensor F = K.deformation(X), H = K.deformation(Y);
           const Real J = F.determinant(), L = H.determinant();
@@ -352,6 +355,11 @@ namespace FreeSurface
           const Tensor C = volumeGradient(F, H);
           Tensor P = (F + H) / 2 + (m_bulk * (J + L - 1 - 1 / (J * L)) / 4 - secant) * C;
           P *= m_scale;
+          if (m_network)
+          {
+            const Real seconds = h * Hurd::R * std::sqrt(Hurd::massDensity / Hurd::G);
+            P += m_network->stress(point++, F, (F + H) / 2, seconds);
+          }
           if (m_viscosity > 0)
             P += viscous((F + H) / 2, K.deformation(W));
           for (Index i = 0; i < K.nodes.size(); ++i)
@@ -497,6 +505,8 @@ namespace FreeSurface
                 return true;
               });
             }
+            if (m_network)
+              m_network->commit();
             X += h * U;
             V = 2 * U - V;
             return true;
@@ -521,6 +531,7 @@ namespace FreeSurface
 
       Real m_wall, m_bulk, m_scale, m_viscosity, m_selfEnergy;
       Optional<BallContact> m_contact;
+      Optional<Hurd> m_network;
       Field m_X;
       Field m_pressure; ///< Signed pressure moments for the standalone replay.
       Vector m_mass, m_volume;

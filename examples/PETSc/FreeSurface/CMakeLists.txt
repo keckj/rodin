@@ -17,3 +17,5 @@ target_link_libraries(PETSc_Withdrawal PRIVATE FreeSurfaceFlow)
 add_executable(PETSc_Replay EXCLUDE_FROM_ALL
   Replay.cpp Basin.cpp Impact.cpp Frame.cpp Motion.cpp Remesh.cpp WetPatch.cpp)
 target_link_libraries(PETSc_Replay PRIVATE FreeSurfaceFlow)
+add_executable(PETSc_Hurd EXCLUDE_FROM_ALL Hurd.cpp)
+target_link_libraries(PETSc_Hurd PRIVATE FreeSurfaceFlow)
