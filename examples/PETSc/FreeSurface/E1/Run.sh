@@ -109,8 +109,9 @@ PY
     while kill -0 "$pid" 2>/dev/null; do tail -1 regression.log; sleep 10; done
     cp regression.log "$D1_STORE/logs/"
     wait "$pid" || { tail -30 regression.log; exit 1; }
-    cp "build/$P/PETSc_Entry" PETSc_Soft
-    cp PETSc_Soft "$D1_STORE/"
+    name=${2:-PETSc_Soft}
+    cp "build/$P/PETSc_Entry" "$name"
+    cp "$name" "$D1_STORE/"
     mkdir -p mesh
     if test ! -f mesh/ball4h.mesh; then
       (cd mesh && "$Q1"/placement.py env -u LD_LIBRARY_PATH python3 -B ../SoftMesh.py)
@@ -118,7 +119,7 @@ PY
     cp -r mesh "$D1_STORE/"
     for shape in plate sphere ring; do
       for mode in sealed bound; do
-        dir=$Q1/withdrawal-$shape-$mode
+        dir=$Q1/withdrawal-$shape-$mode${2:+-$2}
         mkdir -p "$dir"
         (cd "$dir" && "$Q1"/placement.py "$Q1/build/$P/PETSc_Withdrawal" "$shape" "$mode" | tee result)
         cp -r "$dir" "$D1_STORE/"
@@ -151,7 +152,8 @@ PY
   figure)
     cd "$Q1"
     ./placement.py python3 -B Figure.py
-    for stem in out/e1-impulse out/e1-paths; do
+    for stem in out/e1-impulse out/e1-paths out/e1-overview; do
+      test -f "$stem.svg" || continue
       ./placement.py env MAGICK_THREAD_LIMIT=1 convert -background white \
         -font "$Q1/src/brand/fonts/static/Manrope-Regular.ttf" "$stem.svg" "$stem.png"
       cp "$stem.svg" "$stem.png" "$D1_STORE/"

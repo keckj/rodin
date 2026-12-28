@@ -20,6 +20,8 @@
  * Plunge allows one full frame of descent after the top crosses
  * still water. Use drivenDeep to check its increased floor clearance
  * and through to continue past that immersion event.
+ * The tall and drivenTall variants double the floor depth but
+ * keep the same observation depth as the 4.5 R tests.
  * A diagnostic keyword changes a single water treatment. For replay,
  * append a text file of step number and mean x and z speeds in m/s.
  */
@@ -213,7 +215,9 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        const bool driven = mode == "driven" || mode == "drivenDeep" || motion;
+        const bool tall = mode == "tall" || mode == "drivenTall";
+        const bool driven =
+          mode == "driven" || mode == "drivenDeep" || mode == "drivenTall" || motion;
         Vec prescribed = initial;
         const Real acceleration = driven ? 0 : gravity;
         if (driven && (friction != 0 || spin != 0))
@@ -221,8 +225,9 @@ namespace FreeSurface
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
         const bool plunge = mode == "plunge" || mode == "drivenDeep";
-        const bool deep = plunge || mode == "through";
-        const Real floor = deep ? std::max(width, Real(4.5)) : width;
+        const bool deep = plunge || mode == "through" || tall;
+        const Real limit = deep ? std::max(width, Real(4.5)) : width;
+        const Real floor = tall ? 2 * limit : limit;
         Basin pool(h, Vec(-side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
@@ -358,7 +363,7 @@ namespace FreeSurface
           }
           else
             immersed.reset();
-          if (origin + X.x() + 1 >= length || X.z() - 2 <= -floor || time >= end)
+          if (origin + X.x() + 1 >= length || X.z() - 2 <= -limit || time >= end)
           {
             std::cout << "limit" << std::endl;
             break;
@@ -437,12 +442,13 @@ int main(int argc, char** argv)
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
           StringView(argv[12]) == "plunge" || StringView(argv[12]) == "through" ||
+          StringView(argv[12]) == "tall" || StringView(argv[12]) == "drivenTall" ||
           StringView(argv[12]) == "drivenDeep" || StringView(argv[12]) == "driven")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
                             "ratio "
                             "[dense|window|ale|guard|layers|walls|plunge|through|driven|"
-                            "drivenDeep|replay] "
+                            "drivenDeep|tall|drivenTall|replay] "
                             "[diagnostic] [path]."
                          << Alert::Raise;
     }

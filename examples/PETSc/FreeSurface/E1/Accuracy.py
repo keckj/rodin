@@ -36,7 +36,7 @@ def continuation(path, a, row):
             row['turn_after_full_s'] = a.time[j+up[0]]
     row['floor_clearance_R'] = min(a.z)/R+row['floor_R']-1
     if row['stop']=='limit':
-        row['limit_reason'] = ('floor' if row['floor_clearance_R']<=1 else
+        row['limit_reason'] = ('depth' if row['depth_R']>=max(4.5,row['wall_R'])-1-1.e-12 else
                                'travel' if row['last_x_R']+1>=row['reach_R'] else 'time')
 
 
@@ -53,6 +53,8 @@ def steel(path, status, row, zones):
                max_nodal_mass_defect=max(a.defect),min_quality=min(a.qmin),
                wall_R=float(args[6]),floor_R=(float(args[6]) if args[11] in ('driven','layers')
                                               else max(4.5,float(args[6]))))
+    if args[11] in ('tall','drivenTall'):
+        row['floor_R'] *= 2
     end = a.time[-1]
     if name.startswith('R-'):
         row.update(domain='driven', case='R',velocity_error_m_s=max(a.velocity_error_m_s))
@@ -72,7 +74,7 @@ def steel(path, status, row, zones):
         water(row,a,args,path)
         if 'min_trailing_clearance_R' in row:
             row['taper_within_radius']=row['min_trailing_clearance_R']<=1
-        if row['mode']=='through':
+        if row['mode'] in ('through','tall'):
             continuation(path,a,row)
         if row['event']=='exit':
             end=row['exit_time_s']
@@ -82,6 +84,9 @@ def steel(path, status, row, zones):
             assert min(a.z)/R+max(4.5,float(args[6]))>2
             row.update(event='immersion',brake_Ns=-a.ix[-1],lift_Ns=a.iz[-1],
                        floor_clearance_R=min(a.z)/R+max(4.5,float(args[6]))-1)
+        elif status in ('0','recovered') and row.get('limit_reason')=='depth':
+            assert a.vz[-1]<0 and a.z[-1]/R<=2-max(4.5,row['wall_R'])+1e-12
+            row.update(event='depth limit',brake_Ns=-a.ix[-1],lift_Ns=a.iz[-1])
         else:
             row['event']='censored'
             return
@@ -124,7 +129,7 @@ def main():
                 if file.is_file():
                     assert filecmp.cmp(file,dest/file.name,shallow=False),file
     save('accuracy',rows)
-    save('continued',[r for r in rows if r.get('mode')=='through'])
+    save('continued',[r for r in rows if r.get('mode') in ('through','tall')])
     if zones:
         save('accuracy-zones',zones)
     print('Total',len(rows),'pending',sum(r['status']=='active' for r in rows))

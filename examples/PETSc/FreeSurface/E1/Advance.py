@@ -112,6 +112,49 @@ def commands(batch):
             name,args = angle(value,'base',h=.25,tag='coarse')
             args[4]=args[3]
             yield name,args
+    elif batch=='tall':
+        for h,n in ((.075,20),(.05,40)):
+            name,args = reference('arc',h,n)
+            args[4],args[12]=args[3],'drivenTall'
+            yield name.replace('arc','tallarc'),args
+        for width in (3,4.5):
+            for h in (.25,.1875):
+                for t in (1,2):
+                    name,args = shot(7,'arc',0,t,'tall'+str(width)+'h'+str(h),True,width)
+                    args[3],args[4],args[12]=h,h,'tall'
+                    yield name,args
+            for value in (9.25,10.5,11.125,11.75,12.375,13.):
+                name,args = angle(value,'arc',h=.25,tag='tall'+str(width),width=width)
+                args[4],args[12]=args[3],'tall'
+                yield name,args
+    elif batch=='halve':
+        width=float(sys.argv[2])
+        for value in sys.argv[3:]:
+            name,args = angle(float(value),'arc',h=.25,tag='tall'+str(width),width=width)
+            args[4],args[12]=args[3],'tall'
+            yield name,args
+    elif batch=='wider':
+        name,args=Series.driven('arc',.075,20,width=4.5)
+        args[0],args[4]=program,args[3]
+        yield 'N_'+name,args
+        for t in (1,2):
+            name,args = shot(7,'arc',0,t,'widearc',True,4.5)
+            args[3],args[4],args[12]=.25,.25,'through'
+            yield name,args
+        for value in (9.25,10.5,11.125,11.75,12.375,13.):
+            name,args=angle(value,'arc',h=.25,tag='widearc',width=4.5)
+            args[4],args[12]=args[3],'through'
+            yield name,args
+        for value in (8.625,8.9375):
+            name,args=angle(value,'base',dt=.75,tag='pastshort')
+            args[4],args[12]=args[3],'through'
+            yield name,args
+    elif batch=='beyond':
+        h=float(sys.argv[2])
+        for value in sys.argv[3:]:
+            name,args = angle(float(value),'arc',h=h,tag='arc'+str(h))
+            args[4],args[12]=args[3],'through'
+            yield name,args
     elif batch=='arc':
         for label in ('arc','arcCarry'):
             for h,n in ((.075,20),(.05,40)):

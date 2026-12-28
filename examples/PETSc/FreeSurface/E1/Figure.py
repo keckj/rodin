@@ -130,3 +130,87 @@ text(21,610,'In each fixed-path pair, both water calculations use the same spher
 out = Path('out/e1-paths.svg')
 out.write_text('\n'.join(doc+['</svg>']))
 ET.parse(out)
+
+# These panels need the later angular sweep and the frozen repeat.
+if not Path('out/e1-frozen.csv').exists():
+    raise SystemExit
+with open('out/e1-frozen.csv') as f:
+    frozen = {r['case']:r for r in csv.DictReader(f)}
+with open('out/e1-uncertainty.csv') as f:
+    span = {(r['case'],r['scope']):r for r in csv.DictReader(f)}
+with open('out/e1-angles.csv') as f:
+    angles = {r['run']:r for r in csv.DictReader(f)}
+
+doc = ['<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="795" '
+       'viewBox="0 0 1030 795" font-family="Manrope, sans-serif">',
+       '<title>Horizontal exit errors and the difference between immersion and return</title>']
+blue,sea,rust = '#3159ac','#0d837c','#af4f26'
+rect(0,0,1030,795,'#ffffff')
+text(22,39,'How much faster is the sphere at exit?',26,weight=700)
+text(22,68,'Computed minus reported horizontal velocity, m/s. Zero means agreement.',16,muted)
+for k in range(11):
+    x=114+84*k
+    rect(x,106,2 if k==0 else 1,130,muted if k==0 else line)
+    text(x,98,str(k),14,muted,'middle')
+for j,c in enumerate(('W2','W4')):
+    y=137+65*j
+    text(22,y+6,c,20,weight=700)
+    for group,color,dy in [('all numerical','#b5c5d6',13),('D1',blue,19)]:
+        row=span[c,group]
+        a,b=(float(row[k+'_excess_m_s']) for k in ('min','max'))
+        rect(114+84*a,y-dy/2,84*(b-a),dy,color)
+        if group=='all numerical':
+            text(104+84*a,y+5,f'{a:+.2f}',15,ink,'end')
+            text(124+84*b,y+5,f'{b:+.2f}',15,ink)
+    u=float(frozen[c]['vx_error_m_s'])
+    x=114+84*u
+    doc.append(f'<circle cx="{x}" cy="{y}" r="6" fill="{rust}"/>')
+    text(x,y-17,f'{u:+.2f}',15,rust,'middle',700)
+rect(114,256,22,10,'#b5c5d6')
+text(144,267,'All completed numerical variants',15)
+rect(440,254,15,14,blue)
+text(465,267,'D1 grid and step range',15)
+doc.append(f'<circle cx="722" cy="261" r="6" fill="{rust}"/>')
+text(736,267,'Frozen repeat',15)
+text(22,306,'Ranges show sensitivity to the tested choices. A failed calculation contributes no exit speed.',15,muted)
+rect(22,330,978,1,line)
+text(22,373,'The sphere can return after full immersion',26,weight=700)
+text(22,402,'Bottom depth in radii at 57.7 m/s, equal pitch 0.1875 R, side 3 R and floor 4.5 R',16,muted)
+for i,(color,label) in enumerate([(sea,'8.469°   1.50 µs'),(blue,'8.625°   1.50 µs'),(rust,'8.469°   0.75 µs')]):
+    x=115+i*238
+    rect(x,429,22,4,color)
+    text(x+30,437,label,15,color,weight=700)
+for k in range(8):
+    x=114+118*k
+    rect(x,466,1,243,line)
+    text(x,729,k,14,muted,'middle')
+for k in range(4):
+    y=466+81*k
+    rect(114,y,826,1.8 if k in (0,2) else 1,muted if k in (0,2) else line)
+    text(99,y+5,str(k)+' R',14,muted,'end')
+text(22,460,'Still water',13,muted)
+text(10,610,'Top under',13,muted)
+text(528,753,'Time since first touch, ms',15,muted,'middle')
+for color,name in [(sea,'N_C-iso-base-8.46875'),(blue,'N_C-past-base-8.625'),
+                   (rust,'N_C-pastshort-base-8.46875')]:
+    record=angles[name]
+    end=min(.007,float(record['exit_time_s'] or record['last_time_s'] or .007))
+    with open(Path('runs')/name/'history.csv') as f:
+        points = [(114+118000*float(r['time']),466+81*(1-float(r['z'])/.0035))
+                  for r in csv.DictReader(f) if float(r['time'])<end]
+    if record['event']=='exit' and end==float(record['exit_time_s']):
+        points.append((114+118000*end,466))
+    points=points[:-1:14]+points[-1:]
+    for (u,v),(s,t) in zip(points,points[1:]):
+        d=((s-u)**2+(t-v)**2)**.5
+        if d==0:
+            continue
+        a,b=(v-t)*1.6/d,(s-u)*1.6/d
+        doc.append(f'<path d="M {u+a:.2f},{v+b:.2f} L {s+a:.2f},{t+b:.2f} '
+                   f'L {s-a:.2f},{t-b:.2f} L {u-a:.2f},{v-b:.2f} Z" fill="{color}"/>')
+    u,v=points[-1]
+    doc.append(f'<circle cx="{u}" cy="{v}" r="4" fill="{color}"/>')
+text(22,781,'The 8.625° trajectory crosses 2 R, turns underwater and clears the surface at 5.92 ms.',15,muted)
+out=Path('out/e1-overview.svg')
+out.write_text('\n'.join(doc+['</svg>']))
+ET.parse(out)
