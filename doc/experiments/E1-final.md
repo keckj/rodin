@@ -1,0 +1,13 @@
+# E1 · Why the sphere leaves too fast
+
+**Rodin’s vertical mesh spacing accounts for part of the braking difference. I could not identify a unique cause of the remaining gap.** The calculations still admit discretization error, missing physics and uncertainty in the published speeds. No tested physical correction earned adoption. I kept equal near-field pitches for the measured repeats and left solver defaults unchanged.
+
+* **Load direction matters.** The W2–4 data require a water impulse about 10–13° farther towards the horizontal. Most brake comes from the forward side around maximum depth. There is almost no compressive rear push to remove. Estimated direct skin, spin, air and contact-line loads are too small under the stated assumptions. They do not bound indirect changes in separation or ventilation.
+* **A reproducible numerical effect.** At matched fine pitch and smaller step, equalizing vertical and horizontal spacing adds .385 and 1.009 m/s of braking on W2 and W4. Both prescribed forces improve. At the final resolution they pass the frozen early-entry check, with brake 12.7% low and lift 17.0% low. The broader numerical ranges still leave horizontal excesses +2.42 to +4.20 and +2.79 to +9.59 m/s. Less mixing lowers braking. Tangential repair improves free exits through a deeper path, but reduces brake on either fixed path.
+* **Frozen repeats.** W1–4 leave +.58, +2.51, +2.29 and +6.00 m/s too fast horizontally. W5 exits at 38.97 m/s after 2.73 ms against 6.22 m/s after 46 ms. W6 bounces despite the reported entry. Moving the exit by one camera frame changes the original W2–4 horizontal speeds by at most .03 m/s. The published montage cannot establish a reliable recalibration.
+* **Full immersion is reversible.** At 57.7 m/s the frozen setup brackets full entry between 8.469° and 8.625°, above the 6.45° high-speed estimate. The upper shot later returns. A new mesh motion follows W7 down to 3.5 R at two time steps in the wider, deeper tank. Narrower runs rebound and finer ones still fail. The deeper sweep is nonmonotone on one width. No converged threshold for permanent non-return emerges.
+* **Rubber.** V2 and A still leave too fast tangentially. B contact lasts 18 ms against 15 ± 2 ms. A common cause with steel remains unproved.
+
+[Overview](e1/e1-overview.svg) · [All attempts](e1/e1-table.csv) · [Force audit](E1-early.md) · [Mechanisms and bounds](E1-methods.md) · [Numerical tests and failures](E1-numerics.md) · [Image readings](E1-measurement.md) · [Reproduction](E1-reproduce.md)
+
+[Original plan](E1-plan.md) · [All working rules and additional tests](E1-extension.md) · [Frozen choices](E1-frozen.md)
