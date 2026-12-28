@@ -109,9 +109,11 @@ PY
   figure)
     cd "$Q1"
     ./placement.py python3 -B Figure.py
-    cp out/e1-impulse.svg "$D1_STORE/"
-    ./placement.py env MAGICK_THREAD_LIMIT=1 convert -background white -font "$Q1/src/brand/fonts/static/Manrope-Regular.ttf" out/e1-impulse.svg out/e1-impulse.png
-    cp out/e1-impulse.png "$D1_STORE/"
+    for stem in out/e1-impulse out/e1-paths; do
+      ./placement.py env MAGICK_THREAD_LIMIT=1 convert -background white \
+        -font "$Q1/src/brand/fonts/static/Manrope-Regular.ttf" "$stem.svg" "$stem.png"
+      cp "$stem.svg" "$stem.png" "$D1_STORE/"
+    done
     ;;
   check)
     cd "$Q1"

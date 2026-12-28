@@ -68,3 +68,63 @@ text(20,613,'Inferred from Lyu et al., Table 1.  * Vertical momentum change only
 out = Path('out/e1-impulse.svg')
 out.write_text('\n'.join(doc+['</svg>']))
 ET.parse(out)
+
+# Compare the two water treatments both freely and on each prescribed path.
+doc = [doc[0].replace('628','623'),
+       '<title>Effect of tangential quality repair on the trajectory and brake</title>']
+base, changed, loss = '#3159ac', '#0d837c', '#ba5424'
+text(21,34,'The extra braking depends on the change in trajectory',25,weight=700)
+text(21,62,'Coarse Rodin simulations at the original time step',16,muted)
+for i,(name, color) in enumerate([('Original',base),('Tangential repair',changed)]):
+    x = 711 + 115*i
+    rect(x,53,19,3,color)
+    text(x+26,60,name,15)
+with open('out/e1-table.csv') as f:
+    rows = {r['run']:r for r in csv.DictReader(f)}
+text(21,136,'Penetration',16,weight=700)
+text(21,158,'in sphere radii',15,muted)
+text(21,185,'Time in ms',15,muted)
+text(21,356,'Brake change',16,weight=700)
+text(21,378,'in mN s',15,muted)
+for j, label in enumerate(['Free motion', 'Fixed original path', 'Fixed deeper path']):
+    text(21,438+j*51,label,15)
+for column,case in enumerate(('2','4')):
+    x = 206 + column*412
+    text(x,105,'W'+case,19,weight=700)
+    for k in range(6):
+        xx = x+130*.5*k
+        rect(xx,126,.75,155,line)
+        text(xx,303,f'{.5*k:g}',13,muted,'middle')
+    for k in range(5):
+        y = 126+k*38
+        rect(x,y,338,.75,line)
+        text(x-9,y+5,f'{.2*k:g}',13,muted,'end')
+    for mode,color in [('base',base),('repair',changed)]:
+        name = f'W{case}-{mode}-00'
+        end = float(rows[name]['exit_time_s'])
+        with open(Path('runs')/name/'history.csv') as f:
+            points = [(x+130000*float(r['time']),126+190*(1-float(r['z'])/.0035))
+                      for r in csv.DictReader(f) if float(r['time'])<end]
+        points.append((x+130000*end,126))
+        pts = ' '.join(f'{u:.2f},{v:.2f}' for u,v in points)
+        doc.append(f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2.7"/>')
+        doc.append(f'<circle cx="{points[-1][0]:.2f}" cy="126" r="4" fill="{color}"/>')
+    text(x,356,'W'+case,19,weight=700)
+    zero = x+86
+    for k in (-1,0,1,2,3):
+        xx = zero+82*k
+        rect(xx,394,1 if k else 1.8,165,line if k else muted)
+        text(xx,385,str(k),13,muted,'middle')
+    for j,key in enumerate('WPT'):
+        a,b = [float(rows[f'{key}{case}-{mode}-00']['brake_Ns'])*1000
+               for mode in ('base','repair')]
+        width = 82*(b-a)
+        y = 433+j*51
+        rect(zero+min(0,width),y-9,abs(width),18,changed if width>0 else loss)
+        text(zero+width+(8 if width>0 else -8),y+5,f'{b-a:+.3f}',15,ink,
+             'start' if width>0 else 'end',700)
+text(21,587,'Each bar subtracts the original water calculation from the one with tangential mesh repair.',15,muted)
+text(21,610,'In each fixed-path pair, both water calculations use the same sphere displacements and crossing time.',15,muted)
+out = Path('out/e1-paths.svg')
+out.write_text('\n'.join(doc+['</svg>']))
+ET.parse(out)

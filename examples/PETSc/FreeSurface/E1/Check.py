@@ -88,7 +88,7 @@ def scalar_summary(results):
 
 
 def verify(rows, results):
-    batches = ['reference','controls','opening','follow','replay','cross','resolution']
+    batches = ['reference','controls','opening','follow','replay','cross','resolution','isotropic']
     expected = {name for batch in batches for name,args in Series.commands(batch)}
     expected.update(Series.driven('pressure', h, n)[0]
                     for h,n in itertools.product((.05,.0375),(20,40)))

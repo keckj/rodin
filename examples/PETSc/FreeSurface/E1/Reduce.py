@@ -230,7 +230,15 @@ def main():
                     end = row['exit_time_s']
                     if source == "D1" and "m1-t1" in path.name:
                         frames.append(readings(row,a))
-            elif path.name.startswith(('P','T')):
+            else:
+                row.update(input_m_s=args[0],input_deg=args[1],layer_R=args[4],
+                           reach_R=args[5],wall_R=args[6],spin_ratio=args[9],shear_cap=args[10],
+                           initial_nodes=a.nodes[0],initial_tets=a.cells[0],
+                           depth_R=1-min(a.z)/R,max_penetration_m=max(a.penetration),
+                           time_at_depth_s=a.time[np.argmin(a.z)],min_quality=min(a.qmin),
+                           max_nodal_mass_defect=max(a.defect),mmg_fits=int(a.fits[-1]),
+                           velocity_error_m_s=max(a.velocity_error_m_s))
+            if path.name.startswith(('P','T')):
                 case = 'W'+path.name[1]
                 source_path = (Path('runs')/(case+'-repair-00') if path.name.startswith('T')
                                else Path('saved')/(case+'-m0-t0-s0-f0-b3-l240-layers'))
@@ -246,7 +254,7 @@ def main():
                     row.update(event='replay', exit_time_s=end,
                                brake_Ns=-np.interp(end,a.time,a.ix),
                                lift_Ns=np.interp(end,a.time,a.iz))
-            elif status in ('0','recovered'):
+            elif path.name.startswith('R') and status in ('0','recovered'):
                 assert abs(end-10.5e-6)<1e-14 and max(a.velocity_error_m_s)<1e-12
                 assert max(abs(a.vx-30))+max(abs(a.vz+10))<1e-10
                 b,l = -a.ix[-1]/end, a.iz[-1]/end
