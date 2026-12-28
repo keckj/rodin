@@ -106,8 +106,10 @@ for column,case in enumerate(('2','4')):
             points = [(x+130000*float(r['time']),126+190*(1-float(r['z'])/.0035))
                       for r in csv.DictReader(f) if float(r['time'])<end]
         points.append((x+130000*end,126))
-        pts = ' '.join(f'{u:.2f},{v:.2f}' for u,v in points)
-        doc.append(f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2.7"/>')
+        points = points[:-1:4] + points[-1:]
+        for (u,v),(s,t) in zip(points,points[1:]):
+            doc.append(f'<line x1="{u:.2f}" y1="{v:.2f}" x2="{s:.2f}" y2="{t:.2f}" '
+                       f'stroke="{color}" stroke-linecap="round" stroke-width="2.7"/>')
         doc.append(f'<circle cx="{points[-1][0]:.2f}" cy="126" r="4" fill="{color}"/>')
     text(x,356,'W'+case,19,weight=700)
     zero = x+86

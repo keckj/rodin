@@ -55,6 +55,8 @@ def pairs(rows):
             pair(f'W{i}-{tag}-00', original(i), 'reproduce')
         for grid in ('00','01','10'):
             pair(f'W{i}-repair-{grid}', original(i,grid), 'free')
+        for grid in ('00','01','10','11'):
+            pair(f'W{i}-isotropic-{grid}',original(i,grid),'isotropic')
         if i==4:
             pair('W4-thin-01', original(4,'01'), 'layer')
         for p, label in [('P','base'), ('T','repair')]:
@@ -88,7 +90,7 @@ def scalar_summary(results):
 
 
 def verify(rows, results):
-    batches = ['reference','controls','opening','follow','replay','cross','resolution','isotropic']
+    batches = ['reference','controls','opening','follow','replay','cross','resolution','isotropic','confirm']
     expected = {name for batch in batches for name,args in Series.commands(batch)}
     expected.update(Series.driven('pressure', h, n)[0]
                     for h,n in itertools.product((.05,.0375),(20,40)))

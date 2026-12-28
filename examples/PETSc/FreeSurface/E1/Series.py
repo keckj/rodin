@@ -75,6 +75,12 @@ def commands(batch):
             yield shot(batch, i)
         for h, n in [(.075,20),(.05,20),(.05,40)]:
             yield driven(batch,h,n)
+    elif batch == "confirm":
+        for i in (2,4):
+            for f,t in [(0,1),(1,0),(1,1)]:
+                yield shot('isotropic',i,f,t)
+        for n in (20,40):
+            yield driven('isotropic',.0375,n)
     elif batch == "repeat":
         for label in sys.argv[2:]:
             yield driven(label, .05, 20)

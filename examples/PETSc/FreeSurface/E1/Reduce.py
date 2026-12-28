@@ -129,7 +129,7 @@ def details(path, a, row, end, zones):
                front_above_water_B_mNs=B[(nx>0)&(data[:,5]>0)]@fraction[(nx>0)&(data[:,5]>0)]*1e3,
                max_height_mm=1e3*max(data[fraction>0,5]),
                peak_wet_mm2=max(a.wet[a.time<=end])*1e6)
-    if row['event'] == 'driven':
+    if row['event'] in ('driven','immersion'):
         return
     peak = a.time[np.argmin(a.z)]
     cuts = [0, peak*2/3, peak+(end-peak)/3, end]
@@ -192,8 +192,10 @@ def budgets(path, a, row, end):
         for label in ('crestCount','backtracks','gapRetries'):
             row[label+'_sum'] = int(sum(tr[label][:n][w>0]))
         assert abs(row['net_J']-row['total_sum']-row['afterTransfer_J']) < 1.e-10
-    if row['event'] == 'exit':
-        row['loss_J'] = mass*(row['input_m_s']**2-row['exit_m_s']**2)/2
+    if row['event'] in ('exit','immersion'):
+        speed = row.get('exit_m_s',math.hypot(a.vx[-1],a.vz[-1]))
+        row['loss_J'] = mass*(row['input_m_s']**2-speed**2)/2
+    if row['event'] in ('exit','immersion','replay','driven'):
         shifts = read('window')
         shifts = shifts[shifts.step < np.searchsorted(a.time,end)]
         row['volume_residual_m3'] = np.interp(end,a.time,a.volume)-a.volume[0]-sum(
@@ -206,6 +208,8 @@ def main():
     rows, zones, frames = [], [], []
     for source, folder in [('D1','saved'), ('E1','runs')]:
         for path in sorted(Path(folder).iterdir()):
+            if path.name.startswith('N_'):
+                continue
             if not (path/'command').exists():
                 continue
             status = (path/'code').read_text().strip() if (path/'code').exists() else 'active'

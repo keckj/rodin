@@ -217,11 +217,13 @@ namespace FreeSurface
           Alert::Exception() << "Prescribed translation requires slip." << Alert::Raise;
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
-        Basin pool(h, Vec(-side, 0, -width),
+        const bool plunge = mode == "plunge";
+        const Real floor = plunge ? std::max(width, Real(4.5)) : width;
+        Basin pool(h, Vec(-side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
-        if (mode == "ale" || mode == "layers" || mode == "walls" || driven)
+        if (mode == "ale" || mode == "layers" || mode == "walls" || driven || plunge)
         {
           pool.columns = &reference;
           pool.speedScale = speed / wave;
@@ -244,7 +246,19 @@ namespace FreeSurface
         constexpr Real standardBuffer = 1.5; // Radii at the rear wall.
         Real buffer = standardBuffer;
         // Single changes for the paired free and prescribed load tests.
-        if (diagnostic == "sharp")
+        if (diagnostic == "smooth" || diagnostic == "interface" ||
+          diagnostic == "focus" || diagnostic == "combined")
+        {
+          if (diagnostic == "smooth" || diagnostic == "combined")
+          {
+            pool.flux = 1;
+            pool.recovered = pool.quadraticDiffusion = true;
+          }
+          if (diagnostic == "interface" || diagnostic == "combined")
+            pool.surfaceRepair = pool.tangentCrest = true;
+          pool.followFront = diagnostic == "focus" || diagnostic == "combined";
+        }
+        else if (diagnostic == "sharp")
           pool.rounding = 0;
         else if (diagnostic == "tangent")
           pool.tangentCrest = true;
@@ -291,7 +305,7 @@ namespace FreeSurface
             << (driven ? "velocity_error_m_s" : "closure") << '\n'
             << std::setprecision(16);
         const Real volume = radius * radius * radius / rho;
-        Optional<Real> exitTime;
+        Optional<Real> exitTime, immersed;
         // Allow one more 10 kHz frame to detect continuing spray load.
         constexpr Real frame = 100;
         for (Index k = 0;; ++k)
@@ -321,7 +335,19 @@ namespace FreeSurface
             std::cout << "exit" << std::endl;
             break;
           }
-          if (origin + X.x() + 1 >= length || X.z() - 2 <= -width || time >= end)
+          if (plunge && X.z() <= -1 && U.z() < 0)
+          {
+            if (!immersed)
+              immersed = time;
+            if (time >= *immersed + frame && X.z() - 2 > -floor)
+            {
+              std::cout << "immersed" << std::endl;
+              break;
+            }
+          }
+          else
+            immersed.reset();
+          if (origin + X.x() + 1 >= length || X.z() - 2 <= -floor || time >= end)
           {
             std::cout << "limit" << std::endl;
             break;
@@ -399,10 +425,10 @@ int main(int argc, char** argv)
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
-          StringView(argv[12]) == "driven")))
+          StringView(argv[12]) == "plunge" || StringView(argv[12]) == "driven")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window|ale|guard|layers|walls|driven|replay] "
+                            "ratio [dense|window|ale|guard|layers|walls|plunge|driven|replay] "
                             "[diagnostic] [path]."
                          << Alert::Raise;
     }

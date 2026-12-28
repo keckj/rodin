@@ -36,7 +36,7 @@ def check():
         if (dest/"code").exists():
             continue
         text = (path/"log").read_text().strip().splitlines()
-        ok = (text and text[-1] in ('limit','exit'))
+        ok = (text and text[-1] in ('limit','exit','immersed'))
         shutil.copytree(path, dest, dirs_exist_ok=True)
         (dest/"code").write_text('recovered' if ok else 'interrupted')
     return active

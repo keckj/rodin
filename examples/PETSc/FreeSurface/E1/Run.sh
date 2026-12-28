@@ -66,6 +66,17 @@ PY
     ./placement.py env -u LD_LIBRARY_PATH python3 -B Readings.py "$1"
     exec python3 -B Series.py "$1"
     ;;
+  advance)
+    cd "$Q1"
+    shift
+    exec python3 -B Advance.py "$@"
+    ;;
+  accuracy)
+    cd "$Q1"
+    shift
+    ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Accuracy.py "$@" | tee out/e1-accuracy.txt
+    cp out/e1-accuracy* "$D1_STORE/"
+    ;;
   regression)
     cd "$Q1"
     touch regression.log

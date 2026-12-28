@@ -64,8 +64,8 @@ namespace FreeSurface
     }
   }
 
-  void recover(
-    Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u)
+  void recover(Sparse& weight, const std::vector<Tet>& wet, const Points& x,
+    const Field& u, bool quadratic)
   {
     // Lump the element gradients onto the incoming vertices. The gradient
     // recovers any affine velocity exactly even on the boundary.
@@ -101,8 +101,11 @@ namespace FreeSurface
         const Vec jump = u.col(i) - u.col(j);
         const Vec estimate = (gradient[i] + gradient[j]) * (x[i] - x[j]) / 2;
         const Real length = jump.norm();
-        f.valueRef() *=
+        const Real defect =
           length > 0 ? std::min(Real(1), (jump - estimate).norm() / length) : 0;
+        // Symmetry preserves pairwise momentum. Both choices are
+        // nonnegative and vanish for an exactly affine incoming field.
+        f.valueRef() *= quadratic ? defect * defect : defect;
         weight.coeffRef(j, i) = f.value();
       }
     }
@@ -302,6 +305,21 @@ namespace FreeSurface
     W.setFromTriplets(entries.begin(), entries.end());
     const Vector weights = W * Vector::Ones(n);
     Field motion = velocity;
+    // Grade the target positions, keeping the column connectivity and
+    // unit slope outside the band. At the centre the slope is 1/2.
+    const auto column = [&](Index i) {
+      Vec target = (*columns)[i];
+      if (followFront && obstacle)
+      {
+        const Real z = std::clamp(obstacle->z(), Real(0), Real(1));
+        const Real front = obstacle->x() + std::sqrt(1 - z * z) / 2;
+        const Real d = target.x() - front;
+        constexpr Real band = 1.5;
+        const Real w = std::max(Real(0), 1 - d * d / (band * band));
+        target.x() -= d * w * w / 2;
+      }
+      return target;
+    };
     if (columns && layered)
     {
       // Interior mesh motion is arbitrary in ALE. Initialize the
@@ -310,7 +328,7 @@ namespace FreeSurface
       // The top plane is numbered first and all planes have its stride.
       for (Index i = mobile.size(); i < n; ++i)
       {
-        Vec target = (*columns)[i];
+        Vec target = column(i);
         target.z() += (1 - target.z() / low.z()) * x[i % mobile.size()].z();
         motion.col(i) = speedScale / h * (target - x[i]);
       }
@@ -370,7 +388,7 @@ namespace FreeSurface
         // outlet in reference coordinates while still touching steel.
         // Relax horizontal drift in one pitch of travel. Project this
         // mesh speed into the tangent plane in the expression below.
-        slide = speedScale / h * ((*columns)[i] - x[i]);
+        slide = speedScale / h * (column(i) - x[i]);
         slide.z() = 0;
       }
       motion.col(i) = slide + normal.col(i) * normal.col(i).dot(velocity.col(i) - slide);
@@ -446,6 +464,16 @@ namespace FreeSurface
       audit->transport(*this, start, dt, crest);
     const Index passes =
       obstacle ? 64 : 6; // Contact and signed volumes alternate locally.
+    // The oriented one-ring edges give the gradient of enclosed
+    // volume at each vertex. Re-evaluate it on the moving surface.
+    std::vector<std::vector<std::array<Index, 2>>> fan;
+    if (surfaceRepair)
+    {
+      fan.resize(n);
+      for (const auto& f : surface)
+        for (Index i = 0; i < 3; ++i)
+          fan[f[i]].push_back({f[(i + 1) % 3], f[(i + 2) % 3]});
+    }
     const auto relax = [&]() {
       for (Index pass = 0; pass < passes; ++pass)
       {
@@ -481,17 +509,28 @@ namespace FreeSurface
               {
                 Vec axis = normal.col(t[i]);
                 const Vec r = x[t[i]] - *obstacle;
-                if (!solid && r.norm() < 1 + h)
+                if (surfaceRepair)
+                {
+                  axis.setZero();
+                  for (const auto& edge : fan[t[i]])
+                    axis += (x[edge[0]] - x[t[i]]).cross(x[edge[1]] - x[t[i]]);
+                }
+                else if (!solid && r.norm() < 1 + h)
                   axis = r;
                 for (Index j = 0; j < 3; ++j)
                 {
                   if (fixed(t[i], j))
                     axis[j] = 0;
                 }
+                if (surfaceRepair && axis.squaredNorm() == 0)
+                {
+                  B.col(i).setZero();
+                  continue;
+                }
                 axis.normalize();
                 // Allow normal relaxation on an unresolved surface star
                 // only after the tangential sweeps have stalled.
-                if (pass < 8 || tangentialRepair)
+                if (pass < 8 || tangentialRepair || surfaceRepair)
                   B.col(i) -= axis * axis.dot(B.col(i));
               }
             }
@@ -778,7 +817,7 @@ namespace FreeSurface
       Sparse system = Sparse(diagonal.asDiagonal()) - F;
       Sparse weight = F.cwiseAbs();
       if (recovered)
-        recover(weight, wet, start, velocity);
+        recover(weight, wet, start, velocity, quadraticDiffusion);
       else if (minmod)
         limit(weight, wet, start, velocity);
       else
