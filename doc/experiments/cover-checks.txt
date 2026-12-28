@@ -1,0 +1,26 @@
+dry mass 0.00346241
+dry mobility 1
+symmetry 0
+slope 0.0763359
+volume ratio 1
+capacity 0.0122203
+no load 0
+pickup mass 3.01222
+reservoir 0
+capture loss 0.0304267
+momentum 0
+single uptake 0
+pickup mobility 1
+slack energy 0
+slack force 0
+energy 0.0706921
+secant work 0.0706921
+resultant 3.46945e-18
+equal stretch derivative 0.314187
+plate drag 0.00426894
+plate balance 0
+dry face 0
+wet rear face 1
+opening limit -0.402439
+forward face 0
+broken bridge 0

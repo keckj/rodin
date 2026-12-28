@@ -1,0 +1,8 @@
+run1 distinct CPUs 30
+run2 distinct CPUs 120
+max independent fit discrepancy including CSV rounding 4.63680649431808e-09
+exits with positive changes to both components []
+max dry station differences 0.0036424149999998434 0.04008770999999811
+largest elevation 30.4811046
+largest penetration (um) 5.239070178
+verified all archive files by size, CSV and JSON bytes, placements, fit, residuals and SVG structure

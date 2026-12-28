@@ -1,5 +1,7 @@
 # Does a loose fabric skin change the outgoing velocity?
 
+[Comparison with the film](CoverResults.md) · [All computed errors and controls](c1-table.csv)
+
 [Input scales and criteria](CoverBounds.md) · [Earlier traction law](EntryTraction.md) · [Opening constraints](WaterSeparation.md) · [Mesh and stage controls](SolidShots.md)
 
 The [2016 experiment](https://www.nature.com/articles/ncomms10551) used a loose Lycra cover. The experiment does not supply constitutive data for it. Each option represents a separate limiting case. No simultaneous fit of several cover inputs is defined.
@@ -38,3 +40,9 @@ A bridge requires a material triangle with at least one earlier accepted compres
 All extensive solver columns refer to the half domain. For an active new option cover.csv contains original-rubber centre coordinates and velocities in SI units, additional carried mass, unspent water stock, network energy and cumulative capture loss. The reported history.csv centre includes the carried mass. Comparing the two avoids interpreting a change in the distribution of newly attached water as core translation. For pickup use the original rubber centre in the film comparison and distinguish its velocity change from the external contact impulse per initial mass.
 
 Measure 25 positions from 16 through 28 ms after ballistic tangency. Interpolate between saved time rows. Fit a straight line in each coordinate with a free intercept. Use the velocity norm and upward angle and also report the fit over just the unloaded stations. Compare separate component errors and changes within the same executable and mesh. The fixed-scale film intervals describe reading sensitivity, without a statistical model for centre bias or solver error.
+
+## Reproducing the table
+
+Run [CoverReport.py](../../examples/PETSc/FreeSurface/CoverReport.py) with the two batch directories as arguments from a scratch directory with NumPy. Each batch has a directory named off and one directory per test. Each contains the original solver CSV files, the integer exit code in a file named exit, the command and settings in spec.json, and optional placement samples in placement.csv. The archived directories run1 and run2 use this layout. A label starting with zero- is an explicit zero input. The reference label denotes the pre-change binary and legacy denotes the earlier incidence.
+
+In c1-table.csv, B and Z are the velocity-based estimates and bulkB and bulkZ are the full applied impulses divided by the carried mass at release. The delta columns subtract the same-build control. The film columns subtract the stated targets. The gain is the reduction in velocity-vector distance in m/s. The promote column evaluates the numerical screen per row, with the N4 results used for selection. The match column checks the two fits on one mesh. A calibration requires agreement across both. The columns assemblyNs, bodyNs and halfNs give maxima of absolute residuals in N s for reconstructed loads, carried momentum and total momentum.
