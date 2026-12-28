@@ -65,10 +65,13 @@ def water(row, a, args, path):
                last_brake_Ns=-a.ix[-1], last_lift_Ns=a.iz[-1])
     if len(a) > 1:
         row.update(peak_dvx_m_s=max(abs(np.diff(a.vx))), peak_dvz_m_s=max(abs(np.diff(a.vz))))
-    if row["domain"] in ("window", "ale"):
+    if row["domain"] in ("window", "ale", "guard"):
         row["quality_warnings"] = 0
         if (path/"quality.csv").is_file():
             row["quality_warnings"] = len((path/"quality.csv").read_text().splitlines())
+        row["outlet_repairs"] = 0
+        if (path/"outlet.csv").is_file():
+            row["outlet_repairs"] = len((path/"outlet.csv").read_text().splitlines())
         if (path/"window.csv").is_file():
             with (path/"window.csv").open() as stream:
                 w = list(csv.DictReader(stream))
@@ -148,7 +151,7 @@ def reduce():
         program = Path(command[command.index("-c")+2]).name
         row = dict(run=path.name, process_status=status, binary=program,
                    domain="dry" if path.name.startswith("S-") else
-                   (args[-1] if args[-1] in ("window","ale") else "strip"))
+                   (args[-1] if args[-1] in ("window","ale","guard") else "strip"))
         if (path/"host").is_file():
             row["host"] = (path/"host").read_text().strip()
         if status != "active":

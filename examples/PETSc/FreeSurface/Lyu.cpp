@@ -11,7 +11,8 @@
  * pitch, fine layer thickness, downstream reach and wall clearance (radii),
  * step and end time (microseconds), signed peripheral/launch speed and
  * shear limit. Append dense to check the original small-domain projection
- * or window to move the mesh by whole columns. Use ale to also
+ * or window to move the mesh by whole columns. Use guard to repair
+ * outlet geometry after the shift. Use ale to also
  * reposition vertices tangentially on the translation time scale.
  */
 #include "Impact.h"
@@ -95,14 +96,69 @@ namespace FreeSurface
       return sum;
     }
 
+    // Applying a varying displacement envelope can pinch a tetrahedron
+    // where the wake has a steep free surface. Correct the signed volumes
+    // inside the outgoing layer only. Do not move a vertex near steel.
+    static void outlet(Basin& pool, const Points& reference, Real centre, Real buffer)
+    {
+      constexpr Index passes = 64;
+      constexpr Real fraction = 0.05; // Minimum target relative to the still mesh.
+      Real shift = 0;
+      for (Index pass = 0; pass < passes; ++pass)
+      {
+        bool changed = false;
+        for (const auto& t : pool.wet)
+        {
+          if (reference[t[0]].x() - pool.low.x() > buffer + pool.h)
+            continue;
+          const Tensor A = edges(pool.x, t);
+          const Real det = A.determinant();
+          const Real target = fraction * edges(reference, t).determinant();
+          if (det >= target)
+            continue;
+          Math::FixedSizeMatrix<Real, 3, 4> B;
+          for (Index j = 0; j < 3; ++j)
+            B.col(j + 1) = A.col((j + 1) % 3).cross(A.col((j + 2) % 3));
+          B.col(0) = -B.rightCols<3>().rowwise().sum();
+          for (Index j = 0; j < 4; ++j)
+          {
+            const Index i = t[j];
+            const Real d = reference[i].x() - pool.low.x();
+            if (d == 0 || d > buffer || centre - pool.x[i].x() < 1 + pool.h)
+              B.col(j).setZero();
+            for (Index k = 0; k < 3; ++k)
+            {
+              if (pool.fixed(i, k))
+                B(k, j) = 0;
+            }
+          }
+          if (B.squaredNorm() == 0)
+            continue;
+          const Real step =
+            std::min((2 * target - det) / B.squaredNorm(), pool.h / (8 * B.norm()));
+          for (Index j = 0; j < 4; ++j)
+            pool.x[t[j]] += step * B.col(j);
+          shift = std::max(shift, step * B.norm());
+          changed = true;
+        }
+        if (!changed)
+          break;
+      }
+      if (shift > 0)
+      {
+        std::ofstream("outlet.csv", std::ios::app)
+          << pool.interval << ',' << shift << '\n';
+      }
+    }
+
     /**
      * Move one column forward in the undisturbed coordinates. Copy the
      * overlap exactly except in the trailing layer. There taper displacements
-     * and speeds by a quadratic envelope as columns leave the mesh.
+     * and speeds as columns leave the mesh.
      * Append a column of still water. Account for exported water separately.
      */
     static Real translate(
-      Basin& pool, const Points& reference, Index stride, Real centre)
+      Basin& pool, const Points& reference, Index stride, Real centre, bool repair)
     {
       if (pool.fits || reference.size() != pool.x.size())
         Alert::Exception() << "Window lost column connectivity." << Alert::Raise;
@@ -119,13 +175,20 @@ namespace FreeSurface
         }
         const Index j = i + stride;
         const Real d = q.x() - pool.low.x();
+        const auto envelope = [&](Real s) {
+          const Real z = std::min(buffer, s) / buffer;
+          return z * z * (3 - 2 * z);
+        };
         const Real fraction = std::min(buffer, d) / std::min(buffer, d + pool.h);
-        const Real weight = fraction * fraction;
+        const Real weight =
+          pool.columns ? envelope(d) / envelope(d + pool.h) : fraction * fraction;
         if (weight < 1)
           nearest = std::min(nearest, centre - pool.x[j].x());
         pool.x[i] = q + weight * (pool.x[j] - reference[j]);
         pool.velocity.col(i) = weight * pool.velocity.col(j);
       }
+      if (repair)
+        outlet(pool, reference, centre - pool.h, buffer);
       pool.measure();
       if (!pool.crossings().empty())
         Alert::Exception() << "Window surface intersection." << Alert::Raise;
@@ -142,7 +205,7 @@ namespace FreeSurface
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
-        const bool window = mode == "window" || mode == "ale";
+        const bool window = mode == "window" || mode == "ale" || mode == "guard";
         const Real side = window ? h * std::ceil(width / h) : width;
         Basin pool(h, Vec(-side, 0, -width),
           Vec(window ? side : length + side, width, width), 0, false,
@@ -212,7 +275,8 @@ namespace FreeSurface
           {
             const Real beforeMass = pool.mass.sum();
             const Vec momentum = pool.velocity * pool.mass;
-            const Real nearest = translate(pool, reference, stride, X.x());
+            const Real nearest =
+              translate(pool, reference, stride, X.x(), mode != "window");
             X.x() -= h;
             origin += h;
             const Vec change = unit * (pool.velocity * pool.mass - momentum);
@@ -252,10 +316,10 @@ int main(int argc, char** argv)
     if (argc != 12 &&
       !(argc == 13 &&
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
-          StringView(argv[12]) == "ale")))
+          StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window|ale]."
+                            "ratio [dense|window|ale|guard]."
                          << Alert::Raise;
     }
     std::array<Real, 11> a;
