@@ -14,7 +14,8 @@
  * or window to move the mesh by whole columns. Use guard to repair
  * outlet geometry after the shift. Use ale to also
  * reposition vertices tangentially on the translation time scale.
- * Use layers to relax interior drift on the same time scale.
+ * Use layers to relax interior drift on the same time scale. Use walls
+ * for that case with zero velocity on the outer side and bottom.
  */
 #include "Impact.h"
 #include <chrono>
@@ -212,11 +213,12 @@ namespace FreeSurface
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
-        if (mode == "ale" || mode == "layers")
+        if (mode == "ale" || mode == "layers" || mode == "walls")
         {
           pool.columns = &reference;
           pool.speedScale = speed / wave;
-          pool.layered = mode == "layers";
+          pool.layered = mode != "ale";
+          pool.stick = mode == "walls";
         }
         Index stride = 0;
         while (stride < reference.size() && reference[stride].x() == -side)
@@ -295,6 +297,17 @@ namespace FreeSurface
           Impact water(pool, dt);
           water.reactions = &loads;
           impulse += water.solve(X, velocity, 1 / mass, false);
+          if (pool.stick)
+          {
+            // The final momentum correction in the ALE transfer redistributes
+            // velocity over the whole mesh. Assign any residual on the
+            // stationary wall to the support before the next viscous step.
+            for (Index i = 0; i < pool.x.size(); ++i)
+            {
+              if (pool.x[i].y() == pool.high.y() || pool.x[i].z() == pool.low.z())
+                pool.velocity.col(i).setZero();
+            }
+          }
           normal += loads.sum();
           U = velocity.col(0);
           X += dt * U;
@@ -319,10 +332,10 @@ int main(int argc, char** argv)
       !(argc == 13 &&
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
-          StringView(argv[12]) == "layers")))
+          StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
-                            "ratio [dense|window|ale|guard|layers]."
+                            "ratio [dense|window|ale|guard|layers|walls]."
                          << Alert::Raise;
     }
     std::array<Real, 11> a;

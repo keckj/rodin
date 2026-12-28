@@ -159,6 +159,7 @@ namespace FreeSurface
     const Points* columns = nullptr;
     Real speedScale = 0;
     bool layered = false;
+    bool stick = false; ///< Clamp the outer side and floor for the wall check.
 
     friend class Steel;
 
@@ -183,6 +184,8 @@ namespace FreeSurface
     /// @returns Whether component @p j is fixed at node @p i.
     bool fixed(Index i, Index j) const
     {
+      if (stick && (x[i].y() == high.y() || x[i].z() == low.z()))
+        return true;
       return x[i][j] == low[j] || (j != 2 && x[i][j] == high[j]);
     }
 
