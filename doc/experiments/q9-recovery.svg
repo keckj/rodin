@@ -5,68 +5,68 @@
 <text x="28.00" y="68.00" fill="#627084" text-anchor="start" font-size="17" font-weight="400">Excess over the free shot in m/s. Shading marks the prespecified absolute error limits.</text>
 <text x="265.00" y="110.00" fill="#1b2b42" text-anchor="start" font-size="18" font-weight="700">Braking</text>
 <rect x="241.00" y="125.00" width="48.00" height="269.00" fill="#dcf2eb"/>
-<path d="M265.00 125.00L265.00 394.00" stroke="#627084" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="125.00" x2="265.00" y2="394.00" stroke="#627084" stroke-width="1"/>
 <text x="265.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">0</text>
-<path d="M325.00 125.00L325.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="325.00" y1="125.00" x2="325.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="325.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">1</text>
-<path d="M385.00 125.00L385.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="385.00" y1="125.00" x2="385.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="385.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">2</text>
-<path d="M445.00 125.00L445.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="445.00" y1="125.00" x2="445.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="445.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">3</text>
-<path d="M505.00 125.00L505.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="505.00" y1="125.00" x2="505.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="505.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">4</text>
 <text x="32.00" y="156.00" fill="#1b2b42" text-anchor="start" font-size="17" font-weight="400">Intact record</text>
-<path d="M265.00 150.00L265.42 150.00" stroke="#3758ce" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="150.00" x2="265.42" y2="150.00" stroke="#3758ce" stroke-width="3"/>
 <circle cx="265.42" cy="150.00" r="6" fill="#3758ce" stroke="white" stroke-width="1"/>
 <text x="275.42" y="156.00" fill="#3758ce" text-anchor="start" font-size="16" font-weight="400">+0.01</text>
 <text x="32.00" y="200.00" fill="#1b2b42" text-anchor="start" font-size="17" font-weight="400">Rounded rows</text>
-<path d="M265.00 194.00L368.95 194.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="194.00" x2="368.95" y2="194.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="368.95" cy="194.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="378.95" y="200.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+1.73</text>
 <text x="32.00" y="244.00" fill="#1b2b42" text-anchor="start" font-size="17" font-weight="400">Reading draw 91</text>
-<path d="M265.00 238.00L364.18 238.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="238.00" x2="364.18" y2="238.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="364.18" cy="238.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="374.18" y="244.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+1.65</text>
 <text x="32.00" y="288.00" fill="#1b2b42" text-anchor="start" font-size="17" font-weight="400">Reading draw 92</text>
-<path d="M265.00 282.00L389.92 282.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="282.00" x2="389.92" y2="282.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="389.92" cy="282.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="399.92" y="288.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+2.08</text>
 <text x="32.00" y="332.00" fill="#1b2b42" text-anchor="start" font-size="17" font-weight="400">Thinner</text>
-<path d="M265.00 326.00L341.48 326.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="326.00" x2="341.48" y2="326.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="341.48" cy="326.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="351.48" y="332.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+1.27</text>
 <text x="32.00" y="376.00" fill="#1b2b42" text-anchor="start" font-size="17" font-weight="400">Thicker</text>
-<path d="M265.00 370.00L402.41 370.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="265.00" y1="370.00" x2="402.41" y2="370.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="402.41" cy="370.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="412.41" y="376.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+2.29</text>
 <text x="609.00" y="110.00" fill="#1b2b42" text-anchor="start" font-size="18" font-weight="700">Lift</text>
 <rect x="597.00" y="125.00" width="24.00" height="269.00" fill="#dcf2eb"/>
-<path d="M609.00 125.00L609.00 394.00" stroke="#627084" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="125.00" x2="609.00" y2="394.00" stroke="#627084" stroke-width="1"/>
 <text x="609.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">0</text>
-<path d="M669.00 125.00L669.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="669.00" y1="125.00" x2="669.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="669.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">1</text>
-<path d="M729.00 125.00L729.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="729.00" y1="125.00" x2="729.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="729.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">2</text>
-<path d="M789.00 125.00L789.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="789.00" y1="125.00" x2="789.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="789.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">3</text>
-<path d="M849.00 125.00L849.00 394.00" stroke="#d7e0e9" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<line x1="849.00" y1="125.00" x2="849.00" y2="394.00" stroke="#d7e0e9" stroke-width="1"/>
 <text x="849.00" y="420.00" fill="#1b2b42" text-anchor="middle" font-size="16" font-weight="400">4</text>
-<path d="M609.00 150.00L609.41 150.00" stroke="#3758ce" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="150.00" x2="609.41" y2="150.00" stroke="#3758ce" stroke-width="3"/>
 <circle cx="609.41" cy="150.00" r="6" fill="#3758ce" stroke="white" stroke-width="1"/>
 <text x="619.41" y="156.00" fill="#3758ce" text-anchor="start" font-size="16" font-weight="400">+0.01</text>
-<path d="M609.00 194.00L782.43 194.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="194.00" x2="782.43" y2="194.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="782.43" cy="194.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="792.43" y="200.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+2.89</text>
-<path d="M609.00 238.00L788.57 238.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="238.00" x2="788.57" y2="238.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="788.57" cy="238.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="798.57" y="244.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+2.99</text>
-<path d="M609.00 282.00L815.54 282.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="282.00" x2="815.54" y2="282.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="815.54" cy="282.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="825.54" y="288.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+3.44</text>
-<path d="M609.00 326.00L725.19 326.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="326.00" x2="725.19" y2="326.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="725.19" cy="326.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="735.19" y="332.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+1.94</text>
-<path d="M609.00 370.00L844.96 370.00" stroke="#b8300b" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<line x1="609.00" y1="370.00" x2="844.96" y2="370.00" stroke="#b8300b" stroke-width="3"/>
 <circle cx="844.96" cy="370.00" r="6" fill="#b8300b" stroke="white" stroke-width="1"/>
 <text x="854.96" y="376.00" fill="#b8300b" text-anchor="start" font-size="16" font-weight="400">+3.93</text>
 <text x="32.00" y="450.00" fill="#627084" text-anchor="start" font-size="15" font-weight="400">All reconstructions end at 14.2 ms while still loaded. Only the intact record recovers the impulse.</text>
