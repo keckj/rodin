@@ -88,16 +88,44 @@ def commands(batch):
             name,args = reference('isotropic',h,n)
             args[12]='drivenDeep'
             yield name.replace('isotropic','floor'),args
+    elif batch=='temporal':
+        for h in (.05,.0375):
+            name,args = reference('isotropic',h,160)
+            args[12]='drivenDeep'
+            yield name.replace('isotropic','floor'),args
+            yield reference('isotropic',h,160)
     elif batch=='frozen':
         for i in range(1,8):
             name,args = shot(i,'base',0,1,'frozen',True)
             args[4]=args[3]
             yield name,args
     elif batch=='pitch':
-        for value in (7.375,7.6875,8.,8.15625,8.3125,8.46875,8.625,8.78125,8.9375,9.25):
+        for value in (7.375,7.6875,8.,8.15625,8.3125,8.46875,8.625,8.78125,8.9375,9.25,9.09375):
             name,args = angle(value,'base',h=.25,tag='coarse')
             args[4]=args[3]
             yield name,args
+    elif batch=='descent':
+        for label in ('carry','base'):
+            for tag in ('continued','layered'):
+                for t in (1,2,3):
+                    if label=='base' and t==1:
+                        continue
+                    name,args = shot(7,label,0,t,tag,True)
+                    if tag=='continued':
+                        args[4]=args[3]
+                    args[12]='through'
+                    yield name,args
+    elif batch=='through':
+        name,args = shot(7,'base',0,1,'through',True)
+        args[4],args[12]=args[3],'through'
+        yield name,args
+        for tag,h,dt,angles in [('past',.1875,1.5,(8.625,8.78125,8.9375,9.25)),
+                                ('pastshort',.1875,.75,(8.46875,)),
+                                ('pastcoarse',.25,1.5,(9.09375,9.25))]:
+            for value in angles:
+                name,args = angle(value,'base',h=h,dt=dt,tag=tag)
+                args[4],args[12]=args[3],'through'
+                yield name,args
     else:
         raise ValueError(batch)
 

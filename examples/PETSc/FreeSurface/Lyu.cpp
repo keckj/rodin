@@ -18,7 +18,8 @@
  * for that case with zero velocity on the outer side and bottom.
  * The driven mode prescribes constant velocity on the layers mesh.
  * Plunge allows one full frame of descent after the top crosses
- * still water. Use drivenDeep to check its increased floor clearance.
+ * still water. Use drivenDeep to check its increased floor clearance
+ * and through to continue past that immersion event.
  * A diagnostic keyword changes a single water treatment. For replay,
  * append a text file of step number and mean x and z speeds in m/s.
  */
@@ -220,12 +221,13 @@ namespace FreeSurface
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
         const bool plunge = mode == "plunge" || mode == "drivenDeep";
-        const Real floor = plunge ? std::max(width, Real(4.5)) : width;
+        const bool deep = plunge || mode == "through";
+        const Real floor = deep ? std::max(width, Real(4.5)) : width;
         Basin pool(h, Vec(-side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         const Points reference = window ? pool.x : Points{};
-        if (mode == "ale" || mode == "layers" || mode == "walls" || driven || plunge)
+        if (mode == "ale" || mode == "layers" || mode == "walls" || driven || deep)
         {
           pool.columns = &reference;
           pool.speedScale = speed / wave;
@@ -431,14 +433,15 @@ int main(int argc, char** argv)
         (StringView(argv[12]) == "dense" || StringView(argv[12]) == "window" ||
           StringView(argv[12]) == "ale" || StringView(argv[12]) == "guard" ||
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
-          StringView(argv[12]) == "plunge" || StringView(argv[12]) == "drivenDeep" ||
-          StringView(argv[12]) == "driven")))
+          StringView(argv[12]) == "plunge" || StringView(argv[12]) == "through" ||
+          StringView(argv[12]) == "drivenDeep" || StringView(argv[12]) == "driven")))
     {
-      Alert::Exception()
-        << "Expected v angle h hz layer reach width dt_us end_us spin "
-           "ratio [dense|window|ale|guard|layers|walls|plunge|driven|drivenDeep|replay] "
-           "[diagnostic] [path]."
-        << Alert::Raise;
+      Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
+                            "ratio "
+                            "[dense|window|ale|guard|layers|walls|plunge|through|driven|"
+                            "drivenDeep|replay] "
+                            "[diagnostic] [path]."
+                         << Alert::Raise;
     }
     std::array<Real, 11> a;
     for (Index i = 0; i < a.size(); ++i)
