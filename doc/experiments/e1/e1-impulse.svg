@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="628" viewBox="0 0 1030 628" font-family="Manrope, sans-serif">
+<title>Steel water impulses by phase and dominant contact normal</title>
+<text x="20" y="33" text-anchor="start" font-size="26" font-weight="700" fill="#192f46">Braking peaks near maximum depth</text>
+<text x="20" y="61" text-anchor="start" font-size="16" font-weight="400" fill="#475d70">Computed impulse by region on the sphere, fine mesh and smaller step</text>
+<rect x="706.00" y="29.00" width="14.00" height="14" fill="#3159ac"/>
+<text x="727" y="42" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">Front</text>
+<rect x="806.00" y="29.00" width="14.00" height="14" fill="#0d837c"/>
+<text x="827" y="42" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">Belly</text>
+<rect x="906.00" y="29.00" width="14.00" height="14" fill="#e08721"/>
+<text x="927" y="42" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">Sides</text>
+<text x="168" y="102" text-anchor="start" font-size="18" font-weight="700" fill="#192f46">Brake  (mN s)</text>
+<rect x="168.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="168" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">0</text>
+<rect x="254.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="254" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">2</text>
+<rect x="340.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="340" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">4</text>
+<rect x="426.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="426" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">6</text>
+<rect x="512.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="512" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">8</text>
+<text x="20" y="165" text-anchor="start" font-size="19" font-weight="700" fill="#192f46">W2</text>
+<text x="154" y="166" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Entry</text>
+<rect x="168.00" y="152.00" width="28.82" height="18" fill="#3159ac"/>
+<rect x="196.82" y="152.00" width="43.52" height="18" fill="#0d837c"/>
+<rect x="240.33" y="152.00" width="1.05" height="18" fill="#e08721"/>
+<text x="250.38379423750132" y="166" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">1.71</text>
+<text x="154" y="196" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Turn</text>
+<rect x="168.00" y="182.00" width="100.32" height="18" fill="#3159ac"/>
+<rect x="268.32" y="182.00" width="40.48" height="18" fill="#0d837c"/>
+<rect x="308.80" y="182.00" width="5.11" height="18" fill="#e08721"/>
+<text x="322.91563341754005" y="196" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">3.39</text>
+<text x="154" y="226" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Recoil</text>
+<rect x="168.00" y="212.00" width="23.41" height="18" fill="#3159ac"/>
+<rect x="191.41" y="212.00" width="33.53" height="18" fill="#0d837c"/>
+<rect x="224.94" y="212.00" width="0.75" height="18" fill="#e08721"/>
+<text x="234.6967758028546" y="226" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">1.34</text>
+<text x="176" y="257" text-anchor="start" font-size="15" font-weight="700" fill="#192f46">Total  6.44     Inferred  10.54</text>
+<rect x="164.00" y="272.00" width="390.00" height="1" fill="#d2dde7"/>
+<text x="20" y="308" text-anchor="start" font-size="19" font-weight="700" fill="#192f46">W3</text>
+<text x="154" y="309" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Entry</text>
+<rect x="168.00" y="295.00" width="84.64" height="18" fill="#3159ac"/>
+<rect x="252.64" y="295.00" width="49.19" height="18" fill="#0d837c"/>
+<rect x="301.83" y="295.00" width="5.94" height="18" fill="#e08721"/>
+<text x="316.7735933234662" y="309" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">3.25</text>
+<text x="154" y="339" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Turn</text>
+<rect x="168.00" y="325.00" width="198.31" height="18" fill="#3159ac"/>
+<rect x="366.31" y="325.00" width="31.41" height="18" fill="#0d837c"/>
+<rect x="397.71" y="325.00" width="15.98" height="18" fill="#e08721"/>
+<text x="422.6970073736801" y="339" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">5.71</text>
+<text x="154" y="369" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Recoil</text>
+<rect x="168.00" y="355.00" width="62.47" height="18" fill="#3159ac"/>
+<rect x="230.47" y="355.00" width="31.49" height="18" fill="#0d837c"/>
+<rect x="261.97" y="355.00" width="3.61" height="18" fill="#e08721"/>
+<text x="274.57927095919916" y="369" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">2.27</text>
+<text x="176" y="400" text-anchor="start" font-size="15" font-weight="700" fill="#192f46">Total  11.23     Inferred  15.64</text>
+<rect x="164.00" y="415.00" width="390.00" height="1" fill="#d2dde7"/>
+<text x="20" y="451" text-anchor="start" font-size="19" font-weight="700" fill="#192f46">W4</text>
+<text x="154" y="452" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Entry</text>
+<rect x="168.00" y="438.00" width="141.70" height="18" fill="#3159ac"/>
+<rect x="309.70" y="438.00" width="50.30" height="18" fill="#0d837c"/>
+<rect x="360.00" y="438.00" width="10.91" height="18" fill="#e08721"/>
+<text x="379.9061256811435" y="452" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">4.72</text>
+<text x="154" y="482" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Turn</text>
+<rect x="168.00" y="468.00" width="275.74" height="18" fill="#3159ac"/>
+<rect x="443.74" y="468.00" width="29.09" height="18" fill="#0d837c"/>
+<rect x="472.83" y="468.00" width="22.64" height="18" fill="#e08721"/>
+<text x="504.46443193383976" y="482" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">7.62</text>
+<text x="154" y="512" text-anchor="end" font-size="15" font-weight="400" fill="#475d70">Recoil</text>
+<rect x="168.00" y="498.00" width="93.87" height="18" fill="#3159ac"/>
+<rect x="261.87" y="498.00" width="27.13" height="18" fill="#0d837c"/>
+<rect x="289.00" y="498.00" width="6.51" height="18" fill="#e08721"/>
+<text x="304.5115672344553" y="512" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">2.97</text>
+<text x="176" y="543" text-anchor="start" font-size="15" font-weight="700" fill="#192f46">Total  15.30     Inferred  24.97</text>
+<text x="600" y="102" text-anchor="start" font-size="18" font-weight="700" fill="#192f46">Lift  (mN s)</text>
+<rect x="600.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="600" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">0</text>
+<rect x="686.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="686" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">2</text>
+<rect x="772.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="772" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">4</text>
+<rect x="858.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="858" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">6</text>
+<rect x="944.00" y="140.00" width="1.00" height="411" fill="#d2dde7"/>
+<text x="944" y="130" text-anchor="middle" font-size="14" font-weight="400" fill="#475d70">8</text>
+<rect x="600.00" y="152.00" width="23.57" height="18" fill="#3159ac"/>
+<rect x="623.57" y="152.00" width="67.05" height="18" fill="#0d837c"/>
+<rect x="690.62" y="152.00" width="1.53" height="18" fill="#e08721"/>
+<text x="701.1511157821346" y="166" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">2.14</text>
+<rect x="600.00" y="182.00" width="74.31" height="18" fill="#3159ac"/>
+<rect x="674.31" y="182.00" width="53.71" height="18" fill="#0d837c"/>
+<rect x="728.02" y="182.00" width="6.21" height="18" fill="#e08721"/>
+<text x="743.223668062249" y="196" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">3.12</text>
+<rect x="600.00" y="212.00" width="19.39" height="18" fill="#3159ac"/>
+<rect x="619.39" y="212.00" width="48.20" height="18" fill="#0d837c"/>
+<rect x="667.60" y="212.00" width="1.11" height="18" fill="#e08721"/>
+<text x="677.7085012919015" y="226" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">1.60</text>
+<text x="608" y="257" text-anchor="start" font-size="15" font-weight="700" fill="#192f46">Total  6.86     Inferred  7.06</text>
+<rect x="596.00" y="272.00" width="390.00" height="1" fill="#d2dde7"/>
+<rect x="600.00" y="295.00" width="59.05" height="18" fill="#3159ac"/>
+<rect x="659.05" y="295.00" width="74.02" height="18" fill="#0d837c"/>
+<rect x="733.06" y="295.00" width="6.53" height="18" fill="#e08721"/>
+<text x="748.5887636064019" y="309" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">3.25</text>
+<rect x="600.00" y="325.00" width="116.90" height="18" fill="#3159ac"/>
+<rect x="716.90" y="325.00" width="42.04" height="18" fill="#0d837c"/>
+<rect x="758.94" y="325.00" width="15.40" height="18" fill="#e08721"/>
+<text x="783.3344543473105" y="339" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">4.05</text>
+<rect x="600.00" y="355.00" width="44.61" height="18" fill="#3159ac"/>
+<rect x="644.61" y="355.00" width="43.35" height="18" fill="#0d837c"/>
+<rect x="687.95" y="355.00" width="3.96" height="18" fill="#e08721"/>
+<text x="700.9121676497628" y="369" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">2.14</text>
+<text x="608" y="400" text-anchor="start" font-size="15" font-weight="700" fill="#192f46">Total  9.44     Inferred  9.04*</text>
+<rect x="596.00" y="415.00" width="390.00" height="1" fill="#d2dde7"/>
+<rect x="600.00" y="438.00" width="87.36" height="18" fill="#3159ac"/>
+<rect x="687.36" y="438.00" width="75.24" height="18" fill="#0d837c"/>
+<rect x="762.60" y="438.00" width="10.74" height="18" fill="#e08721"/>
+<text x="782.3428925730941" y="452" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">4.03</text>
+<rect x="600.00" y="468.00" width="134.94" height="18" fill="#3159ac"/>
+<rect x="734.94" y="468.00" width="39.35" height="18" fill="#0d837c"/>
+<rect x="774.29" y="468.00" width="17.34" height="18" fill="#e08721"/>
+<text x="800.6270204560527" y="482" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">4.46</text>
+<rect x="600.00" y="498.00" width="59.41" height="18" fill="#3159ac"/>
+<rect x="659.41" y="498.00" width="36.60" height="18" fill="#0d837c"/>
+<rect x="696.01" y="498.00" width="6.42" height="18" fill="#e08721"/>
+<text x="711.4363712001659" y="512" text-anchor="start" font-size="15" font-weight="400" fill="#192f46">2.38</text>
+<text x="608" y="543" text-anchor="start" font-size="15" font-weight="700" fill="#192f46">Total  10.87     Inferred  10.33*</text>
+<text x="20" y="588" text-anchor="start" font-size="15" font-weight="400" fill="#475d70">Turn spans the final third of descent and the first third of ascent. Rear and upper sectors contribute zero.</text>
+<text x="20" y="613" text-anchor="start" font-size="15" font-weight="400" fill="#475d70">Inferred from Lyu et al., Table 1.  * Vertical momentum change only. W3 and W4 durations are unknown.</text>
+</svg>
