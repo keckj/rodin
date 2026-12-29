@@ -67,3 +67,11 @@ After Summary.py archive, run the following to obtain [the split at deepest pene
 The down and up rows sum to the interpolated shot. The overlap row is an independent integration to the earlier return of the variant and nominal frozen result. Common and tail differences are variant minus frozen. For each of the two pressure minima, low_ms counts intervals at or below 2325 Pa absolute and suction_ms counts intervals below 101325 Pa. A 1e-5 Pa tolerance excludes floating point noise. Intervals use the same last-step proration as impulse. See [the ledger](v1-ledger.md).
 
 [Placement](v1-placement.csv) retains startup and shutdown observations in the raw maxima. The team columns select records with the requested number of threads. Very short tests may have only startup data. Anonymous page counts are from /proc/PID/numa_maps. Peak CPU equivalents are the maximum observed cumulative CPU time divided by time since launch. Aggregate steps per second divide each group's step count by its longest case time. The [checks](v1-checks.csv) contain one row per instrumented trajectory. A batch name together with a run name identifies a row.
+
+## Review of completed S2 work
+
+With the V1 walls batch staged in the node's scratch runs directory, run the following. The check reads from the separate S2 archive, verifies its inputs and histories and integrates them in V1 scratch. This is postprocessing only.
+
+    ./on.sh "bash $L python3 CheckS2.py"
+
+[Derivation and findings](v1-s2.md) · [reintegrated steel results](v1-s2.csv).
