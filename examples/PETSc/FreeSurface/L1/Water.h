@@ -183,6 +183,27 @@ namespace Entry
     virtual void record(bool header, std::ostream& out) const = 0;
   };
 
+  class Water;
+
+  /// Optional prescribed motion, pressure operator and stage diagnostics.
+  struct Study
+  {
+    bool film, midpoint, supported;
+    Real tension;
+
+    virtual ~Study() = default;
+
+    /// @returns The prescribed centre speed on a step starting at @p time.
+    virtual Vec translation(Real time, Real dt, Vec v) const = 0;
+
+    /// @returns The solver sweep count after advancing pressure and recoil.
+    virtual Index project(Water& water, Vec& v, Real z) = 0;
+
+    /// Record the post-transport velocity constraint and the step energy split.
+    virtual void record(std::ostream& out, Water& water, Vec start, Vec end, Real fluid,
+      Real mixing) const = 0;
+  };
+
   struct Budget
   {
     Real water, energy;
@@ -630,6 +651,7 @@ namespace Entry
     }
 
     friend class Flood;
+    friend class Power;
 
     public:
       /**
@@ -639,7 +661,8 @@ namespace Entry
        * @param gap Release clearance in radii.
        */
       void run(
-        std::istream& input, std::ostream& output, Boundary* body = nullptr, Real gap = 0)
+        std::istream& input, std::ostream& output, Boundary* body = nullptr, Real gap = 0,
+        Study* study = nullptr)
       {
         m_body = body;
         Real radius, speed, angle, mass, h, dr, extent, duration;
@@ -678,6 +701,12 @@ namespace Entry
                   "sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,"
                   "mixing,energy,umax,over,iter,nodes,full,suction,film,filmLift"
                << std::setprecision(15);
+        if (study)
+        {
+          output << ",wallP,fluidP,lossP,wallF,fluidF,lossF,mixStep,graph,norm,bodyNorm,"
+                    "gap,slack,carrier,frame,geometry,defect,light,loadedAbs,pull,filmNorm,"
+                    "filmDefect,wallPower,waterPower";
+        }
         if (body)
           body->record(true, output);
         output << std::endl;
@@ -685,6 +714,8 @@ namespace Entry
         while (time < duration - step * 1.e-8)
         {
           m_dt = std::min(step, duration - time);
+          if (study)
+            v = study->translation(time, m_dt, v);
           const Vec before = v;
           const auto oldExport = exportFlow;
           const Vec oldTotal = total;
@@ -704,7 +735,8 @@ namespace Entry
               a.setZero();
             Real suction = 0, full = 0, wet = 0, loaded = 0, steep = 0;
             Vec reaction = Vec::Zero();
-            const auto sweeps = project(v, z);
+            const auto sweeps = study ? study->project(*this, v, z) : project(v, z);
+            const Vec pressureV = v;
             for (Index i : m_skin)
             {
               auto& a = m_nodes[i];
@@ -770,6 +802,7 @@ namespace Entry
               m_momentum[i] = a.u * a.water;
               m_mass[i] = a.water;
             }
+            const Real afterPressure = pressureWork;
             for (auto& e : m_edges)
             {
               const Real dm = m_dt * e.flux;
@@ -827,8 +860,9 @@ namespace Entry
               m_mass[p.i] -= dm;
               m_momentum[p.i] -= dm * u;
             }
-            if (m_scheme == 16 || m_scheme == 17 || m_scheme == 19 || m_scheme == 23 ||
-              m_scheme == 26 || m_scheme == 28 || m_scheme >= 30)
+            if ((!study || study->midpoint) &&
+              (m_scheme == 16 || m_scheme == 17 || m_scheme == 19 || m_scheme == 23 ||
+              m_scheme == 26 || m_scheme == 28 || m_scheme >= 30))
             {
               // Explicit midpoint predictor from donor transport. Use
               // centred transport only between water-bearing supports.
@@ -913,7 +947,7 @@ namespace Entry
             for (Index i = 0; i < count; ++i)
               mixing += m_mass[i] * (m_nodes[i].impulse - m_nodes[i].u).squaredNorm() / 2;
             Real filmArea = 0, filmLift = 0;
-            if (m_scheme >= 18)
+            if (m_scheme >= 18 && (!study || study->film))
             {
               const Vec initialV = v;
               Vec guess = v;
@@ -930,11 +964,13 @@ namespace Entry
                   (m_scheme != 21 && (a.film || attach) && c > phaseTolerance);
                 if (m_scheme == 35 && a.wall.z() > 0)
                   a.film = false;
+                if (study && study->supported && m_pressure[i] <= 0)
+                  a.film = false;
                 a.spread = false;
               }
               if (body && body->split())
               {
-                body->film(m_nodes, m_pressure, m_dt * m_cavitation, v);
+                body->film(m_nodes, m_pressure, m_dt * (study ? study->tension : m_cavitation), v);
                 for (Index i : m_skin)
                   m_nodes[m_rows[i].adjacent[5]].impulse.setZero();
               }
@@ -966,7 +1002,8 @@ namespace Entry
                     Real outer = 0;
                     if (sheet && fill > phaseTolerance && fill < 1 - phaseTolerance)
                       outer = b.water * (guess - b.u).dot(n) / n.squaredNorm();
-                    const Real tension = m_scheme == 29 ? 0 : m_dt * m_cavitation;
+                    const Real tension = m_scheme == 29 ? 0 :
+                      m_dt * (study ? study->tension : m_cavitation);
                     if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm())
                     {
                       a.film = false;
@@ -1062,6 +1099,11 @@ namespace Entry
                    << 2 * mixing << ',' << 2 * now.energy << ',' << umax << ',' << over
                    << ',' << sweeps << ',' << count << ',' << 2 * full << ','
                    << 2 * suction << ',' << 2 * filmArea << ',' << 2 * filmLift;
+            if (study)
+            {
+              study->record(output, *this, pressureV, v, pressureWork - afterPressure,
+                mixing - oldMixing);
+            }
             if (body)
               body->record(false, output);
             output << std::endl;
