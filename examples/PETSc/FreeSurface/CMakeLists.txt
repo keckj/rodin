@@ -23,3 +23,7 @@ add_executable(PETSc_Lyu EXCLUDE_FROM_ALL Lyu.cpp Basin.cpp Impact.cpp RigidCont
   Motion.cpp Remesh.cpp WetPatch.cpp WaterAudit.cpp)
 target_compile_definitions(PETSc_Lyu PRIVATE RODIN_LYU)
 target_link_libraries(PETSc_Lyu PRIVATE FreeSurfaceFlow)
+if(TARGET Rodin::Kokkos)
+  add_executable(PhaseEntry EXCLUDE_FROM_ALL L1/Line.cpp L1/PhaseEntry.cpp)
+  target_link_libraries(PhaseEntry PRIVATE Rodin::Kokkos Rodin::Geometry Rodin::Assembly Rodin::Variational)
+endif()

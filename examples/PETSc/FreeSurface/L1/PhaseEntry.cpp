@@ -1,0 +1,549 @@
+/*
+ * Distributed under the Boost Software License, Version 1.0.
+ * (See accompanying file LICENSE or copy at https://www.boost.org/LICENSE_1_0.txt)
+ */
+
+#include "Line.h"
+#include <Rodin/Alert/Exception.h>
+#include <Rodin/Math/Vector.h>
+#include <Kokkos_Core.hpp>
+#include <Eigen/Geometry>
+#include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <numbers>
+#include <sstream>
+
+namespace Entry
+{
+  using Vec = Math::Vector3<Real>;
+  constexpr Real pi = std::numbers::pi;
+  constexpr Real rho = 1000; // kg/m^3
+  constexpr Real gravity = 9.81; // m/s^2
+
+  /// @returns The physical position for chart point @p q.
+  Vec position(const Vec& q)
+  {
+    const Real f = 1 / (1 + (q.x()*q.x() + q.y()*q.y())/4);
+    return q.z() * Vec(q.x()*f,q.y()*f,1-2*f);
+  }
+
+  /// @returns The increasing, graded chart nodes from @p start through @p last, starting with pitch @p h and growth @p rate after @p uniform.
+  std::vector<Real> grid(Real start, Real last, Real h, Real rate, Real uniform)
+  {
+    std::vector<Real> x{start};
+    while (x.back()<last)
+    {
+      x.push_back(x.back()+h);
+      if (x.back()>=uniform)
+        h*=rate;
+    }
+    return x;
+  }
+
+  struct Node
+  {
+    Real volume, water, depth, width;
+    Vec wall, u, impulse;
+    bool mirror;
+  };
+
+  struct Edge
+  {
+    Index i, j;
+    Vec area;
+    Real stiffness, flux, coverage;
+    Index axis;
+  };
+
+  struct Port
+  {
+    Index i;
+    Vec area;
+    Real flux, coverage;
+  };
+
+  struct Row
+  {
+    std::array<Index,6> adjacent;
+    std::array<Real,6> k;
+    Real diag, rhs, head;
+  };
+
+  struct Budget
+  {
+    Real water, energy;
+    Vec momentum;
+
+    /// @param dm Signed mass.
+    /// @param u Laboratory velocity.
+    void add(Real dm, const Vec& u)
+    {
+      water += dm;
+      momentum += dm*u;
+      energy += dm*u.squaredNorm()/2;
+    }
+  };
+
+  /**
+   * @brief Pressure impulse with conservative nodal phase transport on a spherical shell.
+   *
+   * ## Architecture
+   *
+   * Tensor products of line forms give the lumped capacity and pressure
+   * stiffness. Oriented dual areas close around each degree of freedom.
+   * Nonnegative pressure enforces saturation. The plane of reflection
+   * carries no normal flux. All internal ledgers are for half the domain.
+   */
+  class Water
+  {
+    std::vector<Node> m_nodes;
+    std::vector<Row> m_rows;
+    std::vector<Edge> m_edges;
+    std::vector<Port> m_ports;
+    std::vector<Index> m_skin;
+    std::vector<Real> m_pressure, m_mass;
+    std::vector<Vec> m_momentum, m_frame;
+    Real m_inverse, m_g, m_dt, m_cf;
+    bool m_still;
+    Integer m_scheme;
+
+    /// @returns The endpoint water integrals.
+    Budget sum() const
+    {
+      Budget b{0,0,Vec::Zero()};
+      for (const auto& a:m_nodes)
+        b.add(a.water,a.u);
+      return b;
+    }
+
+    /// @param h Angular pitch at first touch.
+    /// @param dr First radial spacing.
+    /// @param local Use grading around a small impact patch.
+    /// @param extent Outer radius.
+    void mesh(Real h, Real dr, bool local, Real extent)
+    {
+      // Keep the wet front inside the uniform region in the short test.
+      const Real patch = local ? .4 : 1.6;
+      constexpr Real growth = 1.16; // Limit adjacent pitch ratios.
+      const auto y = grid(0,2.4,h,growth,patch);
+      std::vector<Real> x;
+      for(Index j=y.size()-1;j>0;--j)
+        x.push_back(-y[j]);
+      x.insert(x.end(),y.begin(),y.end());
+      std::array<Line,3> axis{Line(x),Line(y),Line(grid(1,extent,dr,growth,1))};
+      const Index plane=x.size()*y.size(), count=plane*axis[2].x.size();
+      const std::array<Index,3> stride{1,x.size(),plane};
+      m_nodes.resize(count);
+      m_rows.resize(count);
+      m_pressure.resize(count);
+      m_mass.resize(count);
+      m_momentum.resize(count);
+      m_frame.resize(count);
+      for(Index i=0;i<count;++i)
+      {
+        const std::array<Index,3> a{i%x.size(),(i/x.size())%y.size(),i/plane};
+        Vec q,lo,hi,w;
+        for(Index d=0;d<3;++d)
+        {
+          const auto& t=axis[d].x;
+          Index j=a[d];
+          q[d]=t[j];
+          lo[d]=j==0?t[j]:(t[j]+t[j-1])/2;
+          hi[d]=j+1==t.size()?t[j]:(t[j]+t[j+1])/2;
+          w[d]=axis[d].mass[j];
+          if (std::abs(w[d]-(hi[d]-lo[d]))>1.e-12)
+            Alert::Exception()<<"Line mass inconsistent with dual length."<<Alert::Raise;
+        }
+        const Vec centre=position((lo+hi)/2);
+        const Real f=q.z()/(1+(q.x()*q.x()+q.y()*q.y())/4);
+        const Real volume=w.prod()*f*f;
+        Real width=0;
+        for(Index d=0;d<3;++d)
+        {
+          Vec r=(lo+hi)/2;
+          r[d]=hi[d];
+          Real z=position(r).z();
+          r[d]=lo[d];
+          width+=std::abs(z-position(r).z());
+        }
+        const Real depth=-1-centre.z();
+        // A one-cell ramp represents partial occupation of the nodal dual.
+        Real c=std::clamp(.5+depth/width,0.,1.);
+        m_nodes[i]={volume,c*volume,depth,width,Vec::Zero(),Vec::Zero(),Vec::Zero(),a[1]==0};
+        for(Index d=0;d<3;++d)
+        {
+          const Index e=(d+1)%3,l=(d+2)%3;
+          for(Integer side:{-1,1})
+          {
+            if(side<0 && a[d]>0)
+              continue;
+            Vec p=lo;
+            p[d]=side>0?hi[d]:lo[d];
+            Vec b=p,c1=p,t=p;
+            b[e]=t[e]=hi[e];
+            c1[l]=t[l]=hi[l];
+            // The stereographic chart is left handed.
+            const Vec area=side*(position(b)-position(c1)).cross(position(t)-position(p))*(-.5);
+            if(side<0 && d==2)
+            {
+              m_nodes[i].wall=-area;
+              m_skin.push_back(i);
+            }
+            else if(side<0 || a[d]+1==axis[d].x.size())
+            {
+              if(!(d==1 && side<0))
+                m_ports.push_back({i,area,0,0});
+            }
+            else
+            {
+              const Index j=i+stride[d];
+              p[e]=q[e];
+              p[l]=q[l];
+              const Real scale=p.z()/(1+(p.x()*p.x()+p.y()*p.y())/4);
+              const Real k=axis[d].stiffness[a[d]]*w[e]*w[l]*(d==2?scale*scale:1);
+              if(!(k>0))
+                Alert::Exception()<<"Invalid tensor stiffness."<<Alert::Raise;
+              m_edges.push_back({i,j,area,k,0,0,d});
+              m_rows[i].adjacent[2*d+1]=j;
+              m_rows[j].adjacent[2*d]=i;
+              m_rows[i].k[2*d+1]=m_rows[j].k[2*d]=k;
+              m_rows[i].diag+=k;
+              m_rows[j].diag+=k;
+            }
+          }
+        }
+      }
+      for(auto& port:m_ports)
+      {
+        // Ambient dynamic pressure one dual width outside the chart.
+        m_rows[port.i].diag+=port.area.squaredNorm()/m_nodes[port.i].volume;
+      }
+    }
+
+    /// @returns Fluid fraction for outgoing flow from @p i toward @p j along @p d.
+    Real trace(Index i,Index j,Index d) const
+    {
+      const auto& a=m_nodes[i];
+      const Real c=std::clamp(a.water/a.volume,0.,1.);
+      if (!m_scheme || c==0 || c==1)
+        return c;
+      const Index up=2*d+(i>j);
+      const auto& row=m_rows[i];
+      const auto& b=m_nodes[j];
+      Real slope=0;
+      if(row.k[up]>0)
+      {
+        const auto& k=m_nodes[row.adjacent[up]];
+        slope=(b.water/b.volume-k.water/k.volume)/2;
+      }
+      else if(d==2)
+      {
+        slope=b.water/b.volume-c;
+      }
+      // Bounded reconstruction in a mixed cell. For the wetting
+      // variation retain donor coverage on the inner boundary.
+      if(m_scheme==2 && a.wall.squaredNorm()>0)
+        return c;
+      return std::clamp(c+slope,0.,std::min(1.,2*c));
+    }
+
+    /// @param v Predicted body speed, updated by pressure.
+    /// @param z Body elevation in radii.
+    /// @returns Number of projected relaxation sweeps.
+    Index project(Vec& v,Real z)
+    {
+      const Index count=m_nodes.size();
+      Vec recoil=Vec::Zero();
+      for(Index i=0;i<count;++i)
+      {
+        auto& a=m_nodes[i];
+        auto& row=m_rows[i];
+        a.impulse.setZero();
+        m_frame[i].setZero();
+        row.rhs=(a.water-a.volume)/m_dt;
+        // Put the hydrostatic head at the upper edge of each full dual.
+        row.head=m_still?m_g*m_dt*std::max(0.,a.depth-a.width/2):0;
+      }
+      for(Index i:m_skin)
+        recoil+=m_pressure[i]*m_nodes[i].wall;
+      recoil.y()=0;
+      recoil*=m_inverse;
+      for(auto& e:m_edges)
+      {
+        const Index i=e.i,j=e.j;
+        auto& a=m_nodes[i];
+        auto& b=m_nodes[j];
+        const Real ci=a.water/a.volume,cj=b.water/b.volume;
+        const Real rate=(ci+cj)>0?((ci*a.u+cj*b.u)/(ci+cj)-v).dot(e.area):0;
+        e.coverage=rate>=0?trace(i,j,e.axis):trace(j,i,e.axis);
+        e.flux=rate*e.coverage-e.stiffness*(m_rows[i].head-m_rows[j].head);
+        m_rows[i].rhs-=e.flux;
+        m_rows[j].rhs+=e.flux;
+        m_frame[i]+=e.coverage*e.area;
+        m_frame[j]-=e.coverage*e.area;
+      }
+      for(auto& p:m_ports)
+      {
+        const auto i=p.i;
+        auto& a=m_nodes[i];
+        const Real rate=(a.u-v).dot(p.area);
+        p.coverage=rate>=0?a.water/a.volume:std::clamp(.5+(a.depth+1-z)/a.width,0.,1.);
+        p.flux=rate*p.coverage-m_rows[i].head*p.area.squaredNorm()/a.volume;
+        m_rows[i].rhs-=p.flux;
+        m_frame[i]+=p.coverage*p.area;
+      }
+      // Projected SOR solves the lumped tensor pressure inequality.
+      // Terminate on the unrelaxed local correction in fill fraction.
+      constexpr Real omega=1.65, tolerance=1.e-12;
+      constexpr Index limit=3000;
+      std::vector<Index> candidates;
+      for(Index i=0;i<count;++i)
+      {
+        const auto& a=m_nodes[i];
+        if(a.water>0 || m_rows[i].rhs>0 || m_pressure[i]>0)
+          candidates.push_back(i);
+      }
+      for(Index iter=1;iter<=limit;++iter)
+      {
+        Real defect=0;
+        for(Index i:candidates)
+        {
+          const auto& r=m_rows[i];
+          const auto& a=m_nodes[i];
+          Real b=r.rhs-m_frame[i].dot(recoil);
+          for(Index l=0;l<6;++l)
+            b+=r.k[l]*m_pressure[r.adjacent[l]];
+          const Real change=std::max(-m_pressure[i],omega*(b/r.diag-m_pressure[i]));
+          if(change!=0)
+          {
+            m_pressure[i]+=change;
+            recoil.x()+=m_inverse*change*a.wall.x();
+            recoil.z()+=m_inverse*change*a.wall.z();
+            defect=std::max(defect,std::abs(change)*r.diag/a.volume);
+          }
+        }
+        if(defect*m_dt<tolerance)
+        {
+          v-=recoil;
+          for(auto& e:m_edges)
+          {
+            const Index i=e.i,j=e.j;
+            auto& a=m_nodes[i];
+            auto& b=m_nodes[j];
+            const Real jump=m_pressure[i]-m_pressure[j];
+            e.flux+=e.coverage*recoil.dot(e.area)+e.stiffness*jump;
+            const Vec impulse=(jump-(m_rows[i].head-m_rows[j].head))*e.area;
+            const Real ci=a.water/a.volume,cj=b.water/b.volume;
+            if(ci+cj>0)
+            {
+              a.impulse+=(ci/(ci+cj))*impulse;
+              b.impulse+=(cj/(ci+cj))*impulse;
+            }
+          }
+          for(auto& p:m_ports)
+          {
+            const Index i=p.i;
+            auto& a=m_nodes[i];
+            p.flux+=p.coverage*recoil.dot(p.area)+m_pressure[i]*p.area.squaredNorm()/a.volume;
+            a.impulse+=(m_pressure[i]-m_rows[i].head)*p.area;
+          }
+          return iter;
+        }
+      }
+      Alert::Exception()<<"Pressure iteration exhausted."<<Alert::Raise;
+      return limit;
+    }
+
+    public:
+      /// @param input Run name, physical data, step controls and treatment.
+      /// @param output Time history and balance diagnostics.
+      void run(std::istream& input,std::ostream& output)
+      {
+        Real radius,speed,angle,mass,h,dr,extent,duration;
+        Integer skin;
+        std::string mode;
+        if(!(input>>mode>>radius>>speed>>angle>>mass>>h>>dr>>extent>>duration>>m_dt>>m_scheme>>skin)
+          || !(radius>0 && speed>0 && mass>=0 && h>0 && dr>0 && extent>1 && duration>0 && m_dt>0))
+          Alert::Exception()<<"Invalid entry inputs."<<Alert::Raise;
+        m_still=mode=="still";
+        const bool free=mass>0;
+        const Real unit=rho*std::pow(radius,3);
+        m_inverse=free?2*unit/mass:0;
+        m_g=gravity*radius/(speed*speed);
+        constexpr Real nu=1.e-6; // Water kinematic viscosity in m²/s.
+        m_cf=skin?.075/std::pow(std::log10(2*radius*speed/nu)-2,2):0;
+        mesh(h,dr,mode=="early",extent);
+        Vec v(std::cos(angle*pi/180),0,-std::sin(angle*pi/180));
+        if(m_still)
+          v.setZero();
+        Real z=1,time=0;
+        const Index count=m_nodes.size();
+        const auto initial=sum();
+        Budget exportFlow{0,0,Vec::Zero()};
+        Vec total=Vec::Zero();
+        Real work=0,mixing=0,pressureWork=0;
+        output<<"t,z,vx,vz,drag,lift,wet,loaded,frontB,frontL,rearB,rearL,sidesB,sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,mixing,energy,umax,over,iter,nodes\n"<<std::setprecision(15);
+        const Real step=m_dt;
+        while(time<duration-step*1.e-8)
+        {
+          m_dt=std::min(step,duration-time);
+          const Vec before=v;
+          if(free)
+            v.z()-=m_g*m_dt;
+          std::array<Vec,5> zones;
+          for(auto& a:zones)
+            a.setZero();
+          Real wet=0,loaded=0,steep=0;
+          Vec reaction=Vec::Zero();
+          const auto sweeps=project(v,z);
+          for(Index i:m_skin)
+          {
+            auto& a=m_nodes[i];
+            const Real area=a.wall.norm();
+            const Vec normal=a.wall/area;
+            const Real c=a.water/a.volume;
+            wet+=c*area;
+            if(m_pressure[i]>0)
+              loaded+=area;
+            Vec force=-m_pressure[i]*a.wall;
+            const Vec relative=a.u-v;
+            const Vec tangent=relative-normal.dot(relative)*normal;
+            const Vec shear=.5*m_cf*area*m_dt*c*tangent.norm()*tangent;
+            force+=shear;
+            a.impulse-=shear;
+            v.x()+=m_inverse*shear.x();
+            v.z()+=m_inverse*shear.z();
+            Index main;
+            normal.cwiseAbs().maxCoeff(&main);
+            Index zone=main==0?(normal.x()>0?0:1):main==1?2:normal.z()<0?3:4;
+            zones[zone]+=force;
+            reaction+=force;
+            if(-normal.z()<std::sqrt(.5))
+              steep+=m_pressure[i]*area;
+          }
+          reaction.y()=0;
+          total+=reaction;
+          work-=reaction.dot((v+before)/2);
+          for(Index i=0;i<count;++i)
+          {
+            auto& a=m_nodes[i];
+            if(a.mirror)
+              a.impulse.y()=0;
+            if(a.water>0)
+            {
+              const Vec u=a.u+a.impulse/a.water;
+              pressureWork+=a.impulse.dot((a.u+u)/2);
+              a.u=u;
+            }
+            m_momentum[i]=a.u*a.water;
+            m_mass[i]=a.water;
+          }
+          for(const auto& e:m_edges)
+          {
+            const Real dm=m_dt*e.flux;
+            const Vec dp=dm*m_nodes[dm>0?e.i:e.j].u;
+            m_mass[e.i]-=dm;
+            m_mass[e.j]+=dm;
+            m_momentum[e.i]-=dp;
+            m_momentum[e.j]+=dp;
+          }
+          for(const auto& p:m_ports)
+          {
+            const Real dm=m_dt*p.flux;
+            Vec u=Vec::Zero();
+            if(dm>0)
+              u=m_nodes[p.i].u;
+            exportFlow.add(dm,u);
+            m_mass[p.i]-=dm;
+            m_momentum[p.i]-=dm*u;
+          }
+          // Independent mixing ledger: variance of all donor velocities
+          // about the receiving mean, including the retained mass.
+          Real umax=0,over=0;
+          for(Index i=0;i<count;++i)
+          {
+            auto& a=m_nodes[i];
+            const Real c=m_mass[i]/a.volume;
+            over=std::max(over,c-1);
+            constexpr Real phaseTolerance=1.e-7;
+            if(!(c>=-phaseTolerance && c<=1+phaseTolerance))
+              Alert::Exception()<<"Phase bound "<<c<<" at "<<i<<" t="<<time<<Alert::Raise;
+            a.impulse=a.u;
+            a.water=std::max(0.,m_mass[i]);
+            if(a.water>0)
+              a.u=m_momentum[i]/a.water;
+            else
+              a.u.setZero();
+            if(a.mirror)
+              a.u.y()=0;
+            umax=std::max(umax,a.u.norm());
+          }
+          // Sum retained and incoming kinetic variances without a second
+          // mass field. Restore old mass from total minus received flux.
+          for(const auto& e:m_edges)
+          {
+            const Index i=e.flux>0?e.i:e.j,j=e.flux>0?e.j:e.i;
+            const Real dm=std::abs(m_dt*e.flux);
+            m_mass[j]-=dm;
+            mixing+=dm*(m_nodes[i].impulse-m_nodes[j].u).squaredNorm()/2;
+          }
+          for(const auto& p:m_ports)
+          {
+            if(p.flux<0)
+            {
+              m_mass[p.i]+=m_dt*p.flux;
+              mixing-=m_dt*p.flux*m_nodes[p.i].u.squaredNorm()/2;
+            }
+          }
+          for(Index i=0;i<count;++i)
+            mixing+=m_mass[i]*(m_nodes[i].impulse-m_nodes[i].u).squaredNorm()/2;
+          time+=m_dt;
+          z+=m_dt*v.z();
+          const auto now=sum();
+          const Vec residual=now.momentum-initial.momentum+exportFlow.momentum+total;
+          output<<time<<','<<z<<','<<v.x()<<','<<v.z()<<','<<-2*reaction.x()<<','<<2*reaction.z()<<','<<2*wet<<','<<2*loaded;
+          for(const auto& a:zones)
+            output<<','<<-2*a.x()<<','<<2*a.z();
+          output<<','<<2*steep<<','<<2*(now.water-initial.water+exportFlow.water)<<','<<2*residual.x()<<','<<2*residual.z()
+            <<','<<2*(now.energy-initial.energy+exportFlow.energy-pressureWork+mixing)<<','<<2*work<<','<<2*(work-pressureWork)
+            <<','<<2*mixing<<','<<2*now.energy<<','<<umax<<','<<over<<','<<sweeps<<','<<count<<std::endl;
+          if(!std::isfinite(umax+now.energy))
+            Alert::Exception()<<"Nonfinite state."<<Alert::Raise;
+          if(mode=="shot" && (z>=1 || z<=-.25))
+            break;
+        }
+      }
+  };
+}
+
+int main(int argc,char** argv)
+{
+  Kokkos::ScopeGuard guard(argc,argv);
+  using Host=Kokkos::DefaultHostExecutionSpace;
+  std::vector<std::string> jobs;
+  std::string line;
+  while(std::getline(std::cin,line))
+    jobs.push_back(line);
+  Host().print_configuration(std::cout);
+  Kokkos::parallel_for("Independent water entries",Kokkos::RangePolicy<Host>(0,jobs.size()),[&](size_t i) {
+    std::istringstream input(jobs[i]);
+    std::string path;
+    input>>path;
+    std::ofstream output(path+".csv"),status(path+".status");
+    auto start=std::chrono::steady_clock::now();
+    try
+    {
+      Entry::Water().run(input,output);
+      status<<"done";
+    }
+    catch(const std::exception& e)
+    {
+      status<<"failed "<<e.what();
+    }
+    status<<" seconds="<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<std::endl;
+  });
+}
+
