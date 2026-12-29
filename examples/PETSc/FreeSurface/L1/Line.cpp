@@ -10,7 +10,9 @@
 namespace Entry
 {
   Line::Line(const std::vector<Real>& points)
-    : x(points), mass(x.size()), stiffness(x.size() - 1)
+    : x(points),
+      mass(x.size()),
+      stiffness(x.size() - 1)
   {
     using namespace Geometry;
     using namespace Variational;
@@ -25,7 +27,8 @@ namespace Entry
     k = Integral(Grad(u), Grad(v));
     m.assemble();
     k.assemble();
-    const Math::Vector<Real> lump = m.getOperator() * Math::Vector<Real>::Ones(space.getSize());
+    const Math::Vector<Real> lump =
+      m.getOperator() * Math::Vector<Real>::Ones(space.getSize());
     for (Index i = 0; i < x.size(); ++i)
     {
       const auto a = space.getDOFs(0, i)[0];

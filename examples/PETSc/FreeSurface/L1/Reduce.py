@@ -40,9 +40,14 @@ def reduce(folder,job):
     rows=[{k:float(v) for k,v in a.items()} for a in data(table)] if table.exists() else []
     result=dict(batch=folder.name,case=case,binary=(folder/"program").read_text().strip(),
                 h_R=h,dr_R=dr,dt_U_R=dt,dt_us=dt*r/u*1e6,outer_R=extent,
-                scheme=int(scheme),skin="ITTC" if int(skin) else "slip",
+                scheme=int(scheme) if scheme.isdecimal() else scheme,skin="ITTC" if int(skin) else "slip",
                 status=status.split(" seconds=")[0],steps=len(rows),
-                wall_s=float(status.split(" seconds=")[1]) if " seconds=" in status else "")
+                wall_s=float(status.split(" seconds=")[1]) if " seconds=" in status else "",
+                run=name,initial_speed_m_s=u,angle_in_deg=angle if mode!="still" else "",R_m=r,mass_kg=m)
+    if mode=="still":
+        result["initial_speed_m_s"]=0
+    result["use"]=("failed" if not done else "verification" if mode!="shot" else
+                   {"P1b":"reject_tangent","P3":"reject_late_and_instability"}.get(result["binary"],"review"))
     if not rows:
         return result,[]
     start=dict(t=0,z=1,vx=math.cos(math.radians(angle)),vz=-math.sin(math.radians(angle)))
@@ -64,10 +69,13 @@ def reduce(folder,job):
                   last_z_R=last["z"],vx_m_s=u*interp("vx"),vz_m_s=u*interp("vz"),
                   B_mNs=brake*1e3,L_mNs=lift*1e3,mean_B_N=brake/duration,mean_L_N=lift/duration,
                   steep_mNs=scale*total("steep")*1e3)
-    for k in ("wet","loaded","full"):
+    for k in ("wet","loaded","full","film"):
         if k in last:
             result["mean_"+k+"_mm2"]=total(k)*r*r*1e6/(len(rows)-1+frac)
             result["peak_"+k+"_mm2"]=max(a[k] for a in rows)*r*r*1e6
+    for k in ("suction","filmLift"):
+        if k in last:
+            result[k+"_mNs"]=scale*total(k)*1e3
     for k in ("dm","dx","dz","dE","over","umax","iter"):
         result["max_"+k]=max(abs(a[k]) for a in rows)
     for k in ("work","projection","mixing","energy"):
@@ -86,7 +94,7 @@ def reduce(folder,job):
     forces=[]
     for sector in sectors:
         b,l=[scale*total(sector+k) for k in "BL"]
-        forces.append(dict(batch=folder.name,run=name,event=event,case=case,h_R=h,dt_U_R=dt,
+        forces.append(dict(batch=folder.name,run=name,event=event,case=case,h_R=h,dt_U_R=dt,use=result["use"],
                            scheme=scheme,skin=skin,outer_R=extent,sector=sector,B_mNs=b*1000,
                            L_mNs=l*1000,mean_B_N=b/duration,mean_L_N=l/duration))
     result["sector_error_Ns"]=max(abs(sum(a[k+"_mNs"] for a in forces)*.001-target)
@@ -101,13 +109,13 @@ def compare(table,zones):
     comparison=[]
     sector_table=[]
     for a in table:
-        if not a["case"].startswith("W") or a.get("event")=="failed" or a["binary"]!="P3":
+        if not a["case"].startswith("W"):
             continue
         p=prior[a["case"]]
         def get(k):
             return float(p[k]) if p.get(k) else None
-        comp={k:a[k] for k in ("batch","case","scheme","skin","h_R","dt_U_R","outer_R","event","depth_R",
-                              "time_ms","vx_m_s","vz_m_s","B_mNs","L_mNs","mean_full_mm2","mean_loaded_mm2","mean_wet_mm2")}
+        comp={k:a.get(k,"") for k in ("batch","case","binary","run","use","status","scheme","skin","h_R","dr_R","dt_U_R","outer_R","event","depth_R",
+                              "time_ms","vx_m_s","vz_m_s","B_mNs","L_mNs","mean_B_N","mean_L_N","mean_full_mm2","mean_loaded_mm2","mean_wet_mm2","mean_film_mm2","max_dE","max_umax")}
         comp.update(observed=p["measured_event"],E1_event=p["event"],E1_depth_R=get("depth_R"),
                     E1_area_mm2=get("mean_loaded_mm2"),E1_vx_m_s=get("exit_vx_m_s"),
                     E1_speed=get("exit_m_s"),E1_angle=get("exit_deg"),measured_speed=get("measured_exit_m_s"),
@@ -117,7 +125,7 @@ def compare(table,zones):
                               ("inferred_dpz_Ns","inferred_dpz_mNs"),("brake_Ns","E1_B_mNs"),("lift_Ns","E1_L_mNs")):
             if get(source) is not None:
                 comp[target]=get(source)*1000
-        if a["event"]=="exit":
+        if a.get("event")=="exit":
             comp.update(speed=a["exit_speed_m_s"],angle=a["exit_angle_deg"])
             if comp["measured_vx_m_s"]:
                 comp.update(vx_excess=a["vx_m_s"]-comp["measured_vx_m_s"],
@@ -128,12 +136,12 @@ def compare(table,zones):
                 comp["vx_minus_E1"]=a["vx_m_s"]-comp["E1_vx_m_s"]
         comparison.append(comp)
     for a in zones:
-        if not a["case"].startswith("W") or a["event"]=="failed" or a["batch"] in ("pair","second","deep"):
+        if not a["case"].startswith("W"):
             continue
         p=prior[a["case"]]
         group=[q for q in parts if q["run"]==p["run"] and q["sector"]==("top" if a["sector"]=="upper" else a["sector"])]
         c=dict(a)
-        if group:
+        if group and p["event"]=="exit":
             for k in ("B","L"):
                 field=k+"_mNs"
                 c["E1_"+field]=sum(float(q[field]) for q in group)
@@ -161,10 +169,8 @@ save("l1-table.csv",table)
 save("l1-loads.csv",zones)
 compare(table,zones)
 print("rows",len(table),"failed",sum(r["status"]!="done" for r in table))
-for col in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","sector_error_Ns","max_umax"):
-    print(col,max((a.get(col,0),a["batch"],a["case"]) for a in table if a["binary"]=="P3"))
-for a in table:
-    if a["case"].startswith("W") and a["binary"]=="P3":
-        print(*(round(a[k],5) if isinstance(a[k],float) else a[k] for k in (
-            "batch","case","scheme","skin","outer_R","h_R","dt_U_R","event","depth_R","time_ms","vx_m_s","vz_m_s","mean_full_mm2")))
+for binary in dict.fromkeys(a["binary"] for a in table):
+    results=[a for a in table if a["binary"]==binary]
+    print(binary,len(results),*(f"{col}={max(a.get(col,0) for a in results):.4g}"
+        for col in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","sector_error_Ns","max_umax")))
 

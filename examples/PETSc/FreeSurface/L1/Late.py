@@ -32,7 +32,7 @@ with open("l1-steep.csv","w") as f:
             steep=sum(float(a["steep"]) for a in part)
             result=[path.parent.name,path.stem,lo,hi,force/(hi-lo),simulated/(hi-lo),100*(simulated/force-1),steep]
             out.writerow(result)
-            if path.parent.name.startswith("late") and lo==.5 and "suction" in rows[0]:
+            if path.parent.name.startswith("lateL") and lo==.5 and "suction" in rows[0]:
                 print(*result,sum(float(a["suction"]) for a in part)*2/math.pi/(hi-lo))
 shutil.copy2("l1-steep.csv",os.environ["STORE"])
 shutil.copy2("V4_rigid_R2223.csv",os.environ["STORE"])

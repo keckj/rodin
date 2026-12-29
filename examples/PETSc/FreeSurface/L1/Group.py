@@ -26,6 +26,8 @@ cases = [(58.58,1.04),(58.41,2.60),(58.66,3.69),(56.69,4.53),
 jobs = []
 for spec in specs:
     case, pitch, steps, ratio, scheme, skin, extent = spec.split("/")
+    if not scheme.isdecimal() or skin not in ("0","1"):
+        raise ValueError(f"Invalid numerical scheme or skin variant in {spec}")
     h = float(pitch)
     r, speed, angle, mass = .0035, math.sqrt(1000), math.degrees(math.atan(1/3)), 0
     mode, duration = case, 10.5e-6*speed/r

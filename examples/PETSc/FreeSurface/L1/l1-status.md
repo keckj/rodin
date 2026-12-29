@@ -1,0 +1,39 @@
+# L1 restart
+
+Plan frozen and pushed at a6cd2321a. Reservation 2135579 split. Selected kraken-c1 (allowed 72–95, memory 3). Use NODE=kraken-c1 ./on.sh 'bash src/examples/PETSc/FreeSurface/L1/Run.sh ...'. Build started in /tmp/keckj-splash-levelset-2135579. Archive root /hoyt/keckj/splash-levelset/l1. No physical results yet.
+
+P1a linked after adding missing iostream in driver. First still check (h=.12 R) missed speed, 1.363e−9 vs 1e−9. Volume passed. Tighten pressure iteration from 2e−10 to 1e−12 in fill fraction, repeat. No limits changed. Note mixed-cell inner coverage can be nonzero even at first touch. Report pressure support separately.
+
+P1b restB passed with 7.03e−12 maximum speed and 3.27e−14 volume residual. motion passed the ledgers at .12 R / 40 steps. Donor max absolute errors (water, x, z, energy) 2.26e−13, 1.37e−17, 2.50e−15, 2.52e−14. Reconstructed flux 1 generated extra projection energy and asymmetry in the moving test, hold out of production. Oblique donor study launched.
+
+P1b oblique returned four complete results, final passes. See l1-early.md. Next step steep. Group.py takes case/h/steps/radial-ratio/scheme/skin/outer-radius. Scheme 0 donor.
+
+Vertical/Peak.py passes. Frozen scheme and shots in l1-verification.md. Use P1b. Next matrix W2 and W4.
+
+P1b pair W2/4 and second W1/3 completed before deep W5–7. Deep includes a phase undershoot failure. Tangent control shows severe spurious loading. Exclude these donor shots from inference. The donor flux through a cut face at first touch depends on the donor cell fraction. Even with u=0, constant V and no vertical motion this need not preserve a flat surface. Change the horizontal term. Do not advance to new shots without rechecking.
+
+Deep finished for P1b. Tangential 58 m/s reference at .10 R produced 2.807 N brake, 2.874 N lift, both spurious. P2 schemes 3 (linear) and 4 (retained) use clipped x projections of faces. restC peak speed 7.24e−12. motionC includes free descent with residuals below 3e−13 and both horizontal controls with zero computed mean forces. Fraction-weighted wall area .1652 R² in tangent at .10 is mixed water in wall supports, not actual measured area. ObliqueC running.
+
+Revised early comparison passes at the final pitch for 3/0, 3/1 and 4/0. See l1-early.md and l1-extension.md. Use .10 and .06667 R and .02 and .01 U-scaled time after verticalC check.
+
+P2 verticalC passed with 1.06123 averaged peak and .10236 steep impulse at the finest slip setting. P2area only added full area but all pairC runs stopped on phase undershoot. The tentative outflow limiter acts before the implicit frame flux, leaving no reserve against the latter in empty or drained cells. In P3 cap the implicit coverage by twice remaining fill at both ends, keeping unit response where half-full after outflow. Verify again. Same limits.
+
+P3 verticalD, checkD passed prescribed checks (windowed CF 1.06124). pairD launched. Public Git data found while running, V4_rigid_R2223.csv. Late.py reports measured .26707 vs P3 .48782 over [.5,1]. This late failure disqualifies P3 for further shots even though the predeclared peak check passed. Preserve pairD. Investigate interior pressure and momentum transport on verification only.
+
+P3 pairD completed but velocities in some histories exceed 10^100 times the incident speed, W4 energy residuals are unacceptable. Do not rely on apparently reasonable sphere endpoints. P4 reserves a tenth of each donor for pressure and recoil, in addition to the signed-pressure and higher-order momentum changes. checkE and earlyE passed for schemes 5 (interior signed), 6 (velocity slope) and 7 (both). lateE pending.
+
+lateE/F reject schemes 5–9. P3 pairD has extreme water speeds and unacceptable W4 energy residuals recorded in the histories. Continue verification with a bounded film pressure and a sharper phase transport test only.
+
+checkG/lateG rejects 10–13. Trials 12/13 still pass the tangent impulse threshold but lost exact still-plane transport, since their slope correction acts on the horizontal carrier. Trials 10 and 11 retain that equilibrium.
+
+lateH 14–17 missed late drag despite smaller mixing. Test film projection per l1-extension.md.
+
+P8 checkI completed except case 19 horizontal control. Case 19 did not clear the velocity correction of the preceding step before the donor predictor, invalidating its energy identity. Clear it explicitly before rechecking. Verify lateI cases 18,20,21 independently.
+
+P8 lateI at .06667 R and .005 R/U gives .41391 for 18 and 21 and .40590 for 20. The fixed 19 passed the initial controls and oblique forces. lateJ tests it vertically and refines the pitch to .05 R.
+
+lateJ/P9 corrected 19 finished. P10/lateK spreading allows net tension past 45°. Late CF .36389 at .06667/100 in trial 22 remains 36% high. Check spatial aspect ratio and step.
+
+P10 .10 and .06667 R with radial spacing twice angular pitch, trial 23, finally meets the late mean and change limits but the 200-step peak changes from 1.279 to 1.023. Need another mesh. P11 checkL repeats simple tests and the .025 R early test.
+
+P11 checkL had four input failures from an unexpanded 27..29 in the list. Repeated explicitly as checkL2. Early .025/80 with scheme 23 gives .113916 and 1.23392 N. LateL .05/200 fails late at .335907, 25.78% high, despite satisfying the peak. 27, 28, 29 and ITTC also miss late. No new shots. Style check passed on three formatted sources.

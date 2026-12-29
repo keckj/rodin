@@ -2,8 +2,12 @@
  * Distributed under the Boost Software License, Version 1.0.
  * (See accompanying file LICENSE or copy at https://www.boost.org/LICENSE_1_0.txt)
  */
-#ifndef RODIN_FREESURFACE_LINE_H
-#define RODIN_FREESURFACE_LINE_H
+/**
+ * @file Line.h
+ * @brief Rodin factors for the tensor mesh of a spherical shell.
+ */
+#ifndef RODIN_FREESURFACE_L1_LINE_H
+#define RODIN_FREESURFACE_L1_LINE_H
 
 #include <Rodin/Types.h>
 #include <vector>
@@ -22,4 +26,4 @@ namespace Entry
   };
 }
 
-#endif
+#endif // RODIN_FREESURFACE_L1_LINE_H
