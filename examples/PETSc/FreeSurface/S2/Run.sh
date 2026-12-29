@@ -89,7 +89,24 @@ PY
     mkdir -p "$STORE/report"
     ./placement.py ./CreaseCheck | tee "$STORE/report/s2-crease.csv" ;;
   stage) hostname; grep allowed_list /proc/self/status; cp "$STORE/$2" "$Q1/"; cd "$Q1"; ./placement.py python3 -c 'from placement import slots; print(slots())' ;;
-  import) cp -r "$STORE/runs/$2" "$Q1/runs/" ;;
+  import)
+    test ! -e "$Q1/runs/$2"
+    cp -r "$STORE/runs/$2" "$Q1/runs/" ;;
+  verify)
+    cd "$Q1"
+    shift
+    for name in "$@"; do
+      ./placement.py diff -qr "runs/$name" "$STORE/runs/$name"
+      echo "Compared $name"
+    done ;;
+  archive)
+    rsync -a src/$P/ "$Q1/src/$P/"
+    cd "$Q1"
+    exec ./placement.py bash Archive.sh ;;
+  review)
+    cp "$STORE/../s1/runs/S6/V2-0.1-25/trace.csv" "$Q1/fold.csv"
+    cd "$Q1"
+    ./placement.py python3 -u Review.py | tee "$STORE/report/s2-review.txt" ;;
   batch) shift; cd "$Q1"; exec python3 -Bu Batch.py "$@" ;;
   audit) shift; cd "$Q1"; ./placement.py python3 -u Audit.py "$@" | tee "$STORE/report/s2-audit.txt" ;;
   reduce) shift; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$@" | tee "$STORE/logs/reduce-$1" ;;
