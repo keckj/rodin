@@ -59,3 +59,7 @@ T2 now reaches .4 R/U and passes the ledger allowance. Its material imbalance 3.
 ## Supplemental free mode check
 
 The first estimate kept the dry mode fixed. Also integrate the nonlinear N4 P1 ball with a rank-one fluid inertia. Project the surface velocity on the quadrupole Y₂, using a lumped surface area rule normalized by the sampled Y₂ norm. If b is the resulting linear functional, solve the material midpoint step with impulse −bᵀ m₂ b Δv and m₂ = 2πρR³α₂/5 per half. Compare the computed .05 R flooded coefficient and the analytical 1/3 in otherwise identical runs. Include zero inertia. Start with the solenoidal affine velocity .001(−x/2,−y/2,z) m/s on the unit sphere. Fit over 40 ms with 25 μs steps. Require the dry P1 band, a decrease and a wet frequency difference within 2%. Check energy including added inertia within 1% of the initial excitation. This isolates an added-mass mode and permits other material modes. The full phase and film test remains the free vertical entry.
+
+## Derivative regression
+
+Before production compare the constrained stiff displacement block and macroelement volume derivative at identity against centred differences of the nonlinear Piola residual and integrated volume. Perturb the P1 coefficients by a fixed sine sequence with symmetry imposed. Require relative Euclidean errors below 1e−7 at perturbation 1e−6 and report the 1e−5 results.

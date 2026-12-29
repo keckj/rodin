@@ -161,7 +161,11 @@ for batch in sorted(Path("runs").iterdir()):
             row.update(domain=int(sample[0,1]),cpu=int(sample[0,2]),samples=len(sample),
                        cpu_miss=np.sum(sample[:,2]!=sample[:,3]),local=sum(sample[:,4]),
                        remote=sum(sample[:,5]),cpu_fraction=sample[-1,6],bytes_s=sample[-1,7])
-        if (path/"input").stat().st_size:
+        if path.name=="tangent":
+            with (path/"log").open() as f:
+                row.update(list(csv.DictReader(f))[-1])
+            row["mode"]="derivative"
+        elif (path/"input").stat().st_size:
             score(path,row)
         else:
             row["mode"]=path.name

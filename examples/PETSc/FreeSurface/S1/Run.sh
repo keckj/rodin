@@ -73,7 +73,7 @@ PY
     cd "$Q1"
     trap 'cp -f rebuild.log "$STORE/logs/rebuild-$2.log"' EXIT
     ./placement.py cmake -S src -B build > refresh.log 2>&1
-    cmake --build build --target SoftEntry -j 3 > rebuild.log 2>&1 || { grep -E 'error:|Error|undefined reference' rebuild.log | head -15 | cut -c1-260; exit 1; }
+    cmake --build build --target SoftEntry -j "$(./placement.py)" > rebuild.log 2>&1 || { grep -E 'error:|Error|undefined reference' rebuild.log | head -15 | cut -c1-260; exit 1; }
     cp build/$P/SoftEntry "$2"
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;

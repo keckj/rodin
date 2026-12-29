@@ -28,6 +28,8 @@ namespace FreeSurface
     Real m_constraint, m_loss, m_stored, m_kinetic, m_work, m_jmin, m_momentum;
     Index m_bisections;
 
+    static constexpr Real modulus = 1.e14; ///< Pa in the stiff verification.
+
     /// @param step Water time interval, in R/U.
     void linearize(Real step);
 
@@ -40,6 +42,9 @@ namespace FreeSurface
       Material(Real speed, bool stiff);
 
       ~Material();
+
+      /// Compare the identity tangent and volume derivative with centred differences.
+      void verify();
 
       /// @param impulse Nodal impulse. @param dt Water interval.
       void trial(const Field& impulse, Real dt);

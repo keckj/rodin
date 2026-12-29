@@ -60,7 +60,6 @@ namespace FreeSurface
     {
       // Dimensionless small-strain Hessian at F=I, in local column-major
       // coordinates. Restrict variations to the symmetry subspace.
-      constexpr Real modulus = 1.e14; // Pa, stiff verification only.
       const Real scale = modulus / (1000 * m_speed * m_speed);
       std::vector<Math::SparseTriplet<Real>> stiffness, volume;
       for (const auto& cell : ball.m_cells)
@@ -106,6 +105,59 @@ namespace FreeSurface
     if (!s.schur.isPositive())
       Alert::Exception() << "Stiff constraint factorization failed." << Alert::Raise;
     s.interval = step;
+  }
+
+  void Material::verify()
+  {
+    constexpr Real step = .01; // W2 water time unit.
+    linearize(step);
+    const auto& s = *m_solver;
+    const auto& ball = *s.ball;
+    Field direction = x;
+    for (Index i = 0; i < mass.size(); ++i)
+    {
+      for (Index d = 0; d < 3; ++d)
+        direction(d, i) = ball.m_inverse[d][i] ? std::sin(Real(3 * i + d)) : 0;
+    }
+    const Vector trial = direction.reshaped();
+    const Vector exact = s.stiffness * trial * (1000 * m_speed * m_speed / modulus);
+    const Vector volume = s.constraints.transpose() * trial;
+    std::cout << "epsilon,stress_error,volume_error" << std::endl;
+    // At 1e-6 the local gradient perturbation is much smaller than one,
+    // yet well resolved in double precision.
+    for (Real epsilon : {1.e-5, 1.e-6})
+    {
+      Field residual = Field::Zero(3, x.cols());
+      Vector change = Vector::Zero(volume.size());
+      for (Real sign : {-1., 1.})
+      {
+        const Field point = x + sign * epsilon * direction;
+        for (const auto& cell : ball.m_cells)
+        {
+          const Tensor F = cell.deformation(point);
+          const Real J = F.determinant();
+          const Tensor P =
+            F + ((ball.m_bulk / 4) * (2 * J - 1 - 1 / (J * J)) - 1 / J) * cof(F);
+          change[cell.group] += sign * cell.volume * J;
+          for (Index j = 0; j < 4; ++j)
+          {
+            residual.col(cell.nodes[j]) += sign * cell.volume * P * cell.gradient.col(j);
+          }
+        }
+      }
+      for (Index i = 0; i < mass.size(); ++i)
+      {
+        if (ball.m_inverse[1][i] == 0)
+          residual(1, i) = 0;
+      }
+      const Real stressError =
+        (Vector(residual.reshaped()) / (2 * epsilon) - exact).norm() / exact.norm();
+      const Real constraintError =
+        (change / (2 * epsilon) - volume).norm() / volume.norm();
+      std::cout << epsilon << ',' << stressError << ',' << constraintError << std::endl;
+      if (epsilon == 1.e-6 && !(std::max(stressError, constraintError) < 1.e-7))
+        Alert::Exception() << "Tangent mismatch." << Alert::Raise;
+    }
   }
 
   void Material::trial(const Field& impulse, Real dt)

@@ -351,6 +351,11 @@ int main()
   Real r, u, angle, mass;
   if (!(std::cin >> path >> mode >> r >> u >> angle >> mass))
     return EXIT_FAILURE;
+  if (mode == "tangentCheck")
+  {
+    FreeSurface::Material(u, true).verify();
+    return EXIT_SUCCESS;
+  }
   std::ofstream out(path + ".csv"), status(path + ".status");
   const auto start = std::chrono::steady_clock::now();
   try

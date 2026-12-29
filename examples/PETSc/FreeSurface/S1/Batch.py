@@ -40,6 +40,8 @@ elif stage == "wet":
     coeff = (root/"runs"/cases[0]/"added0.05/log").read_text().splitlines()[-1].split(",")[2]
     for tag,alpha in [("dry",0),("analytic",1/3),("flooded",coeff)]:
         add(tag,program,[alpha])
+elif stage == "derivative":
+    add("tangent",program,line="trace tangentCheck .0035 58.41 2.6 .001397\n")
 elif stage == "rigid":
     for tag in cases:
         for exe in ("Original",program):
