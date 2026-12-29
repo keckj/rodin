@@ -11,3 +11,5 @@ T1 repeats the initial failure with film and pressure tracing. See the plan exte
 R3 repeats pass and give the same displayed numbers as R1. WetMode built. O1 all three integrations passed. Dry 60.467 Hz versus 45.962 Hz with exact inertia and 46.083 Hz with the .05 R flooded coefficient. Last style check passed on eight files. The faster .08 R matched repeat has finished. The .04 R matched trajectories are rising.
 
 M4 built with the finite-difference regression. D4 relative errors 4.24e−10 in stress and 5.53e−11 in volume at 1e−6. Audit preview first required bitwise depth equality for two orders of multiplying R and 1000. Rechecked within roundoff at 1e−14 relative or 1e−13 mm absolute. All available checks passed, including repeated fields M1/M3 and T2/B3 and force integration against the exported SI histories. The finer pair is above its turning point. Use M3 (c69fec9ea numerical code) for the frozen S3 batch.
+
+R2 both completed and passed, with all controls passing audit. S3 launched on M3, three independent cases in each of four usable domains. Foreground job group. Archive on completion and reduce, then audit final. See s1-early.md.
