@@ -7,7 +7,7 @@ target = dict(references())["steep"]
 rows = data("v1-table.csv")
 tests = {}
 for r in rows:
-    if r["status"]!="done" or r["batch"] in ("check","smoke","holdout"):
+    if r["status"]!="done" or r["batch"] in ("check","smoke","holdout","refine"):
         continue
     if r["case"] not in ("steep","early"):
         continue

@@ -48,7 +48,9 @@ for spec in specs:
     elif case.startswith("W"):
         speed,angle = cases[int(case[1:])-1]
         mass, mode, duration = .001397, "shot", .05*speed/r
-    dt = float(steps) if mode=="shot" else duration/int(steps)
+    if case == "earlyDt":
+        mode = "early"
+    dt = float(steps) if mode=="shot" or case=="earlyDt" else duration/int(steps)
     name = spec.replace("/", "_")
     jobs.append(" ".join(map(str,(name,mode,r,speed,angle,mass,h,h*float(ratio),extent,duration,dt,scheme,skin))))
 (dest/"inputs").write_text("\n".join(jobs)+"\n")

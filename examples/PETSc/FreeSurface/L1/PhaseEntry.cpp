@@ -600,8 +600,8 @@ namespace Entry
         m_g = gravity * radius / (speed * speed);
         constexpr Real atmosphereToVapour = 99000; // Pa, E1 opening trial.
         const Real deficit = m_scheme == vacuum ? ambient
-          : m_scheme == allAmbient             ? 0
-                                               : atmosphereToVapour;
+          : m_scheme == allAmbient              ? 0
+                                                : atmosphereToVapour;
         m_cavitation = deficit / (rho * speed * speed);
         constexpr Real nu = 1.e-6; // Water kinematic viscosity in m²/s.
         m_cf = skin ? .075 / std::pow(std::log10(2 * radius * speed / nu) - 2, 2) : 0;
@@ -976,8 +976,8 @@ namespace Entry
                  << ',' << 2 * work << ',' << 2 * (work - pressureWork) << ','
                  << 2 * mixing << ',' << 2 * now.energy << ',' << umax << ',' << over
                  << ',' << sweeps << ',' << count << ',' << 2 * full << ',' << 2 * suction
-                 << ',' << 2 * filmArea << ',' << 2 * filmLift << ',' << 2 * filmB
-                 << ',' << 2 * filmPullB << ',' << 2 * pullB << ',' << minStage << ','
+                 << ',' << 2 * filmArea << ',' << 2 * filmLift << ',' << 2 * filmB << ','
+                 << 2 * filmPullB << ',' << 2 * pullB << ',' << minStage << ','
                  << minTotal << ',' << 2 * exportFlow.energy << ','
                  << 2 * (work - pressureWork - beforeFilm) << ',' << 2 * mixedB << ','
                  << 2 * pressureB << ',' << wallError << ',' << 2 * filmDissipation
