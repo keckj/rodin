@@ -31,6 +31,8 @@ for spec in specs:
     mode, duration = case, 10.5e-6*speed/r
     if case == "still":
         speed, duration = 1, 1
+    elif case == "tangent":
+        speed, angle, duration = 58, 0, 30
     elif case == "balance":
         angle, mass, duration = 90, .001397, .2
     elif case == "steep":
@@ -69,6 +71,8 @@ with (dest/"placement").open("w") as log:
                 threads=[(t/"stat").read_text().split() for t in (base/"task").iterdir()]
                 pages=Counter()
                 for line in (base/"numa_maps").read_text().splitlines():
+                    if "anon=" not in line:
+                        continue
                     for word in line.split():
                         if word.startswith("N") and "=" in word:
                             pages[word.split("=")[0]]+=int(word.split("=")[1])
