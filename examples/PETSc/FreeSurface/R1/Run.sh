@@ -9,13 +9,13 @@ ulimit -c 0
 P=examples/PETSc/FreeSurface
 mkdir -p "$Q1"/{src,build,runs,out} "$D1_STORE"/{logs,runs}
 cp src/$P/D1/{placement,Campaign,Compare}.py "$Q1/"
-cp src/$P/E1/{Soft,Reduce,SoftMesh}.py "$Q1/"
+cp src/$P/E1/{Soft,Reduce,Readings,SoftMesh}.py "$Q1/"
 cp src/$P/R1/*.py "$Q1/"
 chmod +x "$Q1/placement.py"
 source ./env.sh
 case "$1" in
   sources|reference)
-    cp -r r1-ref "$Q1/"
+    cp -r r1-ref pdfium.whl "$Q1/"
     cp src/$P/R1/*.csv "$Q1/" 2>/dev/null || :
     cd "$Q1"
     if [[ $1 == sources ]]; then
@@ -24,9 +24,7 @@ case "$1" in
       df -h /tmp
       python3 -c 'import Campaign'
       ls /hoyt/keckj/splash-braking/e2/runs
-      for i in 4 10 12 13; do
-        ./placement.py env -u LD_LIBRARY_PATH pdftoppm -scale-to 1600 -png -singlefile -f "$i" -l "$i" r1-ref/Miloh1.pdf out/page"$i"
-      done
+      ./placement.py env -u LD_LIBRARY_PATH python3 Pages.py
       cp out/page*.png "$D1_STORE/"
     fi
     ./placement.py env -u LD_LIBRARY_PATH python3 Reference.py
@@ -78,6 +76,31 @@ PY
     wait "$pid" || { tail -45 "$name.log"; exit 1; }
     cp "build/$P/$target" "$name"
     cp "$name" "$D1_STORE/"
+    ;;
+  replay)
+    mkdir -p "$Q1/e2"
+    cp -r /hoyt/keckj/splash-braking/e2/runs/. "$Q1/e2/"
+    cp /hoyt/keckj/splash-braking/e2/PETSc_Window "$Q1/PETSc_E2"
+    cd "$Q1"
+    ./placement.py env -u LD_LIBRARY_PATH python3 Replay.py
+    (cd replay && RODIN_WINDOW_SNAPSHOT=1 ../placement.py ../PETSc_Window --window-replay < input > output)
+    ./placement.py env -u LD_LIBRARY_PATH python3 Replay.py
+    cp -r replay out/r1-replay.json "$D1_STORE/"
+    ;;
+  check)
+    cd "$Q1"
+    ./placement.py bash -n "src/$P/R1/Run.sh"
+    ./placement.py env -u LD_LIBRARY_PATH python3 -m py_compile ./*.py
+    cd src
+    ../placement.py env -u LD_LIBRARY_PATH python3 dev/style_lint.py "$P/Lyu.cpp"
+    ;;
+  results)
+    cd "$Q1"
+    shift
+    ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Results.py "$@" | tee "$D1_STORE/logs/reduce.txt"
+    if [[ -s out/r1-bins.csv ]]; then
+      ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Score.py | tee "$D1_STORE/logs/score.txt"
+    fi
     ;;
   soft)
     cd "$Q1"

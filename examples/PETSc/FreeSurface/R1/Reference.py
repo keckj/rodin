@@ -30,6 +30,10 @@ def table():
         a = math.radians(60)
         yield "oblique_B", list(bins(x, h*math.sin(2*a)))
         yield "oblique_L", list(bins(x, z*math.sin(a)**2-h*math.cos(a)**2))
+        for name, f, lam in (("C1", h, .2732), ("C2", z, .51)):
+            print(name, "integral vs (35)", np.mean(list(bins(x, f))), 2*lam/3)
+        yield "half_B", list(bins(x, h*math.sin(2*a)/2))
+        yield "half_L", list(bins(x, (z*math.sin(a)**2-h*math.cos(a)**2)/2))
 
 
 with open("out/r1-reference.csv", "w") as stream:
