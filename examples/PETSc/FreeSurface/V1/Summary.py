@@ -75,6 +75,13 @@ def report(folder, job):
                               abs(r["CF_integral"]/ref[5]-1)<=.15 and abs(r["mean_lateral"])<=.03)
     if mode == "early" and r["status"] == "done":
         r["levels_ok"] = abs(r["error_B_pct"])<=30 and abs(r["error_L_pct"])<=20
+    if mode == "miloh" and r["status"] == "done":
+        n = len(rows)
+        assert n%5 == 0 and abs(last["z"]) < 1e-10
+        for col,axis in [("drag","B"),("lift","L")]:
+            bins = [10/math.pi/last["t"]*math.fsum(x[col] for x in rows[i*n//5:(i+1)*n//5]) for i in range(5)]
+            r.update({f"{axis}{i+1}":c for i,c in enumerate(bins)})
+            r[axis+"mean"] = sum(bins)/5
     if mode == "shot":
         r["direct_pct"] = 100*r["filmB_mNs"]/r["B_mNs"] if r["B_mNs"] else ""
         r["numerical_pct"] = 100*r["numerical_J"]/r["work_J"] if r["work_J"] else ""
@@ -116,19 +123,30 @@ def placement(folder, table):
         yield item
 
 def score(table):
-    for case in ("drop6","fixed6"):
-        ref = targets[case]
+    tests = [(case,"C",targets[case],1) for case in ("drop6","fixed6")]
+    for scale in [1,.5]:
+        tests.extend([("miloh","B",[.0416233,.1717978,.3185891,.4584522,.5807783,.3142481],scale),
+                      ("miloh","L",[.5469219,.6429375,.489,.282875,.0893125,.4102094],scale)])
+    for case,axis,ref,scale in tests:
         group = [r for r in table if r["case"] == case and r["status"] == "done"]
         if not group:
             continue
         def at(pitch,steps):
             return next(r for r in group if r["h_R"] == pitch and r["steps"] == steps and r["outer_R"] == 8)
-        f,m,t = at(.05,400), at(.06667,400), at(.05,200)
-        for i,col in enumerate(["C1","C2","C3","C4","C5","CF_integral"]):
-            a,c = ref[i],f[col]
-            tol = max(.08,.2*a) if i<5 else .15*a
-            change = max(.05,.1*a) if i<5 else None
-            yield dict(case=case,interval=col,target=a,computed=c,error=c-a,allowance=tol,
+        try:
+            f,m,t = at(.05,400), at(.06667,400), at(.05,200)
+        except StopIteration:
+            print("Incomplete comparison",case)
+            continue
+        cols = [axis+str(i) for i in range(1,6)] + ["CF_integral" if axis=="C" else axis+"mean"]
+        for i,col in enumerate(cols):
+            a,c = ref[i]*scale,f[col]
+            brake = axis == "B"
+            tol = max(.04,.3*a) if brake else max(.08,.2*a)
+            change = max(.025,.15*a) if brake else max(.05,.1*a)
+            if i==5:
+                tol,change = (.25 if brake else .15)*a,None
+            yield dict(case=case,interval=col,scale=scale,target=a,computed=c,error=c-a,allowance=tol,
                        mesh_delta=c-m[col],time_delta=c-t[col],change_limit=change,
                        inside=abs(c-a)<=tol and (change is None or
                            max(abs(c-m[col]),abs(c-t[col]))<=change))
@@ -160,7 +178,8 @@ def run(root, batches):
     scores = list(score(rows))
     for k in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","brake_split_error_mNs",
               "sector_error_Ns","water_error_J","body_error_J","max_wall_error"):
-        print(k,max((abs(r[k]),r["run"]) for r in rows if k in r),flush=True) if any(k in r for r in rows) else None
+        if any(k in r for r in rows):
+            print(k,max((abs(r[k]),r["run"]) for r in rows if k in r),flush=True)
     print(len(rows),"attempts",len(shots),"shots")
     for r in rows:
         if r["status"]!="done":

@@ -43,6 +43,8 @@ for spec in specs:
     elif case in ("drop6", "fixed6"):
         r, speed, angle, mass, duration = .02223, 6, 90, .578 if case == "drop6" else 0, 1
         mode = "steep"
+    elif case == "miloh":
+        r, speed, angle, mass, duration = .02223, 6, 60, 0, 2/math.sqrt(3)
     elif case.startswith("W"):
         speed,angle = cases[int(case[1:])-1]
         mass, mode, duration = .001397, "shot", .05*speed/r
