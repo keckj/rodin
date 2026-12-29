@@ -57,10 +57,12 @@ PY
     tail -5 checkbuild.log ;;
   style) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; ./placement.py bash Style.sh ;;
   compare) cp src/$P/S1/Compare.py "$Q1/"; cd "$Q1"; shift; ./placement.py python3 Compare.py "$@" | tee "$STORE/logs/compare-$1" ;;
+  report) cp src/$P/S1/Report.py "$Q1/"; cd "$Q1"; ./placement.py python3 -u Report.py | tee "$STORE/logs/report" ;;
   audit) cp src/$P/S1/Audit.py "$Q1/"; cd "$Q1"; ./placement.py python3 -u Audit.py "$2" | tee "$STORE/report/s1-audit.txt" ;;
   reduce) cp src/$P/S1/Reduce.py "$Q1/"; cd "$Q1"; shift; ./placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$@" | tee "$STORE/logs/reduction" ;;
   modes) cp src/$P/S1/Mode.py "$Q1/"; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 Mode.py "$2" | tee "$STORE/logs/mode-$2" ;;
   trace) export S1_TRACE=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
+  regrid) export S1_CONTINUE=1 S1_REGRID=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   continue) export S1_CONTINUE=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   batch) cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   wetbuild)
@@ -76,6 +78,11 @@ PY
     trap 'cp -f rebuild.log "$STORE/logs/rebuild-$2.log"' EXIT
     ./placement.py cmake -S src -B build > refresh.log 2>&1
     cmake --build build --target SoftEntry -j "$(./placement.py)" > rebuild.log 2>&1 || { grep -E 'error:|Error|undefined reference' rebuild.log | head -15 | cut -c1-260; exit 1; }
+    if [ "$2" = M6 ]; then
+      cmake --build build --target ShellChecks -j "$(./placement.py)" >> rebuild.log 2>&1 || { tail -18 rebuild.log; exit 1; }
+      cp build/$P/ShellChecks Check6
+      cp Check6 "$STORE/"
+    fi
     cp build/$P/SoftEntry "$2"
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;

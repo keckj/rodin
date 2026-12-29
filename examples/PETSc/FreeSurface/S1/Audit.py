@@ -142,4 +142,18 @@ if continued:
               "extended steps",row["extended_steps"],"multiple",row["multi_steps"],
               "max gap R",row["max_separation_R"])
         assert not differences,differences[:3]
+repair = [r for r in table if r["mode"]=="soft" and r["run"].startswith("S6_")]
+if repair:
+    assert len(repair)==2
+    audit(repair,"Capacity repair")
+    for row in repair:
+        label=row["run"][3:]
+        original=read(Path("runs/S5")/label/"trace.csv")
+        replay=read(Path("runs/S6")/label/"trace.csv")
+        assert len(replay)>=len(original)
+        differences=[(j,k) for j,(x,y) in enumerate(zip(original,replay))
+                     for k in x if x[k]!=y[k]]
+        print(label,"S5 prefix",len(original),"different fields",len(differences),
+              "repairs",row["repairs"],"last_ms",row["last_ms"])
+        assert not differences,differences[:3]
 print("Audit complete")

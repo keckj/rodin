@@ -57,8 +57,11 @@ namespace Entry
       }
   };
 
-  /// Verify geometric conservation against independent moving triangle quadrature.
-  void geometric()
+  /**
+   * @brief Verify geometric conservation against independent moving triangle quadrature.
+   * @param severe Prescribe a .15 axial stretch to exercise radial regridding.
+   */
+  void geometric(bool severe)
   {
     constexpr Real h = .1;
     auto y = grid(0, 2.4, h, 1.16, 1.6);
@@ -74,7 +77,8 @@ namespace Entry
     for (Index k = 1; k <= intervals; ++k)
     {
       const auto old = shell.positions();
-      const Real t = 2 * pi * k / intervals, stretch = .7 + .3 * std::cos(t);
+      const Real t = 2 * pi * k / intervals,
+                 stretch = severe ? .575 + .425 * std::cos(t) : .7 + .3 * std::cos(t);
       const Vec axis(std::sin(t), 0, std::cos(t));
       for (Index i = 0; i < radii.size(); ++i)
       {
@@ -109,9 +113,11 @@ namespace Entry
       }
       shell.commit();
     }
-    std::cout << "duals,min_ratio,rate_error,uniform_error,drift\n"
+    std::cout << "duals,min_ratio,rate_error,uniform_error,drift,repairs\n"
               << mass.size() << ',' << minimum << ',' << rateError << ',' << error << ','
-              << drift << std::endl;
+              << drift << ',' << shell.repairs() << std::endl;
+    if (severe && !shell.repairs())
+      Alert::Exception() << "No radial repairs exercised." << Alert::Raise;
     if (!(minimum > 0 && std::max({error, drift, rateError}) < 1.e-10))
       Alert::Exception() << "Geometric conservation failed." << Alert::Raise;
   }
@@ -121,8 +127,8 @@ int main(int argc, char** argv)
 {
   using namespace Entry;
   std::cout << std::setprecision(16);
-  if (argc == 1)
-    geometric();
+  if (argc == 1 || StringView(argv[1]) == "severe")
+    geometric(argc != 1);
   else
   {
     const Real h = std::stod(argv[1]);

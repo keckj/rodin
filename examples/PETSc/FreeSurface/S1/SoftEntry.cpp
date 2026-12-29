@@ -376,12 +376,15 @@ namespace Entry
       {
         m_ball.record(header, out);
         if (header)
-          out << ",fsi,residual,normal,minCapacity,filmResidual,multiple,separation";
+        {
+          out << ",fsi,residual,normal,minCapacity,filmResidual,multiple,separation,"
+                 "repairs";
+        }
         else
         {
           out << ',' << m_iterations << ',' << m_change << ',' << 2 * m_absolute << ','
               << m_minimum << ',' << m_filmResidual << ',' << m_multiple << ','
-              << m_separation;
+              << m_separation << ',' << m_shell->repairs();
         }
       }
   };

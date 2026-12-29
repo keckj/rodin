@@ -28,6 +28,9 @@ def entry(label, exe, mode, r, u, a, m, h, end, dt, outer=4):
 
 if stage == "geometry":
     add("gcl",program)
+elif stage == "severe":
+    add("gcl",program)
+    add("gcl-severe",program,["severe"])
 elif stage == "checks":
     entry("still","PhaseEntry","still",.0035,1,0,0,.12,1,.01)
     for tag in ("p1","q2"):
@@ -59,10 +62,10 @@ elif stage == "stress":
     for h in (.125,.1):
         for dt in (50,25):
             entry(f"vertical-{h}-{dt}",program,"balance",.0262,10,90,0,h,1.2,dt*1.e-6*10/.0262)
-elif stage == "shots":
+elif stage in ("shots","repair"):
     for tag in (cases or ["V2","A","B"]):
         u,a = {"V2":(21.32,31.91),"A":(16.35,15.6),"B":(13.2,24.2)}[tag]
-        for h in (.125,.1):
+        for h in ((.1,) if stage=="repair" else (.125,.1)):
             for dt in (50,25):
                 entry(f"{tag}-{h}-{dt}",program,"soft",.0262,u,a,0,h,.03*u/.0262,dt*1.e-6*u/.0262)
 else:

@@ -69,6 +69,8 @@ def score(path,row):
         ok &= max(peak(a.shapeDP),peak(a.shapeDE),peak(a.residual))<=1.e-6
         if free:
             row["combined_de"] = peak(a.dE+de+a.shapeDE)
+        if "repairs" in a.dtype.names:
+            row["repairs"] = a.repairs[-1]
         if "multiple" in a.dtype.names:
             row.update(multi_peak=max(a.multiple),multi_steps=np.count_nonzero(a.multiple),
                        max_separation_R=max(a.separation),extended_steps=np.count_nonzero(a.fsi>=60))
@@ -101,6 +103,10 @@ def score(path,row):
     z = a.z*r
     force = mass*u/dt
     history = curves/(row["run"]+".csv")
+    net = energy*(a.projection-a.shapeWork)
+    loss = net+energy*a.mixing
+    row.update(numerical_loss_J=loss[-1],min_numerical_loss_J=min(loss),
+               initial_K_J=energy*M/2,peak_gain_J=max(-np.diff(np.r_[0,loss])))
     save(history,[dict(time_ms=t[j],centre_x_m=x[j],centre_z_m=z[j],vx_m_s=u*a.vx[j],
         vz_m_s=u*a.vz[j],depth_mm=depth[j]*r*1000,compression=a.compression[j],
         brake_N=force[j]*a.drag[j],lift_N=force[j]*a.lift[j],
@@ -108,7 +114,12 @@ def score(path,row):
               if a.drag[j] or a.lift[j] else "",
         normal_Ns=a.normal[j]*mass*u,pressure_area_mm2=a.loaded[j]*r*r*1.e6,
         film_area_mm2=a.film[j]*r*r*1.e6,min_J=a.minJ[j],min_capacity=a.minCapacity[j],
-        fsi=a.fsi[j],residual=a.residual[j]) for j in range(len(t))])
+        fsi=a.fsi[j],residual=a.residual[j],
+        projection_J=net[j],mixing_J=energy*a.mixing[j],numerical_loss_J=loss[j],
+        shape_work_J=energy*a.shapeWork[j],water_K_J=energy*a.energy[j],
+        solid_K_J=energy*a.solidK[j],stored_J=energy*a.stored[j],
+        translation_K_J=energy*M*(a.vx[j]**2+a.vz[j]**2)/2,solid_loss_J=energy*a.solidLoss[j],
+        energy_residual_J=energy*(a.dE[j]+de[j]+a.shapeDE[j])) for j in range(len(t))])
     if mode!="soft":
         return
     tag = path.name.split("-")[0]

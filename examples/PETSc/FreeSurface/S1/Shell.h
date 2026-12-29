@@ -25,7 +25,9 @@ namespace Entry
     Index m_x, m_y, m_plane, m_stride;
     std::vector<Real> m_layers, m_initial, m_offsets, m_cones, m_next;
     std::vector<Vec> m_positions;
-    std::vector<Real> m_baseK;
+    std::vector<Real> m_baseK, m_floor;
+    bool m_regrid;
+    Index m_repairs;
 
     /// @returns The four corner indices on the lower radial face of dual @p i.
     std::array<Index, 4> corners(Index i) const
@@ -48,7 +50,11 @@ namespace Entry
       {
         const Real r = m_layers[k], weight = (outer - r) / (outer - 1);
         for (Index j = 0; j < m_stride; ++j)
-          m_positions[k * m_stride + j] = (r + weight * (radii[j] - 1)) * rays[j];
+        {
+          const Index i = k * m_stride + j;
+          const Real mapped = r + weight * (radii[j] - 1);
+          m_positions[i] = std::max(mapped, m_floor[i]) * rays[j];
+        }
         for (Index i = k * m_plane; i < (k + 1) * m_plane; ++i)
         {
           const auto [a, b, c, d] = corners(i);
@@ -70,7 +76,9 @@ namespace Entry
         : m_x(axes[0].x.size()),
           m_y(axes[1].x.size()),
           m_plane(m_x * m_y),
-          m_stride((m_x + 1) * (m_y + 1))
+          m_stride((m_x + 1) * (m_y + 1)),
+          m_regrid(std::getenv("S1_REGRID") != nullptr),
+          m_repairs(0)
       {
         std::array<std::vector<Real>, 3> cuts;
         for (Index d = 0; d < 3; ++d)
@@ -94,6 +102,7 @@ namespace Entry
         }
         wallRate.resize(m_plane);
         m_positions.resize(m_stride * m_layers.size());
+        m_floor.resize(m_positions.size());
         m_cones.resize(m_plane * m_layers.size());
         m_next.resize(m_cones.size());
         map(std::vector<Real>(m_stride, 1), m_cones);
@@ -110,6 +119,12 @@ namespace Entry
             m_offsets.push_back(volume - (m_cones[i + m_plane] - m_cones[i]));
           }
         }
+      }
+
+      /// @returns Number of local radial repairs including trial activations.
+      Index repairs() const
+      {
+        return m_repairs;
       }
 
       /// @returns Reference capacities for the geometric conservation check.
@@ -146,6 +161,46 @@ namespace Entry
         std::vector<Real>& swept)
       {
         map(radii, m_next);
+        if (m_regrid)
+        {
+          // A shared corner correction can reduce the next outward layer.
+          // Process the layers in order and recompute every affected cone.
+          for (Index k = 1; k < m_layers.size(); ++k)
+          {
+            bool raised = false;
+            for (Index j = k * m_plane; j < (k + 1) * m_plane; ++j)
+            {
+              const Index i = j - m_plane;
+              const Real volume = m_next[j] - m_next[i];
+              if (volume + m_offsets[i] > 0)
+                continue;
+              if (!(volume > 0 && k + 1 < m_layers.size()))
+                Alert::Exception() << "Unrepairable shell layer." << Alert::Raise;
+              const Real factor =
+                std::cbrt((m_next[i] - m_offsets[i] + volume / 2) / m_next[j]);
+              for (Index n : corners(j))
+              {
+                const Real target = factor * m_positions[n].norm();
+                if (target > m_layers[k])
+                  Alert::Exception() << "Cut exceeds reference radius." << Alert::Raise;
+                m_floor[n] = std::max(m_floor[n], target);
+              }
+              ++m_repairs;
+              raised = true;
+            }
+            if (raised)
+              map(radii, m_next);
+          }
+          if (m_repairs)
+          {
+            for (Index j = m_stride; j < m_positions.size(); ++j)
+            {
+              if (!(m_positions[j].squaredNorm() >
+                    m_positions[j - m_stride].squaredNorm()))
+                Alert::Exception() << "Crossed shell cuts." << Alert::Raise;
+            }
+          }
+        }
         for (Index i = 0; i < m_plane; ++i)
           wallRate[i] = (m_next[i] - m_cones[i]) / dt;
         for (Index i = 0; i < m_initial.size(); ++i)
@@ -205,8 +260,9 @@ namespace Entry
           const Real r = m_layers[k + 1];
           const Real top =
             (p[a + s].norm() + p[b + s].norm() + p[c + s].norm() + p[d + s].norm()) / 4;
-          const Real stretch =
-            (m_layers.back() - p[a % m_stride].norm()) / (m_layers.back() - 1);
+          const Real stretch = (m_floor[a] > 0 || m_floor[a + s] > 0)
+            ? (p[a + s].norm() - p[a].norm()) / (m_layers[k + 1] - m_layers[k])
+            : (m_layers.back() - p[a % m_stride].norm()) / (m_layers.back() - 1);
           // Keep the diagonal metric terms and omit cross derivatives.
           if (e.axis == 0)
             e.face = {{p[d], p[d + s], p[c + s], p[c]}};
