@@ -57,6 +57,7 @@ PY
     tail -5 checkbuild.log ;;
   style) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; ./placement.py bash Style.sh ;;
   compare) cp src/$P/S1/Compare.py "$Q1/"; cd "$Q1"; shift; ./placement.py python3 Compare.py "$@" | tee "$STORE/logs/compare-$1" ;;
+  audit) cp src/$P/S1/Audit.py "$Q1/"; cd "$Q1"; ./placement.py python3 -u Audit.py "$2" | tee "$STORE/report/s1-audit.txt" ;;
   reduce) cp src/$P/S1/Reduce.py "$Q1/"; cd "$Q1"; shift; ./placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$@" | tee "$STORE/logs/reduction" ;;
   modes) cp src/$P/S1/Mode.py "$Q1/"; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 Mode.py "$2" | tee "$STORE/logs/mode-$2" ;;
   trace) export S1_TRACE=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
