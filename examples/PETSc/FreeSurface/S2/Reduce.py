@@ -16,7 +16,10 @@ def reduce(path):
     for f in path.iterdir():
         assert filecmp.cmp(f,store/f,shallow=False),f
     status,elapsed,*msg=(path/"result").read_text().split()
-    mode,law,stage,method,_,_,rad,u,angle,m,h,dr,L,end,dt,*_=(path/"input").read_text().split()
+    args=(path/"input").read_text().split()
+    if args[0]=="trace":
+        args=["balance",path.name.split("-")[1],"both","dual",args[3]]+args[1:]
+    mode,law,stage,method,_,_,rad,u,angle,m,h,dr,L,end,dt,*_=args
     r,u,angle,m,h,L,end,dt=map(float,(rad,u,angle,m,h,L,end,dt))
     row=dict(batch=path.parent.name,case=path.name,mode=mode,law=law,stage=stage,
              method=method,R=r,U=u,mass=m,h=h,dt=dt,L=L,end=end,seconds=float(elapsed),
@@ -36,6 +39,12 @@ def reduce(path):
         row.update(status="invalid",reason="Nonfinite "+",".join(missing))
         print(path.name,row["reason"])
         return
+    if mode=="balance":
+        m=a.bodyMass[0]*1000*r**3
+        row.update(mass=m,shape_dp=peak(a.shapeDP),shape_de=peak(a.shapeDE),
+            peak_fsi=peak(a.residual),film_residual=peak(a.filmResidual),
+            correction=peak(a.acceptedCorrection),min_J=min(a.minJ),min_capacity=min(a.minCapacity),
+            min_trial_lossP=min(a.lossP-a.acceptedCorrection),constraint=a.constraintWork[-1])
     E=1000*r**3*u*u
     P=E/u
     row.update(n=len(a),last=a.t[-1],steps_s=len(a)/float(elapsed),max_u=peak(a.umax),
@@ -54,7 +63,7 @@ def reduce(path):
     row["mix_check"]=peak(np.cumsum(a.mixStep)-a.mixing)
     if mode!="stretch":
         gravity_shift=9.81*r/u**2*np.diff(np.r_[0,a.t])*a.lift/2 if m else 0
-        row["wall_check"]=peak(np.cumsum(a.wallP+a.wallF-gravity_shift)-a.work)
+        row["wall_check"]=peak(np.cumsum(a.wallP+a.wallF-gravity_shift)-a.work+(a.shapeWork if mode=="balance" else 0))
     if m:
         M=m/(1000*r**3)
         g=9.81*r/u**2
@@ -81,6 +90,9 @@ def reduce(path):
     row["max_nodes"]=max(a.nodes)
     row["tail_film"]=a.film[-1]
     row["first_load"]=a.t[wet[0]] if len(wet) else ""
+    if mode=="balance":
+        row["combined"]=peak(a.shapeDE+a.dE+M*(a.vx**2+a.vz**2-1)/2+a.work-gravity)
+        row["pass_energy"] &= row["combined"]<1.e-6 and row["peak_fsi"]<=1.e-6 and row["film_residual"]<=1.e-10 and max(row["shape_dp"],row["shape_de"])<1.e-6
     if mode in ("drop","early","shot","tangent"):
         row["brake_N"]=row["brake_Ns"]*u/r/a.t[-1]
         row["lift_N"]=row["lift_Ns"]*u/r/a.t[-1]
@@ -103,7 +115,7 @@ def reduce(path):
                        theta_deg=math.degrees(math.atan2(vz,vx)),exit_ms=at(a.t)*1000*r/u)
         elif status=="0" and a.z[-1]<=-.25:
             row["event"]="depth"
-    if mode in ("brake","withdraw","prewet","shot") or row["batch"] in ("A1","E3"):
+    if mode in ("brake","withdraw","prewet","shot","balance") or row["batch"] in ("A1","E3"):
         folder=report/"s2-history"
         folder.mkdir(exist_ok=True)
         ts=np.diff(np.r_[0,a.t])*r/u

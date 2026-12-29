@@ -5,6 +5,7 @@
 
 #include "Material.h"
 #include "Shell.h"
+#include "../S2/Power.h"
 #include <Eigen/QR>
 
 namespace Entry
@@ -35,6 +36,7 @@ namespace Entry
     static constexpr Index depth = 8;
     static constexpr Real relaxation = .4;
     FreeSurface::Material m_ball;
+    Power* m_study;
     Optional<Shell> m_shell;
     std::vector<Sample> m_samples, m_corners;
     std::vector<Tensor> m_reference, m_inverse;
@@ -131,8 +133,9 @@ namespace Entry
 
     public:
       /// @param u Speed in m/s. @param stiff Use the stiff linearization.
-      Interaction(Real u, bool stiff)
+      Interaction(Real u, bool stiff, Power* study)
         : m_ball(u, stiff),
+          m_study(study),
           m_residuals(m_ball.x.size(), depth),
           m_updates(m_ball.x.size(), depth),
           m_recover(std::getenv("S1_CONTINUE") != nullptr)
@@ -221,6 +224,8 @@ namespace Entry
           m_minimum = 1;
           for (Index i = 0; i < capacity.size(); ++i)
             m_minimum = std::min(m_minimum, capacity[i] / m_shell->initial()[i]);
+          if (m_study)
+            m_study->pressureCorrection = -load.cwiseProduct(residual).sum();
           m_ball.accept(load, m_dt);
           m_shell->commit();
           return true;
@@ -359,7 +364,16 @@ namespace Entry
           if (released)
             continue;
           distribute(sol);
+          Field prior;
+          if (m_study)
+            prior = m_ball.v;
           m_ball.kick(-force);
+          if (m_study)
+          {
+            m_study->filmTransfer = force.cwiseProduct((prior + m_ball.v) / 2).sum();
+            m_study->filmMotion =
+              (m_ball.v - prior).colwise().squaredNorm().dot(m_ball.mass) / 2;
+          }
           v -= mean;
           m_absolute = 0;
           for (Index i = 0; i < count; ++i)
@@ -386,6 +400,13 @@ namespace Entry
               << m_minimum << ',' << m_filmResidual << ',' << m_multiple << ','
               << m_separation << ',' << m_shell->repairs();
         }
+        if (m_study)
+        {
+          if (header)
+            out << ",acceptedCorrection";
+          else
+            out << ',' << 2 * m_study->pressureCorrection;
+        }
       }
   };
 }
@@ -407,14 +428,22 @@ int main()
   try
   {
     const bool soft = mode == "soft" || mode == "balance";
-    Interaction body(u, !soft);
+    Optional<Power> study;
+    if (const char* law = std::getenv("S2_LAW"))
+    {
+      if (!soft)
+        throw std::invalid_argument("S2 requires the nonlinear solid.");
+      study.emplace(mode, law, "both", "dual", u);
+    }
+    Interaction body(u, !soft, study ? &*study : nullptr);
     std::string controls;
     std::getline(std::cin, controls);
     std::ostringstream data;
     data << std::setprecision(17) << mode << ' ' << r << ' ' << u << ' ' << angle << ' '
          << (soft ? body.mass() : mass) << controls;
     std::istringstream input(data.str());
-    Water().run(input, out, &body, mode == "soft" ? .002 / r : 0);
+    Water().run(
+      input, out, &body, mode == "soft" ? .002 / r : 0, study ? &*study : nullptr);
     status << "done";
   }
   catch (const std::exception& e)

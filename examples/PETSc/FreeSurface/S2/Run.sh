@@ -52,6 +52,32 @@ PY
     cp build/$P/PowerEntry "$2"
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;
+  solid)
+    rsync -a src/$P/ "$Q1/src/$P/"
+    cp "$PWD/s1/ball4h.mesh" "$Q1/"
+    cd "$Q1"
+    trap 'cp -f solid.log "$STORE/logs/solid-$2.log"' EXIT
+    ./placement.py cmake -S src -B build > refresh.log 2>&1
+    free=$(python3 -B - <<'PY'
+import fcntl
+from placement import slots
+free=0
+for node,cpu in slots():
+    with open(f"slot-{cpu}","a") as f:
+        try:
+            fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            free+=1
+        except BlockingIOError:
+            pass
+print(free)
+PY
+)
+    echo "Free compiler slots $free"
+    test "$free" -ge 1
+    cmake --build build --target SoftEntry -j "$free" > solid.log 2>&1 || { tail -30 solid.log; exit 1; }
+    cp build/$P/SoftEntry "$2"
+    cp "$2" ball4h.mesh "$STORE/"
+    tail -4 solid.log ;;
   style) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; ./placement.py bash Style.sh | tee "$STORE/logs/style" ;;
   crease)
     rsync -a src/$P/ "$Q1/src/$P/"
@@ -65,6 +91,7 @@ PY
   stage) hostname; grep allowed_list /proc/self/status; cp "$STORE/$2" "$Q1/"; cd "$Q1"; ./placement.py python3 -c 'from placement import slots; print(slots())' ;;
   import) cp -r "$STORE/runs/$2" "$Q1/runs/" ;;
   batch) shift; cd "$Q1"; exec python3 -Bu Batch.py "$@" ;;
+  audit) shift; cd "$Q1"; ./placement.py python3 -u Audit.py "$@" | tee "$STORE/report/s2-audit.txt" ;;
   reduce) shift; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$@" | tee "$STORE/logs/reduce-$1" ;;
   *) cd "$Q1"; exec ./placement.py "$@" ;;
 esac

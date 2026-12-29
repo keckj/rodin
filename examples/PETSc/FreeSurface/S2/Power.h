@@ -92,6 +92,7 @@ namespace Entry
     }
 
     Real elevation;
+    bool diagnosed = false;
     std::vector<Row> auxiliary;
     std::vector<Real> potential, leftBound, rightBound, portBound;
     std::vector<Vec> old, kick;
@@ -245,6 +246,18 @@ namespace Entry
       {
         const auto& a = nodes[e.i];
         kick[e.i] += p[e.i] * e.area;
+        // Replay the rejected E2 quotient without adding it to the ledger.
+        if (method == "probe" && a.water > 0 && !diagnosed)
+        {
+          const Real oldK = portBound[l] * a.volume / a.water;
+          if (!std::isfinite(oldK * p[e.i] * p[e.i]))
+          {
+            std::cerr << "port " << e.i << " mass " << a.water << " volume " << a.volume
+                      << " coefficient " << portBound[l] << " ratio " << oldK
+                      << " pressure " << p[e.i] << std::endl;
+            diagnosed = true;
+          }
+        }
         if (p[e.i] != 0)
           w.graph += portBound[l] * a.volume / a.water * p[e.i] * p[e.i];
         ++l;
@@ -277,6 +290,9 @@ namespace Entry
     }
 
     public:
+      /// Work delivered to the water by the implicit solid.
+      Real pressureCorrection, filmTransfer, filmMotion;
+
       Power(std::string mode, std::string law, std::string stage, std::string solver,
         Real speed)
         : motion(mode),
@@ -313,8 +329,9 @@ namespace Entry
       {
         const Vec start = v;
         w = {};
+        pressureCorrection = filmTransfer = filmMotion = 0;
         elevation = z;
-        const bool corrected = method == "dual" && !s.m_still;
+        const bool corrected = (method == "dual" || method == "probe") && !s.m_still;
         const Index count = corrected ? dual(s, v, z) : s.project(v, z);
         if (!pressure)
         {
@@ -354,14 +371,16 @@ namespace Entry
       void record(std::ostream& out, Water& s, Vec start, Vec end, Real fluid,
         Real mixing) const override
       {
-        Real wall = 0, norm = 0, load = 0, pull = 0;
+        Real wall = filmTransfer, norm = filmMotion, load = 0, pull = 0;
         for (Index i : s.m_skin)
         {
           const auto& a = s.m_nodes[i];
           Vec impulse = s.m_pressure[i] * a.wall;
           if (film && a.film)
           {
-            wall += a.impulse.dot((start + end) / 2 + shape(s, i));
+            wall += a.impulse.dot((start + end) / 2);
+            if (!s.m_body || !s.m_body->split())
+              wall += a.impulse.dot(shape(s, i));
             norm +=
               a.impulse.squaredNorm() / (2 * a.water) + a.impulse.dot(start - end) / 2;
             impulse += a.impulse;
@@ -369,15 +388,16 @@ namespace Entry
           load += impulse.norm();
           pull += std::min(0., impulse.dot(a.wall.normalized()));
         }
+        const Real accepted = w.wall + pressureCorrection;
         const Real defect = w.wall - w.fluid -
           (w.graph - w.norm + w.body + w.gap + w.slack + w.carrier + w.frame +
             w.geometry);
         if (!std::isfinite(defect + w.graph + w.norm + wall + fluid + norm))
           Alert::Exception() << "Nonfinite pressure or film work." << Alert::Raise;
-        for (Real x : {w.wall, w.fluid, w.wall - w.fluid, wall, fluid, wall - fluid,
+        for (Real x : {accepted, w.fluid, accepted - w.fluid, wall, fluid, wall - fluid,
                mixing, w.graph, w.norm, w.body, w.gap, w.slack, w.carrier, w.frame,
                w.geometry, defect, w.light, load, pull, norm, wall - fluid - norm,
-               (w.wall + wall) / s.m_dt, (w.fluid + fluid) / s.m_dt})
+               (accepted + wall) / s.m_dt, (w.fluid + fluid) / s.m_dt})
           out << ',' << 2 * x;
       }
   };

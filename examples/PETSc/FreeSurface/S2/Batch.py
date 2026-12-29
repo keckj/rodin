@@ -45,6 +45,10 @@ elif stage in ("release","prewet"):
         for h,dt in [(.125,.01),(.0625,.005)]:
             for tag,end in ([( "prewet",2.1)] if stage=="prewet" else [("withdraw",2),("brake",2.6)]):
                 entry(tag,tag,law,"both","dual",h,dt,end)
+elif stage=="probe":
+    for h,dt in [(.125,.01),(.0625,.005)]:
+        for phase in ("film","pressure","both"):
+            entry("stretch","stretch","bound",phase,"probe",h,dt,1,a=math.degrees(math.atan2(.8,.6)))
 elif stage=="basic":
     entry("still","still","off","both","dual",.12,.01,1,r=.0035,u=1)
     entry("tangent","tangent","off","both","dual",.1,.01,2,r=.0035,u=58.41,a=0)
@@ -56,10 +60,17 @@ elif stage=="references":
         for u in (4,6):
             for h,n,L in [(1/15,400,8),(.05,200,8),(.05,400,8),(.05,400,4),(.04,100,4)]:
                 entry("drop"+str(u),"drop",law,"both","dual",h,1/n,1,r=.02223,u=u,m=.578,outer=L)
-elif stage=="steel":
+elif stage in ("solid","paired"):
+    for law in cases:
+        for h in ((.125,.1) if stage=='solid' else (.0625,.05)):
+            for us in ((50,25) if stage=='solid' else (25,)):
+                dt=us*1.e-6*10/.0262
+                tag=f"balance-{law}-{h}-{us}"
+                add(tag,program,line=f"trace balance .0262 10 90 0 {h} {2*h} 4 1.2 {dt} 35 0\n")
+elif stage in ("steel","replay"):
     for law in cases:
         for tag,u,a in [("W2",58.41,2.60),("W4",56.69,4.53)]:
-            entry(tag,"shot",law,"both","dual",.04,.01,.05*u/.0035,r=.0035,u=u,a=a,m=.001397)
+            entry(tag,"shot",law,"both","dual" if stage=="steel" else "original",.04,.01,.05*u/.0035,r=.0035,u=u,a=a,m=.001397)
 else:
     raise ValueError(stage)
 
@@ -84,10 +95,11 @@ for k,(node,cores) in enumerate(groups.items()):
         folder = dest/label
         folder.mkdir()
         (folder/"input").write_text(line)
-        (folder/"command").write_text(" ".join(cmd))
+        prefix=("S2_LAW="+label.split("-")[1]+" ") if stage in ("solid","paired") else ""
+        (folder/"command").write_text(prefix+" ".join(cmd))
         with (folder/"input").open() as stdin,(folder/"log").open("w") as log:
             proc = subprocess.Popen(bind(node,cpu)+cmd,cwd=folder,stdin=stdin,stdout=log,
-                       stderr=subprocess.STDOUT,env=dict(os.environ,OMP_PROC_BIND="true"))
+                       stderr=subprocess.STDOUT,env=dict(os.environ,OMP_PROC_BIND="true",**({"S2_LAW":label.split("-")[1]} if stage=="solid" else {})))
         workers[proc] = folder,node,cpu,time.monotonic()
         print(label,proc.pid,node,cpu)
 failed = False
