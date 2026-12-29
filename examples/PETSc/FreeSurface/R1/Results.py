@@ -99,6 +99,14 @@ def force(path, row, a, data):
             break
         r = dict(run=name, depth_lo=b/5, depth_hi=(b+1)/5, B=B[lo:hi].mean(),
                  L=L[lo:hi].mean(), drag=D[lo:hi].mean(), lift=lift[lo:hi].mean())
+        for sign, valid in (("push",load>0),("pull",load<0)):
+            take = valid & (k>lo) & (k<=hi)
+            rate = 2*load[take]/(scale*dt*(hi-lo))
+            r[sign+"_B"] = rate@nx[take]
+            r[sign+"_L"] = -rate@nz[take]
+            r[sign+"_L_past60"] = -rate@(nz[take]*(polar[take]>=60))
+        for key in ("B","L"):
+            assert abs(r["push_"+key]+r["pull_"+key]-r[key]) < 1.e-10
         if min(len(pr), len(tr)) >= hi:
             # Divide each recorded half-domain work by the full dynamic
             # force scale times travel distance. A positive entry is loss.

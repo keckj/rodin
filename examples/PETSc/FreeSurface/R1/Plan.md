@@ -50,3 +50,11 @@ Central still carries appreciable late load, and material surface speed changes 
 ## Shallow taper clearance
 
 The E1 shallow tank places the leading edge of its 1.5 R buffer within 1 R behind the centre. Repeat the three shallow base checks with the existing .75 R buffer at fixed walls and inputs. Predict minimum trailing clearance above 1 R and changes smaller than the original E1 refinement allowances. Keep the original runs.
+
+## Width check after the base box comparison
+
+At .10 R and 200 steps, moving the side walls from 3 to 4.5 R decreases late base vertical drag from .551 to .505. Compare central at those widths to test the width effect independently at zero symmetric momentum diffusion. Predict lower drag but continued failure against the same targets. Keep the 4.5 R floor.
+
+## Opening check at the planned finer setting
+
+At .10 R and 200 steps, changing only the opening rule at zero symmetric momentum diffusion reduces late vertical drag from .473 to .373 and gives negative mean pressure over 60–90°. Complete the same two-pitch two-step comparisons using only bound and only sealed with original donor transport. Expect less late vertical force if contact can sustain tension. Check whether allowing only enclosed tensile patches retains any substantial part of that reduction. Do not select either physical extreme by agreement with a force.

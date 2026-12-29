@@ -122,6 +122,21 @@ for case,label in selected(complete+["screen-midpoint-ANGLE-0.15-100"]):
         put(label,*(float(r[key]) for key in ("drag","contact_loss","pressure_loss","projection_loss",
                                                "mixing_loss","total_loss","afterTransfer_loss","remainder")))
 
+section("Opening and pressure sign at .8–1 R",
+        "At .10 R and 200 steps, separate compressive and tensile cuts by the sign of normal impulse. "
+        "The last column counts only the tensile contribution to L from polar angles of 60° or more.",
+        "Test|Angle|Push B|Pull B|Push L|Pull L|Total L|Pull L past 60°")
+for case,label in selected(complete):
+    if not case.endswith("-0.1-200") or case.split("-")[1] not in (
+            "base","central","bound","sealed","centralBound") or not case.startswith(("paired","steep")):
+        continue
+    for angle in (90,60):
+        k = name(case,angle)
+        if len(bins[k])==5:
+            r = bins[k][-1]
+            put(label,str(angle),*(float(r[key]) for key in ("push_B","pull_B","push_L","pull_L",
+                                                              "L","pull_L_past60")))
+
 section("Angular pressure at .8–1 R",
         "Mean normal pressure divided by ½ρV² on 10° bands from the downward pole. "
         "All means include dry area. The front has positive x normal. See r1-pressure.csv for every bin.",
