@@ -100,6 +100,7 @@ save("balance",balance,"case law h dt n status last peak_fsi film_residual min_J
 forces=[r for r in table if r["mode"] in ("early","drop")]
 save("forces",forces,"batch case mode law U h dt L n status brake_N lift_N peak late mean lateral steep bin1 bin2 bin3 bin4 bin5 projection_J mix_J ledger".split())
 gates=[]
+criteria=[]
 for law in ("on","bound","off","vent"):
     group=[r for r in forces if r["law"]==law]
     if len(group)<13:
@@ -113,8 +114,18 @@ for law in ("on","bound","off","vent"):
         return items[0]
     early=select(0,.025,80,3)
     changes=[select(0,1/30,80,3),select(0,.025,40,3)]
-    def passed(r,others,k,v,tol,delta):
-        return abs(num(r,k)-v)<=tol and all(abs(num(r,k)-num(o,k))<=delta for o in others)
+    def passed(r,others,k,v,tol,delta=None):
+        value=num(r,k)
+        level=abs(value-v)<=tol
+        changes=[abs(value-num(o,k)) for o in others]
+        stable=all(d<=delta for d in changes)
+        criteria.append(dict(law=law,case=r["case"],metric=k,reference=v,allowance=tol,
+                             computed=value,error=value-v,level_pass=level,
+                             pitch_change=changes[0] if changes else "",
+                             step_change=changes[1] if changes else "",
+                             change_limit=delta if changes else "",
+                             change_pass=stable if changes else "",passed=level and stable))
+        return level and stable
     gate["early"]=passed(early,changes,"brake_N",.10584,.30*.10584,.015876) and passed(early,changes,"lift_N",1.470,.20*1.470,.147)
     show(early,"law mode brake_N lift_N")
     for u in (4,6):
@@ -122,18 +133,21 @@ for law in ("on","bound","off","vent"):
             x=select(u,h,n,L)
             y=[select(u,1/15,400,8),select(u,.05,200,8)] if L==8 else []
             if u==4:
-                passed4=all(passed(x,y,k,v,.25*v,.125*v) for k,v in [("peak",1.05),("late",.26706757)])
+                passed4=all([passed(x,y,k,v,.25*v,.125*v) for k,v in [("peak",1.05),("late",.26706757)]])
                 gate[label+"4"]=passed4 and abs(num(x,"steep"))>0
                 show(x,"law U h L peak late mean steep")
             else:
                 ref=[.8467968,.8013230,.4779515,.3156154,.2696384]
-                result=all(passed(x,y,"bin"+str(i+1),v,max(.08,.2*v),max(.05,.1*v)) for i,v in enumerate(ref))
-                gate[label+"6"]=result and abs(num(x,"mean")/.542265-1)<=.15 and abs(num(x,"lateral"))<=.03
+                bins=[passed(x,y,"bin"+str(i+1),v,max(.08,.2*v),max(.05,.1*v)) for i,v in enumerate(ref)]
+                mean_ok=passed(x,[],"mean",.542265,.15*.542265)
+                lateral_ok=passed(x,[],"lateral",0,.03)
+                gate[label+"6"]=all(bins) and mean_ok and lateral_ok
                 show(x,"law U h L bin1 bin2 bin3 bin4 bin5 mean")
     gate["eligible"]=all(gate[k] for k in gate if k!="law")
     print(gate)
     gates.append(gate)
 save("gates",gates)
+save("criteria",criteria)
 steel=[r for r in table if r["mode"]=="shot"]
 for r in steel:
     if r["event"]=="exit":
@@ -146,7 +160,17 @@ for r in steel:
         r.update(speed_pass=abs(r["speed_error"])<=tol,angle_pass=abs(r["angle_error"])<=.30)
     show(r,"case event last last_z vx_m_s vz_m_s speed_m_s theta_deg exit_ms depth speed_change angle_change projection_J mix_J")
 save("steel",steel,"batch case method law event n depth vx_m_s vz_m_s speed_m_s theta_deg exit_ms speed_change angle_change time_change speed_error angle_error speed_pass angle_pass brake_Ns lift_Ns projection_J reported_projection_J mix_J energy_J ledger last_load final_load".split())
+work=[]
+for r in steel:
+    terms=dict(case=r["case"],event=r["event"],steps=r["n"],pressure_gains=r["gains_lossP"],
+               film_gains=r["gains_lossF"],transport_gains=r["gains_mixStep"])
+    for k in ("wallP","fluidP","graph","norm","bodyNorm","gap","slack","carrier","frame","geometry",
+              "lossP","wallF","fluidF","lossF","gross_projection","gross_mixStep","min_lossP","min_lossF"):
+        terms[k+"_J"]=num(r,k)*num(r,"energy_unit_J")
+    work.append(terms)
+save("steel-work",work)
 if "final" in sys.argv:
+    assert len(criteria)==4*(2+3*(2+5+2))
     assert len(steel)==6 and len(gates)==4 and len(balance)==12
     for law in ("off","vent"):
         cases={r["case"]:r for r in balance if r["law"]==law}
