@@ -22,3 +22,15 @@ The reducers read files in the local scratch directory and check them against th
 
 The group launcher reads the allowed CPU and memory masks at runtime and takes one hardware thread per physical core. It groups by NUMA domain, binds memory and cores before initializing Kokkos, and gives each independent case a host worker. A single case remains serial. The batch monitor samples anonymous page locations and processor numbers from procfs, CPU time divided by elapsed time and CSV bytes per elapsed second. The last column of l1-placement.csv is saved time steps per second over the monitored interval, including startup and polling delays. Peak CPU use and peak page counts can occur at different times. Short batches have few samples. The placement check is for observed CPU locations and anonymous pages.
 
+
+The later checks use two nodes. Run.sh stage P13 checkO on the second node copied the very same binary to its scratch space. After the replica controls and each completed second-node batch, Run.sh collect <batch> on the first node copied its archive before analysis. The final groups used
+
+    group P13 pairFinal {W2,W4}/{.04,.03333}/{.01,.005}/2/35/0/4 {W2,W4}/.04/.01/2/35/0/6
+    group P13 secondFinal {W1,W3}/.04/.01/2/35/0/4
+    group P13 secondFine {W1,W3}/.03333/.01/2/35/0/4
+    group P13 deepFinal {W5,W6,W7}/.04/.01/2/35/0/4
+    group P13 deepFine {W5,W6,W7}/.03333/.01/2/35/0/4
+
+For these comparisons also run the frozen action, then python3 Summary.py, python3 Common.py and python3 Figure.py after Reduce.py and Late.py, before audit. The frozen action takes the two CSV files history and cuts from each original E1 frozen run into scratch. Common.py integrates the pressure cuts independently, checks both impulse components and the area against E1, and intersects the valid time spans. Summary.py checks sector sums and decomposes impulse differences for like events. Figure.py draws the histories and the vertical comparison using the Python standard library. The source snapshot under runs describes the numerical build. Use the final reduction scripts for all tables.
+
+The original domain in kraken-c1 had cores 72–95 in NUMA domain 3. Rebalancing the ten independent trajectories in pairFinal within that domain used the same memory binding and idle cores of other last-level caches (see logs/spread-pairFinal). Later batches spread independent workers across caches from the outset. The second allowed host, kraken-c2, exposed cores 24–47 in domain 1. Three repeated control histories there agreed byte for byte with their kraken-c1 counterparts. Only these two hosts were used for L1. The shared OAR allocation is left to expire in accordance with the final project instruction in on.sh.

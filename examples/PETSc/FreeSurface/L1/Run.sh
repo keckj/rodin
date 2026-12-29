@@ -65,6 +65,14 @@ PY
       test ! -d "$Q1/runs/$batch"
       cp -a "$STORE/runs/$batch" "$Q1/runs/"
     done ;;
+  frozen)
+    cd "$Q1"
+    mkdir -p frozen
+    for path in /hoyt/keckj/splash-braking/e1/runs/N_W[1-7]-frozen-base-01; do
+      mkdir -p "frozen/${path##*/}"
+      cp "$path"/{cuts,history}.csv "frozen/${path##*/}/"
+    done
+    head -2 frozen/N_W7-frozen-base-01/{cuts,history}.csv ;;
   group) shift; cd "$Q1"; exec python3 -Bu Group.py "$@" ;;
   spread)
     cd "$Q1"

@@ -54,3 +54,9 @@ At the two finest settings the W2 and W4 mean saturated areas are 15.30 and 25.3
 
 The largest scaled residual among the ten mass and energy balances was 1.23 × 10⁻⁹ or smaller. That is a ledger check. W4’s fine body loss is 1.151 J. The projection entry is −.114 J and the transport loss +.353 J. At fixed coarse pitch and larger step, moving the boundary changes those terms from −.112 / +.335 to −.289 / +.503 J. Their cancellation leaves a much smaller change in exit speed. The negative projection term represents a water energy gain relative to wall work, so neither the separate terms nor the instantaneous water motion can be considered converged. The largest observed local water speed in this set was 4.11 times incident speed. The stable comparison excludes the earlier histories that produced unbounded values.
 
+
+## Check at equal elapsed time
+
+I reintegrated the original E1 cuts and the L1 dual loads up to the earlier endpoint, using their own step widths. At 2.23946 ms E1 has just returned in W4. The L1 bottom is still .841 R below the plane, rising at 1.255 m/s. Its braking impulse is then 18.542 against E1’s 16.589 mN s, with another 5.294 mN s accumulated before L1 returns. Thus most of the additional brake actually arrives after the E1 exit time. L1 lift at that earlier time is only 8.039 against E1’s 10.897 mN s. In W2 the corresponding L1 depth is .130 R at 1.77521 ms. It has already delivered 7.680 mN s of brake with only .097 mN s left. This split at a common time answers a different question from the decomposition of whole-interval means above. Both are comparisons of different trajectories.
+
+See [matched time and depth](l1-common.csv), [matched sector forces](l1-common-sectors.csv) and [whole-window decomposition](l1-attribution.csv).
