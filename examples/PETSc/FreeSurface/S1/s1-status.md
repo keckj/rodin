@@ -2,6 +2,10 @@
 
 The numerical campaign is complete. The [report](s1-final.md) separates frozen S3 outcomes and supplemental S5 and S6 diagnostics. For a replay follow [the procedure](s1-reproduce.md) on a fresh allocation. The job numbers and progress notes below describe the original run.
 
+The archive at `/hoyt/keckj/splash-soft/s1` holds the results at commit 3d45b4b14. Both scratch and archive had 71 attempt directories. Their full contents matched, as did all staged histories, summaries, binaries and meshes. All 701 checks in MANIFEST.sha256 passed. The archive occupies about 100 MiB. No executable from the allocation scratch was running at closeout.
+
+Released dedicated job 2135688 on kraken-f11 using oardel after verification. It disappeared from the active list, with final OAR state Error after deletion. Shared job 2135579 remained running. No campaign process or reservation needs restarting or releasing.
+
 ## Campaign log
 
 Plan 57ea3cdcf. Dedicated 2135688, kraken-f11, physical cores 96–191 in domains 4–7, 12 h. Do not release shared 2135579. From the work directory use JOB=2135688 NODE=kraken-f11 ./on.sh 'bash src/examples/PETSc/FreeSurface/S1/Run.sh ...'. Scratch /tmp/keckj-splash-soft-2135688, archive /hoyt/keckj/splash-soft/s1. Source and logs also in the branch and work directory. First shared-node sync had rsync errors, retry worked. No shared-node calculations.
