@@ -29,6 +29,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iomanip>
+#include <iostream>
 #include <limits>
 #include <numbers>
 
@@ -111,7 +112,7 @@ namespace FreeSurface
     // Applying a varying displacement envelope can pinch a tetrahedron
     // where the wake has a steep free surface. Correct the signed volumes
     // inside the outgoing layer only. Do not move a vertex near steel.
-    static void outlet(Basin& pool, const Points& reference, Real centre, Real buffer)
+    static Real outlet(Basin& pool, const Points& reference, Real centre, Real buffer)
     {
       constexpr Index passes = 64;
       constexpr Real fraction = 0.05; // Minimum target relative to the still mesh.
@@ -156,11 +157,7 @@ namespace FreeSurface
         if (!changed)
           break;
       }
-      if (shift > 0)
-      {
-        std::ofstream("outlet.csv", std::ios::app)
-          << pool.interval << ',' << shift << '\n';
-      }
+      return shift;
     }
 
     /**
@@ -170,49 +167,89 @@ namespace FreeSurface
      * Append a column of still water. Account for exported water separately.
      * Set RODIN_WINDOW_SNAPSHOT to record geometry when a shift fails.
      */
-    static Real translate(Basin& pool, const Points& reference, Index stride,
-      Real centre, bool repair, Real buffer)
+    static Optional<Real> translate(Basin& pool, const Points& reference, Index stride,
+      const Vec& position, bool repair, Real width)
     {
       if (pool.fits || reference.size() != pool.x.size())
         Alert::Exception() << "Window lost column connectivity." << Alert::Raise;
       const bool capture = std::getenv("RODIN_WINDOW_SNAPSHOT") != nullptr;
-      const Points incoming = capture ? pool.x : Points{};
-      Real nearest = pool.high.x();
-      for (Index i = 0; i < reference.size(); ++i)
-      {
-        const Vec& q = reference[i];
-        if (q.x() == pool.high.x())
+      const Points incoming = pool.x;
+      const Field velocity = pool.velocity;
+      const Real centre = position.x();
+      const auto obstacle = pool.obstacle;
+      pool.obstacle = position - pool.h * Vec::UnitX();
+      // The reference grid, not a possibly displaced coordinate, identifies
+      // each wall. Reject a free vertex crossing onto a wall as well.
+      const auto valid = [&]() {
+        for (Index i = 0; i < reference.size(); ++i)
         {
-          pool.x[i] = q;
-          pool.velocity.col(i).setZero();
-          continue;
+          for (Index k = 0; k < 3; ++k)
+          {
+            const Real q = reference[i][k], x = pool.x[i][k];
+            if (q == pool.low[k] || (k != 2 && q == pool.high[k]))
+            {
+              if (x != q)
+                return false;
+            }
+            else if (!(x > pool.low[k] && (k == 2 || x < pool.high[k])))
+              return false;
+          }
         }
-        const Index j = i + stride;
-        const Real d = q.x() - pool.low.x();
-        const auto envelope = [&](Real s) {
-          const Real z = std::min(buffer, s) / buffer;
-          return z * z * (3 - 2 * z);
-        };
-        const Real fraction = std::min(buffer, d) / std::min(buffer, d + pool.h);
-        const Real weight =
-          pool.columns ? envelope(d) / envelope(d + pool.h) : fraction * fraction;
-        if (weight < 1)
-          nearest = std::min(nearest, centre - pool.x[j].x());
-        pool.x[i] = q + weight * (pool.x[j] - reference[j]);
-        pool.velocity.col(i) = weight * pool.velocity.col(j);
-      }
-      const Points tapered = capture ? pool.x : Points{};
-      try
+        for (const auto& t : pool.wet)
+        {
+          if (!(edges(pool.x, t).determinant() > 0))
+            return false;
+        }
+        return pool.crossings().empty() &&
+          pool.check(incoming, Basin::Gap::Measure) <= gapTolerance * pool.h;
+      };
+      // Each retry keeps an additional column at full displacement and
+      // velocity. The final candidate damps only the new rear wall.
+      for (Real buffer = width;; buffer = std::max(pool.h, buffer - pool.h))
       {
-        if (repair)
-          outlet(pool, reference, centre - pool.h, buffer);
-        pool.measure();
-        if (!pool.crossings().empty())
-          Alert::Exception() << "Window surface intersection." << Alert::Raise;
-      }
-      catch (...)
-      {
-        if (capture)
+        Real nearest = pool.high.x();
+        for (Index i = 0; i < reference.size(); ++i)
+        {
+          const Vec& q = reference[i];
+          if (q.x() == pool.high.x())
+          {
+            pool.x[i] = q;
+            pool.velocity.col(i).setZero();
+            continue;
+          }
+          const Index j = i + stride;
+          const Real d = q.x() - pool.low.x();
+          const auto envelope = [&](Real s) {
+            const Real z = std::min(buffer, s) / buffer;
+            return z * z * (3 - 2 * z);
+          };
+          const Real fraction = std::min(buffer, d) / std::min(buffer, d + pool.h);
+          const Real weight =
+            pool.columns ? envelope(d) / envelope(d + pool.h) : fraction * fraction;
+          if (weight < 1)
+            nearest = std::min(nearest, centre - incoming[j].x());
+          pool.x[i] = q + weight * (incoming[j] - reference[j]);
+          pool.velocity.col(i) = weight * velocity.col(j);
+        }
+        const Points tapered = capture && buffer == width ? pool.x : Points{};
+        const Real shift = repair ? outlet(pool, reference, centre - pool.h, buffer) : 0;
+        if (valid())
+        {
+          pool.obstacle = obstacle;
+          pool.measure();
+          if (shift > 0)
+          {
+            std::ofstream("outlet.csv", std::ios::app)
+              << pool.interval << ',' << shift << '\n';
+          }
+          if (buffer < width)
+          {
+            std::ofstream("retry.csv", std::ios::app)
+              << pool.interval << ',' << buffer << ',' << pool.minimum << '\n';
+          }
+          return nearest;
+        }
+        if (capture && buffer == width)
         {
           std::ofstream metadata("window-failure.txt");
           metadata << std::setprecision(std::numeric_limits<Real>::max_digits10)
@@ -245,12 +282,82 @@ namespace FreeSurface
           for (const auto& face : pool.surface)
             faces << face[0] << ',' << face[1] << ',' << face[2] << '\n';
         }
-        throw;
+        if (buffer <= pool.h)
+          break;
       }
-      return nearest;
+      // A valid translation need not exist. Keep the entire old basin,
+      // including its mass, and retry after the next physical step.
+      pool.obstacle = obstacle;
+      pool.x = incoming;
+      pool.velocity = velocity;
+      std::ofstream("retry.csv", std::ios::app)
+        << pool.interval << ",deferred," << pool.minimum << '\n';
+      return {};
     }
 
     public:
+      /// Replay the archived W7 column shift with synthetic slip velocities.
+      static void replayWindow()
+      {
+        // The archive stores coordinates and topology but no velocity.
+        // Use the same grading as E2 and verify connectivity independently.
+        constexpr Real side = 3, floor = 4.5, layer = 0.75;
+        Real h, buffer;
+        Vec centre = Vec::Zero();
+        Index stride, interval;
+        if (!(std::cin >> h >> stride >> interval >> centre.x() >> centre.z() >> buffer))
+          Alert::Exception() << "Missing shift data." << Alert::Raise;
+        Basin pool(h, Vec(-side, 0, -floor), Vec(side, side, side), 0, false, side, h,
+          layer);
+        const Points reference = pool.x;
+        pool.columns = &reference;
+        pool.interval = interval;
+        for (Index i = 0; i < reference.size(); ++i)
+        {
+          for (Index k = 0; k < 3; ++k)
+          {
+            Real q;
+            if (!(std::cin >> q) || q != reference[i][k])
+              Alert::Exception() << "Reference grid mismatch." << Alert::Raise;
+          }
+          for (Index k = 0; k < 3; ++k)
+          {
+            if (!(std::cin >> pool.x[i][k] >> pool.velocity(k, i)))
+              Alert::Exception() << "Missing nodal data." << Alert::Raise;
+          }
+        }
+        const auto verify = [](const auto& elements) {
+          for (const auto& t : elements)
+          {
+            for (Index i : t)
+            {
+              Index j;
+              if (!(std::cin >> j) || i != j)
+                Alert::Exception() << "Connectivity mismatch." << Alert::Raise;
+            }
+          }
+        };
+        verify(pool.wet);
+        verify(pool.surface);
+        pool.measure();
+        if (!pool.crossings().empty())
+          Alert::Exception() << "Invalid incoming surface." << Alert::Raise;
+        const Real initial = pool.mass.sum();
+        const Vec momentum = pool.velocity * pool.mass;
+        const auto gap = translate(pool, reference, stride, centre, true, buffer);
+        if (!gap)
+          Alert::Exception() << "Replay did not advance." << Alert::Raise;
+        const Vec change = (kg * wave / mass) * (pool.velocity * pool.mass - momentum);
+        std::cout << std::setprecision(std::numeric_limits<Real>::max_digits10)
+                  << (kg / mass) * (pool.mass.sum() - initial) << ' ' << change.x()
+                  << ' ' << change.z() << '\n';
+        for (Index i = 0; i < reference.size(); ++i)
+        {
+          std::cout << pool.x[i].transpose() << ' ' << pool.velocity.col(i).transpose()
+                    << '\n';
+        }
+      }
+
       static void run(Real speed, Real angle, Real h, Real hz, Real layer, Real length,
         Real width, Real us, Real end, Real spin, Real friction, StringView mode,
         StringView diagnostic, std::istream* motion)
@@ -432,14 +539,19 @@ namespace FreeSurface
           {
             const Real beforeMass = pool.mass.sum();
             const Vec momentum = pool.velocity * pool.mass;
-            const Real nearest =
-              translate(pool, reference, stride, X.x(), mode != "window", buffer);
-            X.x() -= h;
-            origin += h;
-            const Vec change = unit * (pool.velocity * pool.mass - momentum);
-            shifts << k << ',' << origin << ','
-                   << kg * (pool.mass.sum() - beforeMass) / mass << ',' << change.x()
-                   << ',' << change.z() << ',' << nearest << '\n';
+            const auto nearest =
+              translate(pool, reference, stride, X, mode != "window", buffer);
+            if (nearest)
+            {
+              X.x() -= h;
+              origin += h;
+              const Vec change = unit * (pool.velocity * pool.mass - momentum);
+              shifts << k << ',' << origin << ','
+                     << kg * (pool.mass.sum() - beforeMass) / mass << ',' << change.x()
+                     << ',' << change.z() << ',' << *nearest << '\n';
+            }
+            else if (X.x() + 1 + h >= pool.high.x())
+              Alert::Exception() << "Window exhausted forward clearance." << Alert::Raise;
           }
           Field velocity(3, 1);
           velocity.col(0) = U;
@@ -481,6 +593,11 @@ int main(int argc, char** argv)
   using namespace Rodin;
   try
   {
+    if (argc == 2 && StringView(argv[1]) == "--window-replay")
+    {
+      FreeSurface::Steel::replayWindow();
+      return EXIT_SUCCESS;
+    }
     const bool replay = argc == 15 && StringView(argv[12]) == "replay";
     if (argc != 12 && !replay &&
       !((argc == 13 || argc == 14) &&
