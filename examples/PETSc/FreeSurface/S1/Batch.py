@@ -49,6 +49,10 @@ elif stage == "rigid":
                 entry(label,exe,"shot",.0035,58.41,2.60,.001397,h,.05*58.41/.0035,h/4)
 elif stage == "balance":
     entry("balance",program,"balance",.0262,10,90,0,.1,.4,.01)
+elif stage == "stress":
+    for h in (.125,.1):
+        for dt in (50,25):
+            entry(f"vertical-{h}-{dt}",program,"balance",.0262,10,90,0,h,1.2,dt*1.e-6*10/.0262)
 elif stage == "shots":
     for tag in (cases or ["V2","A","B"]):
         u,a = {"V2":(21.32,31.91),"A":(16.35,15.6),"B":(13.2,24.2)}[tag]

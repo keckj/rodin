@@ -164,6 +164,18 @@ namespace Entry
     /// @returns True if the trial has converged. Otherwise supply new trial data.
     virtual bool update() = 0;
 
+    /// @returns True for an instantaneous material velocity constraint after transport.
+    virtual bool split() const = 0;
+
+    /**
+     * @param nodes Water supports with the initial attached set.
+     * @param pressure Pressure impulses.
+     * @param tension Allowable tensile impulse per unit area.
+     * @param v Centre velocity before and after the film projection.
+     */
+    virtual void film(std::vector<Node>& nodes, const std::vector<Real>& pressure,
+      Real tension, Vec& v) = 0;
+
     /**
      * @param header Write column names if true, accepted values otherwise.
      * @param out CSV history.
@@ -730,6 +742,17 @@ namespace Entry
               if (-normal.z() < std::sqrt(.5))
                 steep += m_pressure[i] * area;
             }
+            if (body && body->split() && !body->update())
+            {
+              m_nodes = saved;
+              v = before;
+              exportFlow = oldExport;
+              total = oldTotal;
+              work = oldWork;
+              mixing = oldMixing;
+              pressureWork = oldPressure;
+              continue;
+            }
             reaction.y() = 0;
             total += reaction;
             work -= reaction.dot((v + before) / 2);
@@ -909,51 +932,60 @@ namespace Entry
                   a.film = false;
                 a.spread = false;
               }
-              for (Index iteration = 0; iteration < iterations; ++iteration)
+              if (body && body->split())
               {
-                Vec next = initialV;
+                body->film(m_nodes, m_pressure, m_dt * m_cavitation, v);
                 for (Index i : m_skin)
+                  m_nodes[m_rows[i].adjacent[5]].impulse.setZero();
+              }
+              else
+              {
+                for (Index iteration = 0; iteration < iterations; ++iteration)
                 {
-                  auto& a = m_nodes[i];
-                  a.impulse.setZero();
-                  if (!a.film)
-                    continue;
-                  Vec n = a.wall.normalized();
-                  if (a.mirror)
-                    n.y() = 0;
-                  auto& b = m_nodes[m_rows[i].adjacent[5]];
-                  b.impulse.setZero();
-                  Vec relative = guess - a.u;
-                  if (body)
-                    relative += body->speed[i];
-                  const Real impulse = a.water * relative.dot(n) / n.squaredNorm();
-                  // In the extended sheet model a mixed support just
-                  // outside the wall can move with the attached layer.
-                  const Real fill = b.water / b.volume;
-                  const bool sheet = m_scheme == 34 ||
-                    (m_scheme == 33 && a.water >= (1 - phaseTolerance) * a.volume);
-                  Real outer = 0;
-                  if (sheet && fill > phaseTolerance && fill < 1 - phaseTolerance)
-                    outer = b.water * (guess - b.u).dot(n) / n.squaredNorm();
-                  const Real tension = m_scheme == 29 ? 0 : m_dt * m_cavitation;
-                  if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm())
+                  Vec next = initialV;
+                  for (Index i : m_skin)
                   {
-                    a.film = false;
-                    continue;
+                    auto& a = m_nodes[i];
+                    a.impulse.setZero();
+                    if (!a.film)
+                      continue;
+                    Vec n = a.wall.normalized();
+                    if (a.mirror)
+                      n.y() = 0;
+                    auto& b = m_nodes[m_rows[i].adjacent[5]];
+                    b.impulse.setZero();
+                    Vec relative = guess - a.u;
+                    if (body)
+                      relative += body->speed[i];
+                    const Real impulse = a.water * relative.dot(n) / n.squaredNorm();
+                    // In the extended sheet model a mixed support just
+                    // outside the wall can move with the attached layer.
+                    const Real fill = b.water / b.volume;
+                    const bool sheet = m_scheme == 34 ||
+                      (m_scheme == 33 && a.water >= (1 - phaseTolerance) * a.volume);
+                    Real outer = 0;
+                    if (sheet && fill > phaseTolerance && fill < 1 - phaseTolerance)
+                      outer = b.water * (guess - b.u).dot(n) / n.squaredNorm();
+                    const Real tension = m_scheme == 29 ? 0 : m_dt * m_cavitation;
+                    if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm())
+                    {
+                      a.film = false;
+                      continue;
+                    }
+                    a.impulse = impulse * n;
+                    b.impulse = outer * n;
+                    next -= m_inverse * (a.impulse + b.impulse);
                   }
-                  a.impulse = impulse * n;
-                  b.impulse = outer * n;
-                  next -= m_inverse * (a.impulse + b.impulse);
+                  next.y() = 0;
+                  if ((next - guess).norm() < tolerance)
+                  {
+                    v = next;
+                    break;
+                  }
+                  guess = next;
+                  if (iteration + 1 == iterations)
+                    Alert::Exception() << "Film recoil failed." << Alert::Raise;
                 }
-                next.y() = 0;
-                if ((next - guess).norm() < tolerance)
-                {
-                  v = next;
-                  break;
-                }
-                guess = next;
-                if (iteration + 1 == iterations)
-                  Alert::Exception() << "Film recoil failed." << Alert::Raise;
               }
               total -= reaction;
               work += reaction.dot((initialV + before) / 2);
@@ -995,7 +1027,12 @@ namespace Entry
               work -= reaction.dot((v + before) / 2);
               total += reaction;
             }
-            if (body && !body->update())
+            if (body && std::getenv("S1_TRACE"))
+            {
+              std::cerr << "pressure_area " << loaded << " film_area " << filmArea
+                        << " filmZ " << filmLift << " Iz " << reaction.z() << std::endl;
+            }
+            if (body && !body->split() && !body->update())
             {
               m_nodes = saved;
               v = before;

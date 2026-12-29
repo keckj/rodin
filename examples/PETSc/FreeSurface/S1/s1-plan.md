@@ -43,3 +43,15 @@ All allowances below are engineering choices. A failed implementation check requ
 Follow E1's scoring. Divide outgoing horizontal and upward speeds by incoming horizontal and downward speeds. Use the specified 31.91° for V2 in place of E1's rounded 31.9°. Fit 25 evenly spaced centre positions 16–28 ms after ballistic tangency. For A use departure, for B the span from start of first loaded step through last loaded step before departure. Require 2 ms unloaded, rising and bottom above the still plane in the gap. A load means nonzero pressure or film impulse on the wall. Also report time to 99% of absolute impulse and missing endpoints. Compare the full spread, without choosing a favourable mesh. The optical and timing estimates are from [Belden et al.](https://www.nature.com/articles/ncomms10551) and [supplement p. 18](https://pmc-oa-opendata.s3.amazonaws.com/PMC4743002.1/ncomms10551-s1.pdf#page=18), as transcribed by E1/R1.
 
 Run under on.sh on the assigned Kraken node with /tmp staging and physical cores grouped and memory bound by allowed domain. Archive under /hoyt/keckj/splash-soft/s1. Only release the dedicated allocation.
+
+## Split after the first balance failure
+
+The M1/T1 trial log shows the attached area switching between .004991 and .024848 R² per half. Changing that constraint changes the impulse passed back to the same interval's filling test. After 60 iterations the velocity mismatch is still .04931 U. Keep this failure. For the nonlinear solid separate pressure and film in the same order used for translation by L1. Converge pressure and mean deformation velocity first, transport, then solve the attached film velocity constraint and the volume-constrained instantaneous material response together at fixed position. For unit normals, water masses D, normal trace T and constrained inverse mass H, solve
+
+    (D⁻¹ + T H Tᵀ) j = T v − u_n
+
+including translation. Drop any support needing tension beyond L1's bound and solve again. Use a mass-scaled conjugate gradient residual ≤1e−10 with unit floor. Count the equal and opposite impulses, work at the arithmetic mean velocity, capacity and conservation as before. The stiff small-strain check retains its backward Euler treatment of the joint load. Keep the same gates and all soft inputs. No soft shot used.
+
+## Work check before the matrix
+
+T2 now reaches .4 R/U and passes the ledger allowance. Its material imbalance 3.02e−7 merits an independent check. Ball enforces zero volume change over the midpoint step. Its endpoint velocity need not be tangent to the new volume constraints. Measure the signed work of the constraint impulse −Bλ against the mean material velocity at film attachment, retaining the pressure work separately. Repeat at identical settings and test vertical 10 m/s through 1.2 R/U at all four proposed water settings. This diagnostic changes no forces. Keep the 1e−6 limit after accounting for the multiplier.

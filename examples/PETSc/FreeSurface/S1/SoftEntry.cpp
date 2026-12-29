@@ -40,7 +40,7 @@ namespace Entry
     std::vector<Tensor> m_reference, m_inverse;
     std::vector<Real> m_radii;
     Field m_guess, m_previous, m_last, m_residuals, m_updates;
-    Real m_dt, m_change, m_absolute, m_minimum;
+    Real m_dt, m_change, m_absolute, m_minimum, m_filmResidual;
     Index m_iterations;
 
     /// @param x Positions relative to the translating centre.
@@ -141,6 +141,7 @@ namespace Entry
       {
         m_dt = dt;
         m_iterations = 0;
+        m_filmResidual = 0;
         m_shell->metrics(nodes, rows, edges, ports);
         prepare(m_ball.x);
         for (Index i = 0; i < m_samples.size(); ++i)
@@ -172,6 +173,11 @@ namespace Entry
         const Field residual = (m_ball.y - m_ball.x) / m_dt - m_guess;
         m_change = residual.cwiseAbs().maxCoeff();
         ++m_iterations;
+        if (std::getenv("S1_TRACE"))
+        {
+          std::cerr << "residual " << m_change << " guess " << m_guess.row(2).maxCoeff()
+                    << std::endl;
+        }
         constexpr Real tolerance = 1.e-6; // Fraction of launch speed.
         constexpr Index limit = 60; // Stop rather than accept a loose iteration.
         if (m_change <= tolerance)
@@ -203,16 +209,136 @@ namespace Entry
         return false;
       }
 
+      /// @copydoc Boundary::split
+      bool split() const override
+      {
+        return m_ball.nonlinear();
+      }
+
+      /// @copydoc Boundary::film
+      void film(std::vector<Node>& nodes, const std::vector<Real>& pressure, Real tension,
+        Vec& v) override
+      {
+        const Index count = impulse.size();
+        bool active = false;
+        std::vector<Vec> normals(count);
+        for (Index i = 0; i < count; ++i)
+        {
+          auto& a = nodes[i];
+          a.impulse.setZero();
+          active |= a.film;
+          normals[i] = a.wall;
+          if (a.mirror)
+            normals[i].y() = 0;
+          normals[i].normalize();
+        }
+        if (!active)
+          return;
+        m_ball.project();
+        const Real inverse = 1 / m_ball.mass.sum();
+        Field force(3, m_ball.x.cols());
+        Vec mean;
+        const auto trace = [&](Index i, const Field& change, const Vec& centre) {
+          Vec delta = centre;
+          const auto& sample = m_samples[i];
+          for (Index j = 0; j < 3; ++j)
+            delta += sample.weights[j] * change.col(m_ball.faces[sample.face][j]);
+          return normals[i].dot(delta);
+        };
+        // Apply T^t to the mass-scaled film impulse. Translation is a
+        // separate degree of freedom on the entire mirrored domain.
+        const auto distribute = [&](const Vector& p) {
+          force.setZero();
+          mean.setZero();
+          for (Index i = 0; i < count; ++i)
+          {
+            if (!nodes[i].film)
+              continue;
+            const Vec load = normals[i] * (std::sqrt(nodes[i].water) * p[i]);
+            mean += load;
+            const auto& sample = m_samples[i];
+            for (Index j = 0; j < 3; ++j)
+              force.col(m_ball.faces[sample.face][j]) += sample.weights[j] * load;
+          }
+          mean.y() = 0;
+          mean *= inverse;
+          for (Index d : {0, 2})
+          {
+            force.row(d) -= (force.row(d).sum() * inverse) * m_ball.mass.transpose();
+          }
+        };
+        // Removing tensile failures decreases the active set on every retry.
+        for (;;)
+        {
+          Vector r = Vector::Zero(count), sol = r;
+          for (Index i = 0; i < count; ++i)
+          {
+            if (nodes[i].film)
+            {
+              r[i] = std::sqrt(nodes[i].water) *
+                (trace(i, m_ball.v, v) - normals[i].dot(nodes[i].u));
+            }
+          }
+          constexpr Real tolerance = 1.e-10;
+          const Real scale = std::max(Real(1), r.norm());
+          Vector p = r;
+          Index iteration = 0;
+          while (r.norm() > tolerance * scale)
+          {
+            if (++iteration > count)
+              Alert::Exception() << "Film solve exceeded dimension." << Alert::Raise;
+            distribute(p);
+            const Field change = m_ball.response(force);
+            Vector q = p;
+            for (Index i = 0; i < count; ++i)
+            {
+              if (nodes[i].film)
+                q[i] += std::sqrt(nodes[i].water) * trace(i, change, mean);
+            }
+            const Real old = r.squaredNorm(), alpha = old / p.dot(q);
+            sol += alpha * p;
+            r -= alpha * q;
+            p = r + (r.squaredNorm() / old) * p;
+            if (!(alpha > 0 && r.allFinite()))
+              Alert::Exception() << "Invalid film search direction." << Alert::Raise;
+          }
+          m_filmResidual = std::max(m_filmResidual, r.norm() / scale);
+          bool released = false;
+          for (Index i = 0; i < count; ++i)
+          {
+            auto& a = nodes[i];
+            const Real value = std::sqrt(a.water) * sol[i];
+            if (a.film && value < -(tension + pressure[i]) * a.wall.norm())
+            {
+              a.film = false;
+              released = true;
+            }
+          }
+          if (released)
+            continue;
+          distribute(sol);
+          m_ball.kick(-force);
+          v -= mean;
+          m_absolute = 0;
+          for (Index i = 0; i < count; ++i)
+          {
+            nodes[i].impulse = normals[i] * (std::sqrt(nodes[i].water) * sol[i]);
+            m_absolute += (impulse[i] - nodes[i].impulse).norm();
+          }
+          return;
+        }
+      }
+
       /// @copydoc Boundary::record
       void record(bool header, std::ostream& out) const override
       {
         m_ball.record(header, out);
         if (header)
-          out << ",fsi,residual,normal,minCapacity";
+          out << ",fsi,residual,normal,minCapacity,filmResidual";
         else
         {
           out << ',' << m_iterations << ',' << m_change << ',' << 2 * m_absolute << ','
-              << m_minimum;
+              << m_minimum << ',' << m_filmResidual;
         }
       }
   };

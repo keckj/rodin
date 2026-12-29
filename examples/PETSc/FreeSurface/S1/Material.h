@@ -25,7 +25,7 @@ namespace FreeSurface
     std::unique_ptr<Solver> m_solver;
     Real m_speed, m_scale;
     bool m_stiff;
-    Real m_loss, m_stored, m_kinetic, m_work, m_jmin, m_momentum;
+    Real m_constraint, m_loss, m_stored, m_kinetic, m_work, m_jmin, m_momentum;
     Index m_bisections;
 
     /// @param step Water time interval, in R/U.
@@ -46,6 +46,24 @@ namespace FreeSurface
 
       /// @param impulse Accepted nodal impulse. @param dt Water interval.
       void accept(const Field& impulse, Real dt);
+
+      /// @returns True for the nonlinear material.
+      bool nonlinear() const
+      {
+        return !m_stiff;
+      }
+
+      /// Form the tangent volume constraints for a velocity impulse at x.
+      void project();
+
+      /**
+       * @param constraintWork Optional accumulator for the multiplier work.
+       * @returns Constrained velocity jump for relative @p impulse.
+       */
+      Field response(const Field& impulse, Real* constraintWork = nullptr) const;
+
+      /// @param impulse Relative material load at the film projection.
+      void kick(const Field& impulse);
 
       /// @param header Write column names. @param out CSV history.
       void record(bool header, std::ostream& out) const;

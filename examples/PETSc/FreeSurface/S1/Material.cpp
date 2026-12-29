@@ -27,6 +27,7 @@ namespace FreeSurface
       m_speed(speed),
       m_scale(density / (1000 * speed * speed)),
       m_stiff(stiff),
+      m_constraint(0),
       m_loss(0),
       m_stored(0),
       m_kinetic(0),
@@ -202,19 +203,78 @@ namespace FreeSurface
     v = u;
   }
 
+  void Material::project()
+  {
+    auto& ball = *m_solver->ball;
+    auto& B = ball.m_B;
+    for (auto& b : B)
+      std::fill_n(b.valuePtr(), b.nonZeros(), 0.);
+    for (const auto& cell : ball.m_cells)
+    {
+      const Tensor C = cof(cell.deformation(x));
+      for (Index i = 0; i < cell.nodes.size(); ++i)
+      {
+        const Vec b = cell.volume * C * cell.gradient.col(i);
+        for (Index j = 0; j < 3; ++j)
+          B[j].valuePtr()[cell.entries[i]] += b[j];
+      }
+    }
+    Sparse S(ball.m_volume.size(), ball.m_volume.size());
+    for (Index j = 0; j < 3; ++j)
+      S += Sparse(B[j].transpose() * (ball.m_inverse[j].asDiagonal() * B[j]));
+    m_solver->inverse.compute(S);
+    if (m_solver->inverse.info() != Eigen::Success)
+      Alert::Exception() << "Film volume constraints are singular." << Alert::Raise;
+  }
+
+  Field Material::response(const Field& impulse, Real* constraintWork) const
+  {
+    const auto& ball = *m_solver->ball;
+    Vector rhs = Vector::Zero(ball.m_volume.size());
+    Field jump = impulse;
+    for (Index d = 0; d < 3; ++d)
+    {
+      jump.row(d).array() *= ball.m_inverse[d].transpose().array();
+      rhs += ball.m_B[d].transpose() * jump.row(d).transpose();
+    }
+    const Vector pressure = m_solver->inverse.solve(rhs);
+    for (Index d = 0; d < 3; ++d)
+    {
+      const Vector force = ball.m_B[d] * pressure;
+      jump.row(d).array() -= (ball.m_inverse[d].array() * force.array()).transpose();
+      // The midpoint scheme enforces a volume secant. Its endpoint
+      // velocity can have a component along the instantaneous constraint.
+      if (constraintWork)
+      {
+        *constraintWork -=
+          force.dot(v.row(d).transpose() + (500 / density) * jump.row(d).transpose());
+      }
+    }
+    return jump * (1000 / density);
+  }
+
+  void Material::kick(const Field& impulse)
+  {
+    const Field jump = response(impulse, &m_constraint);
+    m_work += impulse.cwiseProduct(v + jump / 2).sum();
+    v += jump;
+    m_kinetic = v.colwise().squaredNorm().dot(mass) / 2;
+    m_momentum = std::hypot(v.row(0).dot(mass), v.row(2).dot(mass));
+  }
+
   void Material::record(bool header, std::ostream& out) const
   {
     if (header)
     {
       out << ",bodyMass,low,compression,maxDisp,minJ,solidK,stored,solidLoss,shapeWork,"
-             "shapeDE,shapeDP,bisections";
+             "shapeDE,shapeDP,bisections,constraintWork";
       return;
     }
     out << ',' << 2 * mass.sum() << ',' << x.row(2).minCoeff() << ','
         << 1 - (x.row(2).maxCoeff() - x.row(2).minCoeff()) / 2 << ','
         << (x - reference).colwise().norm().maxCoeff() << ',' << m_jmin << ','
         << 2 * m_kinetic << ',' << 2 * m_stored << ',' << 2 * m_loss << ',' << 2 * m_work
-        << ',' << 2 * (m_kinetic + m_stored + m_loss - m_work) << ',' << 2 * m_momentum
-        << ',' << m_bisections;
+        << ',' << 2 * (m_kinetic + m_stored + m_loss - m_work - m_constraint) << ','
+        << 2 * m_momentum << ',' << m_bisections << ',' << 2 * m_constraint;
   }
 }
