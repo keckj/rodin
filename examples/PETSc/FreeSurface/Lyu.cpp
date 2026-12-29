@@ -17,6 +17,9 @@
  * Use layers to relax interior drift on the same time scale. Use walls
  * for that case with zero velocity on the outer side and bottom.
  * The driven mode prescribes constant velocity on the layers mesh.
+ * The reference mode uses the dimensionless groups of a 22.23 mm radius
+ * sphere at the given speed. Lengths and times in the files and arguments
+ * retain the 3.5 mm model scale. It also writes geometric contact normals.
  * Plunge allows one full frame of descent after the top crosses
  * still water. Use drivenDeep to check its increased floor clearance
  * and through to continue past that immersion event.
@@ -365,12 +368,15 @@ namespace FreeSurface
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
         Vec X(0, 0, 1), U = speed / wave * Vec(std::cos(radians), 0, -std::sin(radians));
+        const bool benchmark = mode == "reference";
+        if (benchmark && angle == 90)
+          U.x() = 0;
         const Vec initial = U;
         Real omega = spin * speed / wave;
         const Real unit = kg * wave / mass;
         const bool tall = mode == "tall" || mode == "drivenTall";
-        const bool driven =
-          mode == "driven" || mode == "drivenDeep" || mode == "drivenTall" || motion;
+        const bool driven = mode == "driven" || mode == "drivenDeep" ||
+          mode == "drivenTall" || motion || benchmark;
         Vec prescribed = initial;
         const Real acceleration = driven ? 0 : gravity;
         if (driven && (friction != 0 || spin != 0))
@@ -378,12 +384,25 @@ namespace FreeSurface
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
         const bool plunge = mode == "plunge" || mode == "drivenDeep";
-        const bool deep = plunge || mode == "through" || tall;
+        const bool deep = plunge || mode == "through" || tall || benchmark;
         const Real limit = deep ? std::max(width, Real(4.5)) : width;
         const Real floor = tall ? 2 * limit : limit;
         Basin pool(h, Vec(-side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
+        std::ofstream contacts;
+        if (benchmark)
+        {
+          // At fixed speed and density, gR, mu/R and sigma/R determine
+          // Froude, Reynolds and Weber numbers in the water equation.
+          constexpr Real noseRadius = 0.02223; // Antolik et al., Fig. 3(b), m.
+          constexpr Real ratio = noseRadius / radius;
+          pool.g *= ratio;
+          pool.waterViscosity /= ratio;
+          pool.surfaceTension /= ratio;
+          contacts.open("touch.csv");
+          contacts << "step,nx,ny,nz\n" << std::setprecision(16);
+        }
         const Points reference = window ? pool.x : Points{};
         if (mode == "ale" || mode == "layers" || mode == "walls" || driven || deep)
         {
@@ -576,6 +595,18 @@ namespace FreeSurface
           normal += loads.sum();
           U = velocity.col(0);
           X += dt * U;
+          if (benchmark)
+          {
+            // Gap::Touch uses the final triangles. Swept impulse normals
+            // in cuts.csv can belong to an earlier instant in the step.
+            pool.trace.clear();
+            pool.check(pool.x, Basin::Gap::Touch);
+            for (const auto& cut : pool.trace)
+            {
+              contacts << k + 1 << ',' << cut.normal.x() << ',' << cut.normal.y()
+                       << ',' << cut.normal.z() << '\n';
+            }
+          }
           if (friction > 0)
           {
             const Vec change = shearStep(pool, before, loads, friction, U, omega);
@@ -606,12 +637,13 @@ int main(int argc, char** argv)
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
           StringView(argv[12]) == "plunge" || StringView(argv[12]) == "through" ||
           StringView(argv[12]) == "tall" || StringView(argv[12]) == "drivenTall" ||
+          StringView(argv[12]) == "reference" ||
           StringView(argv[12]) == "drivenDeep" || StringView(argv[12]) == "driven")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
                             "ratio "
                             "[dense|window|ale|guard|layers|walls|plunge|through|driven|"
-                            "drivenDeep|tall|drivenTall|replay] "
+                            "drivenDeep|tall|drivenTall|reference|replay] "
                             "[diagnostic] [path]."
                          << Alert::Raise;
     }
@@ -622,7 +654,8 @@ int main(int argc, char** argv)
       if (!std::isfinite(a[i]) || (i < 9 && a[i] <= 0))
         Alert::Exception() << "Invalid steel input." << Alert::Raise;
     }
-    if (a[1] >= 90 || a[5] <= 1 || a[6] <= 2 || a[10] < 0)
+    if (a[1] > 90 || (a[1] == 90 && (argc < 13 || StringView(argv[12]) != "reference")) ||
+      a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
     std::ifstream motion;
     if (replay)
