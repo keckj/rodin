@@ -45,6 +45,21 @@ elif stage=="release":
         for h,dt in [(.125,.01),(.0625,.005)]:
             for tag,end in [("withdraw",2),("brake",2.6)]:
                 entry(tag,tag,law,"both","dual",h,dt,end)
+elif stage=="basic":
+    entry("still","still","off","both","dual",.12,.01,1,r=.0035,u=1)
+    entry("tangent","tangent","off","both","dual",.1,.01,2,r=.0035,u=58.41,a=0)
+elif stage=="references":
+    for law in cases:
+        for h,n in [(1/30,80),(.025,40),(.025,80)]:
+            end=10.5e-6*math.sqrt(1000)/.0035
+            entry("early","early",law,"both","dual",h,end/n,end,r=.0035,u=math.sqrt(1000),a=math.degrees(math.atan(1/3)),outer=3)
+        for u in (4,6):
+            for h,n,L in [(1/15,400,8),(.05,200,8),(.05,400,8),(.05,400,4),(.04,100,4)]:
+                entry("drop"+str(u),"drop",law,"both","dual",h,1/n,1,r=.02223,u=u,m=.578,outer=L)
+elif stage=="steel":
+    for law in cases:
+        for tag,u,a in [("W2",58.41,2.60),("W4",56.69,4.53)]:
+            entry(tag,"shot",law,"both","dual",.04,.01,.05*u/.0035,r=.0035,u=u,a=a,m=.001397)
 else:
     raise ValueError(stage)
 
@@ -99,6 +114,9 @@ while workers:
                 pass
             continue
         del workers[proc]
+        for lock in locks:
+            if lock.name.endswith(f"slot-{cpu}"):
+                lock.close()
         status = folder/"trace.status"
         result = status.read_text().strip() if status.exists() else ""
         code = proc.returncode

@@ -52,6 +52,8 @@ PY
     cp build/$P/PowerEntry "$2"
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;
+  stage) hostname; grep allowed_list /proc/self/status; cp "$STORE/$2" "$Q1/"; cd "$Q1"; ./placement.py python3 -c 'from placement import slots; print(slots())' ;;
+  import) cp -r "$STORE/runs/$2" "$Q1/runs/" ;;
   batch) shift; cd "$Q1"; exec python3 -Bu Batch.py "$@" ;;
   reduce) shift; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$@" | tee "$STORE/logs/reduce-$1" ;;
   *) cd "$Q1"; exec ./placement.py "$@" ;;

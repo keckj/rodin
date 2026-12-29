@@ -91,6 +91,187 @@ namespace Entry
     }
 
     Real elevation;
+    std::vector<Row> auxiliary;
+    std::vector<Real> potential, leftBound, rightBound, portBound;
+    std::vector<Vec> old, kick;
+
+    /// Bound the kinetic mobility by a diagonal form on oriented jumps.
+    void bound(const Water& s)
+    {
+      struct Stencil
+      {
+        std::array<Vec, 6> area;
+        Index count = 0;
+      };
+      std::vector<Stencil> stencil(s.m_nodes.size());
+      auto add = [&](Index i, Vec a) {
+        auto& row = stencil[i];
+        if (s.m_nodes[i].mirror)
+          a.y() = 0;
+        row.area.at(row.count++) = a;
+      };
+      for (const auto& e : s.m_edges)
+      {
+        const Vec a = e.area / std::sqrt(e.stiffness);
+        add(e.i, a);
+        add(e.j, a);
+      }
+      for (const auto& p : s.m_ports)
+        add(p.i, p.area.normalized() * std::sqrt(s.m_nodes[p.i].volume));
+      const auto weight = [&](Index i, const Vec& a) {
+        const auto& row = stencil[i];
+        Real sum = 0;
+        for (Index l = 0; l < row.count; ++l)
+          sum += std::abs(row.area[l].dot(a));
+        return sum / s.m_nodes[i].volume;
+      };
+      leftBound.clear();
+      rightBound.clear();
+      portBound.clear();
+      for (const auto& e : s.m_edges)
+      {
+        const Vec a = e.area * std::sqrt(e.stiffness);
+        leftBound.push_back(weight(e.i, a));
+        rightBound.push_back(weight(e.j, a));
+      }
+      for (const auto& p : s.m_ports)
+        portBound.push_back(weight(p.i, p.area) * p.area.norm() /
+          std::sqrt(s.m_nodes[p.i].volume));
+    }
+
+    /// Match the pressure support to the fill residual tolerance. Preserve all
+    /// transported mass even when a trace is below the pressure resolution.
+    static Real fraction(const Node& a)
+    {
+      constexpr Real tolerance = 1.e-12;
+      return a.water > tolerance * a.volume ? a.water / a.volume : 0;
+    }
+
+    /// Solve the work-conjugate velocity problem, then remap at fixed recoil.
+    Index dual(Water& s, Vec& v, Real z)
+    {
+      auto& nodes = s.m_nodes;
+      auto& rows = s.m_rows;
+      auto& p = s.m_pressure;
+      const Index n = nodes.size();
+      if (auxiliary.empty())
+      {
+        auxiliary = rows;
+        potential.resize(n);
+        old.resize(n);
+        kick.resize(n);
+      }
+      if (s.m_body || leftBound.empty())
+        bound(s);
+      auxiliary.swap(rows);
+      std::vector<Index> active;
+      for (Index i = 0; i < n; ++i)
+      {
+        const auto& a = nodes[i];
+        old[i] = a.u;
+        kick[i].setZero();
+        s.m_frame[i] = a.wall;
+        auto& r = rows[i];
+        r.diag = 0;
+        r.interior = false;
+        r.lower = 0;
+        r.rhs = a.wall.dot(v + shape(s, i)) -
+          std::max(0., a.volume - a.water) / s.m_dt;
+        if (pressure && fraction(a) > 0)
+          active.push_back(i);
+        else
+          p[i] = 0;
+      }
+      Index l = 0;
+      for (const auto& e : s.m_edges)
+      {
+        const auto& a = nodes[e.i];
+        const auto& b = nodes[e.j];
+        const Real x = fraction(a), y = fraction(b);
+        Real k = e.stiffness;
+        if (x + y > 0)
+        {
+          const Real rate = (x * a.u + y * b.u).dot(e.area) / (x + y);
+          rows[e.i].rhs -= rate;
+          rows[e.j].rhs += rate;
+          k = std::max(k, (x * leftBound[l] + y * rightBound[l]) /
+            ((x + y) * (x + y)));
+        }
+        ++l;
+        rows[e.i].diag += k;
+        rows[e.j].diag += k;
+        rows[e.i].k[2 * e.axis + 1] = rows[e.j].k[2 * e.axis] = k;
+      }
+      l = 0;
+      for (const auto& e : s.m_ports)
+      {
+        const auto& a = nodes[e.i];
+        rows[e.i].rhs -= a.u.dot(e.area);
+        if (fraction(a) > 0)
+          rows[e.i].diag += portBound[l] * a.volume / a.water;
+        ++l;
+      }
+      Vec recoil = Vec::Zero();
+      for (Index i : s.m_skin)
+        recoil += p[i] * nodes[i].wall;
+      recoil.y() = 0;
+      recoil *= s.m_inverse;
+      Index iterations = s.relax(active, recoil);
+      v -= recoil;
+      for (Index i : active)
+      {
+        const auto& a = nodes[i];
+        w.gap += p[i] * std::max(0., a.volume - a.water) / s.m_dt;
+        w.slack += p[i] * (rows[i].rhs - a.wall.dot(recoil));
+      }
+      for (const auto& e : s.m_edges)
+      {
+        const Real jump = p[e.i] - p[e.j];
+        if (!jump)
+          continue;
+        const auto& a = nodes[e.i];
+        const auto& b = nodes[e.j];
+        const Real x = fraction(a), y = fraction(b);
+        const Vec impulse = jump / (x + y) * e.area;
+        kick[e.i] += x * impulse;
+        kick[e.j] += y * impulse;
+        w.graph += rows[e.i].k[2 * e.axis + 1] * jump * jump;
+      }
+      l = 0;
+      for (const auto& e : s.m_ports)
+      {
+        const auto& a = nodes[e.i];
+        kick[e.i] += p[e.i] * e.area;
+        if (p[e.i] != 0)
+          w.graph += portBound[l] * a.volume / a.water * p[e.i] * p[e.i];
+        ++l;
+      }
+      w.slack -= w.graph;
+      for (Index i = 0; i < n; ++i)
+      {
+        if (nodes[i].mirror)
+          kick[i].y() = 0;
+        if (fraction(nodes[i]) > 0)
+          nodes[i].u += kick[i] / nodes[i].water;
+      }
+      // A second scalar multiplier limits phase transfer only. Its flux
+      // carries donor momentum and generates no additional wall load.
+      auxiliary.swap(rows);
+      potential.swap(p);
+      const Real inverse = s.m_inverse, cavitation = s.m_cavitation;
+      s.m_inverse = 0;
+      s.m_cavitation = 0;
+      iterations += s.project(v, z);
+      s.m_inverse = inverse;
+      s.m_cavitation = cavitation;
+      potential.swap(p);
+      for (Index i = 0; i < n; ++i)
+      {
+        nodes[i].u = old[i];
+        nodes[i].impulse = kick[i];
+      }
+      return iterations;
+    }
 
     public:
       Power(std::string mode, std::string law, std::string stage, std::string solver,
@@ -122,7 +303,8 @@ namespace Entry
         const Vec start = v;
         w = {};
         elevation = z;
-        const Index count = s.project(v, z);
+        const bool corrected = method == "dual" && !s.m_still;
+        const Index count = corrected ? dual(s, v, z) : s.project(v, z);
         if (!pressure)
         {
           if (s.m_inverse)
@@ -132,7 +314,8 @@ namespace Entry
           std::fill(s.m_pressure.begin(), s.m_pressure.end(), 0);
           return count;
         }
-        diagnose(s, start, v);
+        if (!corrected)
+          diagnose(s, start, v);
         for (Index i : s.m_skin)
         {
           const Vec t = s.m_pressure[i] * s.m_nodes[i].wall;
@@ -143,7 +326,7 @@ namespace Entry
         {
           if (a.mirror)
             a.impulse.y() = 0;
-          if (!a.water)
+          if (!a.water || a.impulse.isZero(0))
             continue;
           const Real norm = a.impulse.squaredNorm() / (2 * a.water);
           w.norm += norm;
@@ -174,6 +357,8 @@ namespace Entry
         }
         const Real defect = w.wall - w.fluid -
           (w.graph - w.norm + w.body + w.gap + w.slack + w.carrier + w.frame + w.geometry);
+        if (!std::isfinite(defect + w.graph + w.norm + wall + fluid + norm))
+          Alert::Exception() << "Nonfinite pressure or film work." << Alert::Raise;
         for (Real x : {w.wall, w.fluid, w.wall - w.fluid, wall, fluid, wall - fluid,
           mixing, w.graph, w.norm, w.body, w.gap, w.slack, w.carrier, w.frame,
           w.geometry, defect, w.light, load, pull, norm, wall - fluid - norm,

@@ -31,7 +31,11 @@ def reduce(path):
         print(path.name,row["reason"])
         return
     a=np.atleast_1d(np.genfromtxt(data,delimiter=",",names=True)).view(np.recarray)
-    assert all(np.isfinite(a[k]).all() for k in a.dtype.names)
+    missing=[k for k in a.dtype.names if not np.isfinite(a[k]).all()]
+    if missing:
+        row.update(status="invalid",reason="Nonfinite "+",".join(missing))
+        print(path.name,row["reason"])
+        return
     E=1000*r**3*u*u
     P=E/u
     row.update(n=len(a),last=a.t[-1],steps_s=len(a)/float(elapsed),max_u=peak(a.umax),
