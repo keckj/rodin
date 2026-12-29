@@ -55,7 +55,7 @@ PY
     cd "$Q1"
     export CHECK_AFFINITY=$(python3 -B -c 'from placement import slots; print(slots())')
     shift
-    ./placement.py python3 Spread.py "$@" | tee "$STORE/logs/spread-$1"
+    ./placement.py python3 Spread.py "$@" | tee -a "$STORE/logs/spread-$1"
     ;;
   audit)
     cd "$Q1"

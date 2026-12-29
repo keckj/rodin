@@ -5,6 +5,7 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 import sys
+import time
 
 
 def cache(cpu):
@@ -38,8 +39,31 @@ def main():
     target=set(targets[:len(tid_by_cpu)])
     print("domain",domain,"cache groups",dict(groups),"threads",tid_by_cpu,"targets",sorted(target))
     assert len(target)==len(tid_by_cpu)
+    if "active" in sys.argv[3:]:
+        # A Kokkos team can keep sleeping workers until all cases
+        # finish. Move only busy threads, onto unassigned cores.
+        def ticks():
+            return {c:sum(map(int,(proc/"task"/str(t)/"stat").read_text().split()[13:15]))
+                    for c,t in tid_by_cpu.items()}
+        before=ticks()
+        time.sleep(2)
+        busy={c for c,t in ticks().items() if t-before[c]>os.sysconf("SC_CLK_TCK")}
+        print("active",sorted(busy))
+        target=set(tid_by_cpu)
+        while busy:
+            load={k:sorted(set(cpus)&busy) for k,cpus in groups.items()}
+            heavy=max(groups,key=lambda k:len(load[k]))
+            light=min(groups,key=lambda k:len(load[k]))
+            free=set(groups[light])-target-tid_by_cpu.keys()
+            if not free or len(load[heavy])<=len(load[light])+1:
+                break
+            src=max(load[heavy])
+            busy.remove(src)
+            target.remove(src)
+            target.add(min(free))
+            busy.add(min(free))
     # Keep every worker whose existing core is part of the target.
-    for source,dest in zip(sorted(tid_by_cpu.keys()-target),sorted(target-tid_by_cpu.keys())):
+    for source,dest in zip(sorted(tid_by_cpu.keys()-target,reverse=True),sorted(target-tid_by_cpu.keys())):
         tid=tid_by_cpu[source]
         assert (proc/"task"/str(tid)).exists() and proc.joinpath("cwd").resolve()==batch.resolve()
         os.sched_setaffinity(tid,{dest})

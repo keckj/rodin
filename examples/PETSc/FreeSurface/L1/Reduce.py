@@ -5,6 +5,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import sys
 from Peak import peak
 
 sectors = ("front", "rear", "sides", "belly", "upper")
@@ -51,7 +52,7 @@ def reduce(folder,job):
         spacing*=1.16
     result["actual_outer_R"]=radius
     result["use"]=("failed" if not done else "verification" if mode!="shot" else
-                   {"P1b":"reject_tangent","P3":"reject_late_and_instability"}.get(result["binary"],"review"))
+                   {"P1b":"reject_tangent","P3":"reject_late_and_instability","P13":"frozen_slip"}.get(result["binary"],"review"))
     if not rows:
         return result,[]
     start=dict(t=0,z=1,vx=math.cos(math.radians(angle)),vz=-math.sin(math.radians(angle)))
@@ -74,10 +75,14 @@ def reduce(folder,job):
                   B_mNs=brake*1e3,L_mNs=lift*1e3,mean_B_N=brake/duration,mean_L_N=lift/duration,
                   steep_mNs=scale*total("steep")*1e3)
     for k in ("wet","loaded","full","film"):
+        if k=="film" and int(scheme)<18:
+            continue
         if k in last:
             result["mean_"+k+"_mm2"]=total(k)*r*r*1e6/(len(rows)-1+frac)
             result["peak_"+k+"_mm2"]=max(a[k] for a in rows)*r*r*1e6
     for k in ("suction","filmLift"):
+        if k=="filmLift" and int(scheme)<18:
+            continue
         if k in last:
             result[k+"_mNs"]=scale*total(k)*1e3
     for k in ("dm","dx","dz","dE","over","umax","iter"):
@@ -89,8 +94,27 @@ def reduce(folder,job):
                                   abs(m*u*(interp("vz")-start["vz"])+m*9.81*duration-lift))
     if exit_found:
         result.update(exit_speed_m_s=speed,exit_angle_deg=math.degrees(math.atan2(interp("vz"),interp("vx"))))
+        # Last interval and one camera frame before the interpolated return.
+        result["final_B_N"]=last["drag"]*scale*u/(dt*r)
+        result["final_L_N"]=last["lift"]*scale*u/(dt*r)
+        frame_time=interp("t")-.0001*u/r
+        if frame_time>0:
+            j=next(i for i,row in enumerate(rows) if row["t"]>=frame_time)
+            a,b=(rows[j-1] if j else start),rows[j]
+            weight=(frame_time-a["t"])/(b["t"]-a["t"])
+            result["frame_before_dvx_m_s"]=u*(a["vx"]+weight*(b["vx"]-a["vx"])-interp("vx"))
+        result["x_exit_mm"]=1000*r*(math.fsum(a["vx"]*dt for a in rows[:-1])+last["vx"]*dt*frac)
+        result["body_loss_J"]=.5*m*(u**2-speed**2)
     if done and mode=="early":
         result.update(error_B_pct=100*(brake/duration/.10584-1),error_L_pct=100*(lift/duration/1.470-1))
+    if mode=="shot":
+        imin=min(range(len(rows)),key=lambda i:rows[i]["z"])
+        result["deepest_ms"]=1000*r*rows[imin]["t"]/u
+        result["B_to_deepest_mNs"]=1000*scale*math.fsum(a["drag"] for a in rows[:imin+1])
+        result["L_to_deepest_mNs"]=1000*scale*math.fsum(a["lift"] for a in rows[:imin+1])
+        result["z_at_crossing_R"]=interp("z") if exit_found else ""
+        result["min_center_R"]=rows[imin]["z"]
+        result["bottom_depth_mm"]=result["depth_R"]*1000*r
     if done and mode=="steep":
         result["CF_mean_peak"],result["peak_t_U_R"],result["CF_raw_peak"]=peak(rows)
         result["CF_late"]=4*math.fsum(a["lift"] for a in rows[len(rows)//2:])/math.pi
@@ -123,8 +147,11 @@ def compare(table,zones):
             return float(p[k]) if p.get(k) else None
         comp={k:a.get(k,"") for k in ("batch","case","binary","run","use","status","scheme","skin","h_R","dr_R","dt_U_R","outer_R","event","depth_R",
                               "time_ms","vx_m_s","vz_m_s","B_mNs","L_mNs","mean_B_N","mean_L_N","mean_full_mm2","mean_loaded_mm2","mean_wet_mm2","mean_film_mm2","max_dE","max_umax")}
+        for col in ("bottom_depth_mm","min_center_R","deepest_ms","B_to_deepest_mNs","L_to_deepest_mNs"):
+            comp[col]=a.get(col,"")
         comp.update(observed=p["measured_event"],E1_event=p["event"],E1_depth_R=get("depth_R"),
                     E1_area_mm2=get("mean_loaded_mm2"),E1_vx_m_s=get("exit_vx_m_s"),
+                    E1_vz_m_s=get("exit_vz_m_s"),E1_x_exit_R=get("exit_x_R"),
                     E1_speed=get("exit_m_s"),E1_angle=get("exit_deg"),measured_speed=get("measured_exit_m_s"),
                     measured_angle=get("measured_exit_deg"),measured_vx_m_s=get("measured_vx_out_m_s"))
         for source,target in (("exit_time_s","E1_time_ms"),("observed_duration_s","measured_time_ms"),
@@ -132,15 +159,23 @@ def compare(table,zones):
                               ("inferred_dpz_Ns","inferred_dpz_mNs"),("brake_Ns","E1_B_mNs"),("lift_Ns","E1_L_mNs")):
             if get(source) is not None:
                 comp[target]=get(source)*1000
+        if comp["measured_speed"]:
+            comp["inferred_vz_m_s"]=comp["measured_speed"]*math.sin(math.radians(comp["measured_angle"]))
         if a.get("event")=="exit":
             comp.update(speed=a["exit_speed_m_s"],angle=a["exit_angle_deg"])
+            for col in ("final_B_N","final_L_N","frame_before_dvx_m_s","x_exit_mm","body_loss_J"):
+                comp[col]=a[col]
             if comp["measured_vx_m_s"]:
                 comp.update(vx_excess=a["vx_m_s"]-comp["measured_vx_m_s"],
+                            vz_error=a["vz_m_s"]-comp["inferred_vz_m_s"],
                             speed_error=comp["speed"]-comp["measured_speed"],
                             angle_error=comp["angle"]-comp["measured_angle"],
                             allowance=max(.5,.1*(get("input_m_s")-comp["measured_speed"])))
+                comp["inside_measured"]=abs(comp["speed_error"])<=comp["allowance"] and abs(comp["angle_error"])<=.30
             if comp["E1_vx_m_s"]:
                 comp["vx_minus_E1"]=a["vx_m_s"]-comp["E1_vx_m_s"]
+                if comp.get("allowance"):
+                    comp["inside_E1_vx"]=abs(comp["vx_minus_E1"])<=comp["allowance"]
         if comp.get("E1_time_ms"):
             for k in ("B","L"):
                 comp["E1_mean_"+k+"_N"]=comp["E1_"+k+"_mNs"]/comp["E1_time_ms"]
@@ -164,6 +199,20 @@ def compare(table,zones):
     save("l1-comparison.csv",comparison)
     save("l1-sectors.csv",sector_table)
 
+
+if len(sys.argv)>1:
+    # Preview completed cases without changing the tables during a batch.
+    for batch in sys.argv[1:]:
+        folder=Path("runs")/batch
+        for job in (folder/"inputs").read_text().splitlines():
+            path=folder/(job.split()[0]+".status")
+            if not path.exists() or not path.read_text().startswith("done"):
+                continue
+            row,_=reduce(folder,job)
+            print(row["run"],row["event"],*(f"{row[key]:.6g}" if key in row else "-" for key in
+                  ("vx_m_s","vz_m_s","exit_speed_m_s","exit_angle_deg","depth_R","time_ms",
+                   "mean_full_mm2","mean_film_mm2","B_mNs","L_mNs","projection_J","mixing_J","work_J","body_loss_J")))
+    sys.exit(0)
 
 table=[]
 zones=[]
