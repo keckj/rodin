@@ -31,12 +31,20 @@ case "$1" in
     cp out/r1-reference.csv "$D1_STORE/"
     cp -r r1-ref "$D1_STORE/"
     ;;
-  build|rebuild|softbuild)
+  build|rebuild|softbuild|bits)
     if [[ $1 == build ]]; then
       rsync -a --exclude third-party src/ "$Q1/src/"
       rsync -a --exclude .git /hoyt/keckj/splash-contact/src/third-party/ "$Q1/src/third-party/"
     else
       rsync -a src/$P/ "$Q1/src/$P/"
+    fi
+    if [[ $1 == bits ]]; then
+      if [[ $2 == PETSc_Old ]]; then
+        cp r1-e2/{Lyu.cpp,Motion.cpp,Entry.h} "$Q1/src/$P/"
+      else
+        test "$2" == PETSc_New
+      fi
+      "$Q1/placement.py" env -u LD_LIBRARY_PATH python3 "$Q1/Bits.py" "$Q1/src/$P/Lyu.cpp"
     fi
     cd "$Q1"
     export SLOT_LIMIT=$(python3 -B - <<'PY'
@@ -88,11 +96,12 @@ PY
     cp -r replay out/r1-replay.json "$D1_STORE/"
     ;;
   check)
+    rsync -a src/$P/ "$Q1/src/$P/"
     cd "$Q1"
     ./placement.py bash -n "src/$P/R1/Run.sh"
     ./placement.py env -u LD_LIBRARY_PATH python3 -m py_compile ./*.py
     cd src
-    ../placement.py env -u LD_LIBRARY_PATH python3 dev/style_lint.py "$P/Lyu.cpp"
+    ../placement.py env -u LD_LIBRARY_PATH python3 dev/style_lint.py "$P/Lyu.cpp" "$P/Entry.h" "$P/Motion.cpp"
     ;;
   results)
     cd "$Q1"

@@ -25,6 +25,12 @@ def commands(batch):
         for binary in ("PETSc_E2", program):
             yield "short-"+binary, w7(.25, .75, 150, binary)
         yield "prefix", w7(.25, .75, 1835.25)
+    elif batch == "bits":
+        for binary in ("PETSc_Old", "PETSc_New"):
+            for h in (.075, .05):
+                yield f"bits-{h}-{binary}", shallow(binary, h, 40)
+            yield "bits-short-"+binary, w7(.25, .75, 150, binary)
+            yield "bits-prefix-"+binary, w7(.25, .75, 1835.25, binary)
     elif batch == "rescue":
         for dt in (1.5, .75):
             yield f"W7-rescue-{dt}", w7(.1875, dt, 2200)
@@ -32,7 +38,7 @@ def commands(batch):
         for h in (.25, .1875):
             for dt in (1.5, .75):
                 yield f"W7-{h}-{dt}", w7(h, dt, 2200)
-    elif batch in ("steep", "wide", "screen", "refine"):
+    elif batch in ("steep", "wide", "screen", "refine", "thin"):
         for label in sys.argv[2:] or ["base"]:
             for angle in (90, 60):
                 grid = [(.15, 100), (.15, 200), (.10, 100), (.10, 200)]
@@ -46,7 +52,8 @@ def commands(batch):
                     duration = 3500/(6*math.sin(math.radians(angle)))
                     dt = duration/steps
                     yield f"{batch}-{label}-{angle}-{h}-{steps}", [
-                        program, 6, angle, h, h, 1, 240, 4.5 if batch=="wide" else 3,
+                        program, 6, angle, h, h/2 if batch=="thin" else h, 1, 240,
+                        4.5 if batch=="wide" else 3,
                         dt, (steps-.25)*dt, 0, 0, "reference", label]
     elif batch == "shallow":
         for label in sys.argv[2:] or ["base"]:
