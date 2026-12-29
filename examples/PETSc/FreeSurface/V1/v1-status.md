@@ -23,3 +23,5 @@ Transfer batch complete. Nominal and wide .04/100 vertical late .361593 and .368
 16:10 UTC. Nominal wall matrix complete with exits. Wrote v1-early.md. The direct W4 projection pushes forward .650 mN s. Without wall suction vx rises to 41.165 m/s. Alternatives and 8 R follow separately. Preview walls ended normally.
 
 16:15 UTC. Reintegrated the nominal histories by phase and to common times, an additional diagnostic with no new pass criteria. With wall suction removed W4 lost 1.855 mN s by the earlier return and .329 mN s in the tail. Projection plus transport losses on W4 total .223519 J. See v1-ledger.md.
+
+16:16 UTC. c11 finished all twelve alternative shots and the preview. Verified the 32 instrumented c11 histories against the archive and replayed the body momentum. Worst scaled energy discrepancy 6.35 × 10⁻¹⁰. All six alternatives miss W2 and pass W4 at the nominal shot settings. Added them to v1-early.md. The sole outstanding shot is the c10 8 R W4.
