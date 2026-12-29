@@ -5,7 +5,6 @@ import math
 import os
 from pathlib import Path
 import shutil
-import sys
 from Peak import peak
 
 sectors = ("front", "rear", "sides", "belly", "upper")
@@ -46,6 +45,11 @@ def reduce(folder,job):
                 run=name,initial_speed_m_s=u,angle_in_deg=angle if mode!="still" else "",R_m=r,mass_kg=m)
     if mode=="still":
         result["initial_speed_m_s"]=0
+    radius,spacing=1.,dr
+    while radius<extent:
+        radius+=spacing
+        spacing*=1.16
+    result["actual_outer_R"]=radius
     result["use"]=("failed" if not done else "verification" if mode!="shot" else
                    {"P1b":"reject_tangent","P3":"reject_late_and_instability"}.get(result["binary"],"review"))
     if not rows:
@@ -89,13 +93,16 @@ def reduce(folder,job):
         result.update(error_B_pct=100*(brake/duration/.10584-1),error_L_pct=100*(lift/duration/1.470-1))
     if done and mode=="steep":
         result["CF_mean_peak"],result["peak_t_U_R"],result["CF_raw_peak"]=peak(rows)
+        result["CF_late"]=4*math.fsum(a["lift"] for a in rows[len(rows)//2:])/math.pi
+        result["CF_integral"]=2*total("lift")/math.pi
+        result["signed_steep"]=total("steep")
     if mode=="tangent":
         result.update(spurious_dvx=brake/.001397,spurious_dvz=lift/.001397)
     forces=[]
     for sector in sectors:
         b,l=[scale*total(sector+k) for k in "BL"]
         forces.append(dict(batch=folder.name,run=name,event=event,case=case,h_R=h,dt_U_R=dt,use=result["use"],
-                           scheme=scheme,skin=skin,outer_R=extent,sector=sector,B_mNs=b*1000,
+                           scheme=scheme,skin=result["skin"],outer_R=extent,sector=sector,B_mNs=b*1000,
                            L_mNs=l*1000,mean_B_N=b/duration,mean_L_N=l/duration))
     result["sector_error_Ns"]=max(abs(sum(a[k+"_mNs"] for a in forces)*.001-target)
                                   for k,target in zip("BL",(brake,lift)))
@@ -134,6 +141,12 @@ def compare(table,zones):
                             allowance=max(.5,.1*(get("input_m_s")-comp["measured_speed"])))
             if comp["E1_vx_m_s"]:
                 comp["vx_minus_E1"]=a["vx_m_s"]-comp["E1_vx_m_s"]
+        if comp.get("E1_time_ms"):
+            for k in ("B","L"):
+                comp["E1_mean_"+k+"_N"]=comp["E1_"+k+"_mNs"]/comp["E1_time_ms"]
+        if comp.get("measured_time_ms"):
+            for k in ("B","L"):
+                comp["inferred_mean_"+k+"_N"]=comp["inferred_"+k+"_mNs"]/comp["measured_time_ms"]
         comparison.append(comp)
     for a in zones:
         if not a["case"].startswith("W"):
@@ -158,6 +171,8 @@ for folder in sorted(Path("runs").iterdir(),key=lambda d:(d/"inputs").stat().st_
     if not (store/folder).is_dir():
         print("pending",folder)
         continue
+    for file in ("inputs","program","placement"):
+        assert (folder/file).read_bytes()==(store/folder/file).read_bytes()
     for job in (folder/"inputs").read_text().splitlines():
         rec,forces=reduce(folder,job)
         table.append(rec)

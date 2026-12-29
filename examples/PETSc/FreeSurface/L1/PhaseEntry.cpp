@@ -73,6 +73,33 @@ namespace Entry
       }
       return result;
     }
+
+    /// @returns Immersed z projection at sphere elevation @p z.
+    Real vertical(Real z) const
+    {
+      const Vec centre = (corners[0] + corners[1] + corners[2] + corners[3]) / 4;
+      Real result = 0;
+      for (Index k = 0; k < 4; ++k)
+      {
+        const auto& a = corners[k];
+        const auto& b = corners[(k + 1) % 4];
+        std::array<Real, 3> levels{a.z() + z, b.z() + z, centre.z() + z};
+        std::sort(levels.begin(), levels.end());
+        const auto [low, mid, high] = levels;
+        if (low >= 0)
+          continue;
+        // The clipped triangle at the odd vertex scales with the
+        // product of the two intercepted edge fractions.
+        Real fraction = 1;
+        if (high > 0)
+        {
+          fraction = mid >= 0 ? low * low / ((mid - low) * (high - low))
+                              : 1 - high * high / ((high - mid) * (high - low));
+        }
+        result += fraction * (a - centre).cross(b - centre).z() / 2;
+      }
+      return result;
+    }
   };
 
   struct Edge
@@ -321,15 +348,16 @@ namespace Entry
     }
 
     /**
-     * @returns Horizontal correction to donor transport on @p face with projection @p sx,
+     * @returns Correction to donor transport on @p face with projection @p sx,
      * upstream node @p a, fraction @p c and elevation @p z.
      */
-    Real correction(const Face& face, Real sx, const Node& a, Real c, Real z) const
+    Real correction(const Face& face, Real sx, const Node& a, Real c, Real z,
+      bool vertical = false) const
     {
       const Real h = a.flat;
       if (h <= 0 || h >= 1)
         return 0;
-      const Real wet = face.cut(z);
+      const Real wet = vertical ? face.vertical(z) : face.cut(z);
       const bool retain = m_scheme == 4 && a.wall.squaredNorm() > 0;
       const Real s = c < h ? c / h : (c - h) / (1 - h);
       const Real f = retain ? s * s : s;
@@ -392,7 +420,15 @@ namespace Entry
           const bool left = v.x() * e.area.x() < 0;
           e.flux -=
             v.x() * correction(e.face, e.area.x(), left ? a : b, left ? ci : cj, z);
-          if (m_scheme >= 27 && e.axis == 2 && a.film && ci < almostFull && e.flux > 0)
+          if (m_scheme == 30 || m_scheme == 32)
+          {
+            const bool outward = v.z() * e.area.z() < 0;
+            e.flux -= v.z() *
+              correction(
+                e.face, e.area.z(), outward ? a : b, outward ? ci : cj, z, true);
+          }
+          if (m_scheme >= 27 && m_scheme <= 29 && e.axis == 2 && a.film &&
+            ci < almostFull && e.flux > 0)
           {
             e.flux = 0;
             e.coverage = 0;
@@ -413,6 +449,11 @@ namespace Entry
         {
           const Real c = v.x() * p.area.x() < 0 ? a.water / a.volume : a.flat;
           p.flux -= v.x() * correction(p.face, p.area.x(), a, c, z);
+          if (m_scheme == 30 || m_scheme == 32)
+          {
+            const Real cz = v.z() * p.area.z() < 0 ? a.water / a.volume : a.flat;
+            p.flux -= v.z() * correction(p.face, p.area.z(), a, cz, z, true);
+          }
           a.out += std::max(0., p.flux);
         }
       }
@@ -685,7 +726,7 @@ namespace Entry
             m_momentum[p.i] -= dm * u;
           }
           if (m_scheme == 16 || m_scheme == 17 || m_scheme == 19 || m_scheme == 23 ||
-            m_scheme == 26 || m_scheme == 28)
+            m_scheme == 26 || m_scheme == 28 || m_scheme >= 30)
           {
             // Explicit midpoint predictor from donor transport. Use
             // centred transport only between water-bearing supports.
@@ -702,10 +743,15 @@ namespace Entry
               const Real dm = m_dt * e.flux;
               const auto& a = m_nodes[e.i];
               const auto& b = m_nodes[e.j];
-              const Real wet = std::min({a.water / a.volume, b.water / b.volume,
+              Real wet = std::min({a.water / a.volume, b.water / b.volume,
                 m_mass[e.i] / a.volume, m_mass[e.j] / b.volume});
               if (wet > 0)
               {
+                if (m_scheme == 31 || m_scheme == 32)
+                {
+                  wet /= std::max({a.water / a.volume, b.water / b.volume,
+                    m_mass[e.i] / a.volume, m_mass[e.j] / b.volume});
+                }
                 e.antidiffusion =
                   dm * wet * ((a.impulse + b.impulse) * .5 - (dm > 0 ? a.u : b.u));
                 m_momentum[e.i] -= e.antidiffusion;
@@ -775,6 +821,8 @@ namespace Entry
                 a.spread || ((m_scheme == 25 || m_scheme == 26) && a.level + z < 0);
               a.film = c >= 1 - phaseTolerance ||
                 (m_scheme != 21 && (a.film || attach) && c > phaseTolerance);
+              if (m_scheme == 35 && a.wall.z() > 0)
+                a.film = false;
               a.spread = false;
             }
             for (Index iteration = 0; iteration < iterations; ++iteration)
@@ -789,15 +837,26 @@ namespace Entry
                 Vec n = a.wall.normalized();
                 if (a.mirror)
                   n.y() = 0;
+                auto& b = m_nodes[m_rows[i].adjacent[5]];
+                b.impulse.setZero();
                 const Real impulse = a.water * (guess - a.u).dot(n) / n.squaredNorm();
+                // In the extended sheet model a mixed support just
+                // outside the wall can move with the attached layer.
+                const Real fill = b.water / b.volume;
+                const bool sheet = m_scheme == 34 ||
+                  (m_scheme == 33 && a.water >= (1 - phaseTolerance) * a.volume);
+                Real outer = 0;
+                if (sheet && fill > phaseTolerance && fill < 1 - phaseTolerance)
+                  outer = b.water * (guess - b.u).dot(n) / n.squaredNorm();
                 const Real tension = m_scheme == 29 ? 0 : m_dt * m_cavitation;
-                if (impulse < -(tension + m_pressure[i]) * a.wall.norm())
+                if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm())
                 {
                   a.film = false;
                   continue;
                 }
                 a.impulse = impulse * n;
-                next -= m_inverse * a.impulse;
+                b.impulse = outer * n;
+                next -= m_inverse * (a.impulse + b.impulse);
               }
               next.y() = 0;
               if ((next - guess).norm() < tolerance)
@@ -820,6 +879,14 @@ namespace Entry
               const Vec u = a.u + a.impulse / a.water;
               pressureWork += a.impulse.dot((a.u + u) / 2);
               a.u = u;
+              auto& b = m_nodes[m_rows[i].adjacent[5]];
+              if (b.impulse.squaredNorm() > 0)
+              {
+                const Vec next = b.u + b.impulse / b.water;
+                pressureWork += b.impulse.dot((b.u + next) / 2);
+                b.u = next;
+                a.impulse += b.impulse;
+              }
               reaction -= a.impulse;
               filmLift -= a.impulse.z();
               const Vec normal = a.wall.normalized();

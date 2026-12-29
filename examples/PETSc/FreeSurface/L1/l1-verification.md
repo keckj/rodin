@@ -18,3 +18,29 @@ Freeze donor scheme 0 at outer radius 4 R for shots. Select angular and first ra
 ## Replacement after the horizontal control
 
 The donor flux fails even for horizontal translation tangent to a stationary pool. Its .10 R mean lift is 2.874 N. The cut scheme gives zero mean forces in the same control and at .06667 R. The updated oblique numbers are in l1-early.md. The new vertical windowed peaks at (.10 R, .06667 R) are (1.11675, 1.05210) for 100 and (1.11618, 1.06123) for 200 steps. The finer 200-step raw peak is 1.28218 and the steep impulse .10236. Both retention and ITTC variants pass the two verification comparisons as well. ITTC is applied on the pressure support only. Repeat the shot series as specified in l1-extension.md. Include a separate column for saturated wall area to within the 10⁻⁷ phase bound tolerance.
+
+## Why a second vertical measure changed the decision
+
+P1b, P2 and P3 passed the original peak test. The early peak does not test the mean vertical force once the nose has entered half a radius. The extension records when the public data became available here and when the extra check was added. Keep both tests. The [data file](https://github.com/harrislab-brown/WaterEntrySHO/blob/2334a0effd2a035de13272a1c9b0b82a3102b862/V4_rigid_R2223.csv) at 4 m/s contains the authors’ mean acceleration history. Scale the g readings by .578 × 9.81 / (500 π .02223² 4²). Its one-sample maximum through the first radius is 1.07068. The paper’s approximate peak 1.05 remains the target for the computed rolling mean. The separate mean over the second half is .26706757, giving an upper limit .33383446. Integrate the data with linear segments, with no fitted lag. Average each computed step by its impulse. All specified boundaries coincide with step ends.
+
+### Verification of the last slip model
+
+Trial 35 uses the clipped horizontal flux and midpoint momentum. The wall film spreads until it releases or crosses the equator. It can sustain tension. The still test with h=.12 R and initial radial pitch .24 R reached 6.385 × 10⁻¹² in speed and 1.345 × 10⁻¹³ in volume error. The moving balance test gave peak absolute errors 9.49 × 10⁻¹³, 4.05 × 10⁻¹⁷, 2.28 × 10⁻¹⁵ and 6.20 × 10⁻¹⁵ in volume, x momentum, z momentum and water energy. The .10 R horizontal control had zero net impulse.
+
+|Oblique h/R|Steps|Brake N|Lift N|
+|---|---:|---:|---:|
+|.03333|80|.124322|1.277825|
+|.025|40|.111341|1.240299|
+|.025|80|.113916|1.233923|
+
+Both separate changes are inside .015876 and .147 N. On the larger 4 R shell the .05 R result fails brake (.142176 N). The .04 and .03333 R short-test meshes give .127655 / 1.332283 and .125313 / 1.289878 N, within both allowances. The short test grades the outer angles sooner than a complete trajectory does.
+
+|Vertical h/R|Steps|Average peak|One-step peak|Mean in second half|Full mean|Signed normal impulse past 45°|
+|---|---:|---:|---:|---:|---:|---:|
+|.06667|100|1.08270|1.11884|.307329|.513520|−.218749|
+|.06667|200|1.02286|1.21124|.305590|.510772|−.218550|
+|.05|100|1.04779|1.08401|.321457|.521757|−.171624|
+|.05|200|1.02676|1.14472|.326870|.523941|−.159560|
+
+At .05 R and 200 steps the five successive fifths give mean coefficients .90584, .66881, .42122, .32835 and .29549. The measured means are .86945, .80591, .47090, .27179 and .19545. The final fifth is 51% high even though the full mean is only .24% high. The individual fifths are diagnostics. The two acceptance comparisons and both changes pass for this nominal domain. The negative signed impulse means the computed net normal contribution on the steep portion is tensile. The measurement supplies total vertical force and cannot confirm the sign on individual parts of the surface.
+

@@ -51,6 +51,10 @@ PY
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;
   group) shift; cd "$Q1"; exec python3 -Bu Group.py "$@" ;;
+  audit)
+    cd "$Q1"
+    export CHECK_AFFINITY=$(python3 -B -c 'from placement import slots; print(slots())')
+    exec ./placement.py python3 -B Audit.py ;;
   *) cd "$Q1"; exec ./placement.py "$@" ;;
 esac
 

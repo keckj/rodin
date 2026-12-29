@@ -37,3 +37,9 @@ lateJ/P9 corrected 19 finished. P10/lateK spreading allows net tension past 45°
 P10 .10 and .06667 R with radial spacing twice angular pitch, trial 23, finally meets the late mean and change limits but the 200-step peak changes from 1.279 to 1.023. Need another mesh. P11 checkL repeats simple tests and the .025 R early test.
 
 P11 checkL had four input failures from an unexpanded 27..29 in the list. Repeated explicitly as checkL2. Early .025/80 with scheme 23 gives .113916 and 1.23392 N. LateL .05/200 fails late at .335907, 25.78% high, despite satisfying the peak. 27, 28, 29 and ITTC also miss late. No new shots. Style check passed on three formatted sources.
+
+boundsM, 23 passes nominal .05 R at 400 steps with late .333178 but the larger 200-step domain gives .344536 (.350773 ITTC). Domain-dependent pass is weak. Rechecking on both pitches in the wide domain. P12/checkN rejects 30 and 32 for prescribed early lift 1.137 N. 31 clears the simple checks including the refined oblique. lateN running.
+
+P12 lateN .05/200, 31 gives .334326 (outside .333834), and .342812 in the wider domain. 23 with 400 steps in 8 R gives .341703. P13 checkO rejects 34 at oblique. lateO rejects 33 at .35376. Releasing film at the equator (35) gives .326870, with the peak and both change checks passed. Check wide-domain and temporal robustness plus prescribed loads at feasible shot pitches.
+
+checkO/lateO and finalV give oblique forces in range at .04 and .03333, zero net tangent on the coarser of those meshes. At .05 R the 400-step late pressure coefficient for 35 is .324224 in nominal 4 R. At 8 R, 200 gives .335484 and 400 is pending. ITTC in 4 R has .333578 at .05/200, barely inside the late tolerance, checking wide. Outputs audited through lateO. See l1-methods.md.
