@@ -27,7 +27,9 @@
  */
 #include "Impact.h"
 #include <chrono>
+#include <cstdlib>
 #include <iomanip>
+#include <limits>
 #include <numbers>
 
 namespace FreeSurface
@@ -166,12 +168,15 @@ namespace FreeSurface
      * overlap exactly except in the trailing layer. There taper displacements
      * and speeds as columns leave the mesh.
      * Append a column of still water. Account for exported water separately.
+     * Set RODIN_WINDOW_SNAPSHOT to record geometry when a shift fails.
      */
     static Real translate(Basin& pool, const Points& reference, Index stride,
       Real centre, bool repair, Real buffer)
     {
       if (pool.fits || reference.size() != pool.x.size())
         Alert::Exception() << "Window lost column connectivity." << Alert::Raise;
+      const bool capture = std::getenv("RODIN_WINDOW_SNAPSHOT") != nullptr;
+      const Points incoming = capture ? pool.x : Points{};
       Real nearest = pool.high.x();
       for (Index i = 0; i < reference.size(); ++i)
       {
@@ -196,11 +201,52 @@ namespace FreeSurface
         pool.x[i] = q + weight * (pool.x[j] - reference[j]);
         pool.velocity.col(i) = weight * pool.velocity.col(j);
       }
-      if (repair)
-        outlet(pool, reference, centre - pool.h, buffer);
-      pool.measure();
-      if (!pool.crossings().empty())
-        Alert::Exception() << "Window surface intersection." << Alert::Raise;
+      const Points tapered = capture ? pool.x : Points{};
+      try
+      {
+        if (repair)
+          outlet(pool, reference, centre - pool.h, buffer);
+        pool.measure();
+        if (!pool.crossings().empty())
+          Alert::Exception() << "Window surface intersection." << Alert::Raise;
+      }
+      catch (...)
+      {
+        if (capture)
+        {
+          std::ofstream metadata("window-failure.txt");
+          metadata << std::setprecision(std::numeric_limits<Real>::max_digits10)
+                   << "interval " << pool.interval << '\n'
+                   << "stride " << stride << '\n'
+                   << "centre " << centre << '\n'
+                   << "pitch " << pool.h << '\n'
+                   << "buffer " << buffer << '\n'
+                   << "repair " << repair << '\n';
+          std::ofstream vertices("window-failure-vertices.csv");
+          vertices << "rx,ry,rz,ix,iy,iz,tx,ty,tz,x,y,z\n"
+                   << std::setprecision(std::numeric_limits<Real>::max_digits10);
+          for (Index vertex = 0; vertex < reference.size(); ++vertex)
+          {
+            const std::array<const Points*, 4> states{
+              &reference, &incoming, &tapered, &pool.x};
+            for (Index state = 0; state < states.size(); ++state)
+            {
+              const Vec& position = (*states[state])[vertex];
+              vertices << position.x() << ',' << position.y() << ',' << position.z()
+                       << (state + 1 == states.size() ? '\n' : ',');
+            }
+          }
+          std::ofstream cells("window-failure-cells.csv");
+          cells << "a,b,c,d\n";
+          for (const auto& cell : pool.wet)
+            cells << cell[0] << ',' << cell[1] << ',' << cell[2] << ',' << cell[3] << '\n';
+          std::ofstream faces("window-failure-surface.csv");
+          faces << "a,b,c\n";
+          for (const auto& face : pool.surface)
+            faces << face[0] << ',' << face[1] << ',' << face[2] << '\n';
+        }
+        throw;
+      }
       return nearest;
     }
 
