@@ -16,7 +16,7 @@ curves.mkdir(exist_ok=True)
 
 def save(path,rows):
     with path.open("w") as stream:
-        writer = csv.DictWriter(stream,fieldnames=list(dict.fromkeys(k for row in rows for k in row)))
+        writer = csv.DictWriter(stream,lineterminator="\n",fieldnames=list(dict.fromkeys(k for row in rows for k in row)))
         writer.writeheader()
         writer.writerows(rows)
 
@@ -69,6 +69,9 @@ def score(path,row):
         ok &= max(peak(a.shapeDP),peak(a.shapeDE),peak(a.residual))<=1.e-6
         if free:
             row["combined_de"] = peak(a.dE+de+a.shapeDE)
+        if "multiple" in a.dtype.names:
+            row.update(multi_peak=max(a.multiple),multi_steps=np.count_nonzero(a.multiple),
+                       max_separation_R=max(a.separation),extended_steps=np.count_nonzero(a.fsi>=60))
         if "constraintWork" in a.dtype.names:
             row["constraint_J"] = energy*a.constraintWork[-1]
         if "filmResidual" in a.dtype.names:
@@ -114,6 +117,15 @@ def score(path,row):
     if len(wet):
         start = t[wet[0]]-dt[wet[0]]*1000
         row.update(first_ms=start,last_load_ms=t[wet[-1]],observed_span_ms=t[wet[-1]]-start)
+        cum=np.cumsum(a.normal)
+        row.update(saved_t99_ms=t[np.searchsorted(cum,.99*cum[-1])]-start,
+                   last_brake_N=force[-1]*a.drag[-1],last_lift_N=force[-1]*a.lift[-1],
+                   last_depth_mm=depth[-1]*r*1000,last_vx=a.vx[-1]*u,last_vz=a.vz[-1]*u,
+                   loaded_steps=len(wet),peak_lift_N=max(force*a.lift),peak_brake_N=max(force*a.drag))
+        upward=np.flatnonzero((depth[1:]<=0)&(depth[:-1]>0))
+        if len(upward):
+            k=upward[0]
+            row["bottom_return_ms"]=t[k]+(t[k+1]-t[k])*depth[k]/(depth[k]-depth[k+1])
     if row["status"]!="done":
         return
     assert abs(t[-1]-30)<1.e-6

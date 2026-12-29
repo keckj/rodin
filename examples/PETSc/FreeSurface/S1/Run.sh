@@ -61,6 +61,7 @@ PY
   reduce) cp src/$P/S1/Reduce.py "$Q1/"; cd "$Q1"; shift; ./placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$@" | tee "$STORE/logs/reduction" ;;
   modes) cp src/$P/S1/Mode.py "$Q1/"; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 Mode.py "$2" | tee "$STORE/logs/mode-$2" ;;
   trace) export S1_TRACE=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
+  continue) export S1_CONTINUE=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   batch) cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   wetbuild)
     rsync -a src/$P/ "$Q1/src/$P/"

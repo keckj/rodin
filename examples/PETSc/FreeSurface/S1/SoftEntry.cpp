@@ -41,18 +41,25 @@ namespace Entry
     std::vector<Real> m_radii;
     Field m_guess, m_previous, m_last, m_residuals, m_updates;
     Real m_dt, m_change, m_absolute, m_minimum, m_filmResidual;
-    Index m_iterations;
+    Index m_iterations, m_multiple, m_oldMultiple;
+    bool m_recover, m_search;
+    Real m_separation, m_oldSeparation;
 
     /// @param x Positions relative to the translating centre.
     void prepare(const Field& x)
     {
+      m_search = false;
       for (Index i = 0; i < m_ball.faces.size(); ++i)
       {
         Tensor current;
         for (Index j = 0; j < 3; ++j)
           current.col(j) = x.col(m_ball.faces[i][j]);
         if (!(current.determinant() * m_reference[i].determinant() > 0))
-          Alert::Exception() << "Non-radial face " << i << Alert::Raise;
+        {
+          if (!m_recover || current.determinant() == 0)
+            Alert::Exception() << "Non-radial face " << i << Alert::Raise;
+          m_search = true;
+        }
         m_inverse[i] = current.inverse();
       }
     }
@@ -62,11 +69,13 @@ namespace Entry
      * @param direction Unit ray.
      * @returns Wall radius corrected for the reference chord error.
      */
-    Real locate(Sample& sample, const Vec& direction) const
+    Real locate(Sample& sample, const Vec& direction)
     {
       // For a fixed material label b the wall point is X b / |X0 b|.
       // The conical barycentric weights need not sum to one.
       constexpr Real edgeRoundoff = 1.e-11;
+      Optional<Sample> exposed;
+      Real low = std::numeric_limits<Real>::max(), high = 0;
       for (Index j = 0; j < m_inverse.size(); ++j)
       {
         const Index i = (sample.face + j) % m_inverse.size();
@@ -74,9 +83,29 @@ namespace Entry
         if (w.minCoeff() >= -edgeRoundoff)
         {
           const Real r = 1 / (m_reference[i] * w).norm();
-          sample = {i, r * w};
-          return r;
+          if (!m_search)
+          {
+            sample = {i, r * w};
+            return r;
+          }
+          low = std::min(low, r);
+          if (r > high)
+          {
+            exposed = Sample{i, r * w};
+            high = r;
+          }
         }
+      }
+      if (exposed)
+      {
+        sample = *exposed;
+        // Count distinct radii only, excluding coincident edge intersections.
+        if (high - low > edgeRoundoff)
+        {
+          ++m_multiple;
+          m_separation = std::max(m_separation, high - low);
+        }
+        return high;
       }
       Alert::Exception() << "Uncovered radial ray." << Alert::Raise;
       return 0;
@@ -85,6 +114,8 @@ namespace Entry
     /// Construct the end capacity and wall velocity for the current iterate.
     void predict()
     {
+      m_multiple = m_oldMultiple;
+      m_separation = m_oldSeparation;
       prepare(m_ball.x + m_dt * m_guess);
       for (Index i = 0; i < m_corners.size(); ++i)
         m_radii[i] = locate(m_corners[i], m_shell->rays[i]);
@@ -103,7 +134,8 @@ namespace Entry
       Interaction(Real u, bool stiff)
         : m_ball(u, stiff),
           m_residuals(m_ball.x.size(), depth),
-          m_updates(m_ball.x.size(), depth)
+          m_updates(m_ball.x.size(), depth),
+          m_recover(std::getenv("S1_CONTINUE") != nullptr)
       {
         for (const auto& face : m_ball.faces)
         {
@@ -143,9 +175,13 @@ namespace Entry
         m_iterations = 0;
         m_filmResidual = 0;
         m_shell->metrics(nodes, rows, edges, ports);
+        m_multiple = 0;
+        m_separation = 0;
         prepare(m_ball.x);
         for (Index i = 0; i < m_samples.size(); ++i)
           locate(m_samples[i], m_shell->directions[i]);
+        m_oldMultiple = m_multiple;
+        m_oldSeparation = m_separation;
         m_guess = m_ball.v;
         predict();
       }
@@ -189,16 +225,22 @@ namespace Entry
           m_shell->commit();
           return true;
         }
-        if (!residual.allFinite() || m_iterations >= limit)
+        constexpr Index extended =
+          4 * limit; // Restart, then two blocks of plain iteration.
+        if (!residual.allFinite() || m_iterations >= (m_recover ? extended : limit))
           Alert::Exception() << "Coupling residual " << m_change << Alert::Raise;
-        const Field next = m_guess + relaxation * residual;
+        constexpr Real slower = relaxation / 4;
+        const Index local =
+          m_iterations < limit ? m_iterations : m_iterations - limit + 1;
+        const Field next =
+          m_guess + (m_iterations < limit ? relaxation : slower) * residual;
         m_guess = next;
-        if (m_iterations > 1)
+        if (local > 1 && m_iterations < 2 * limit)
         {
-          const Index slot = (m_iterations - 2) % depth;
+          const Index slot = (local - 2) % depth;
           m_residuals.col(slot) = residual.reshaped() - m_previous.reshaped();
           m_updates.col(slot) = next.reshaped() - m_last.reshaped();
-          const Index count = std::min(depth, m_iterations - 1);
+          const Index count = std::min(depth, local - 1);
           const Vector weights =
             m_residuals.leftCols(count).colPivHouseholderQr().solve(residual.reshaped());
           m_guess.reshaped() -= m_updates.leftCols(count) * weights;
@@ -334,11 +376,12 @@ namespace Entry
       {
         m_ball.record(header, out);
         if (header)
-          out << ",fsi,residual,normal,minCapacity,filmResidual";
+          out << ",fsi,residual,normal,minCapacity,filmResidual,multiple,separation";
         else
         {
           out << ',' << m_iterations << ',' << m_change << ',' << 2 * m_absolute << ','
-              << m_minimum << ',' << m_filmResidual;
+              << m_minimum << ',' << m_filmResidual << ',' << m_multiple << ','
+              << m_separation;
         }
       }
   };

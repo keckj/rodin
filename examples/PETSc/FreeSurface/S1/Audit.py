@@ -102,7 +102,7 @@ if mode!="preview":
 if mode!="final":
     sys.exit(0)
 
-cases = [row for row in table if row["mode"]=="soft"]
+cases = [r for r in table if r["mode"]=="soft" and r["run"].startswith("S3_")]
 assert len(cases)==12
 assert {(r["case"],float(r["h_R"]),round(float(r["dt_us"]))) for r in cases}==set(
        itertools.product(("V2","A","B"),(.1,.125),(25,50)))
@@ -123,7 +123,23 @@ for tag,tests in bands.items():
                 computed=number,difference=float(number)-target if number else "",
                 verdict=("inside" if lo<=float(number)<=hi else "outside") if number else "unresolved"))
 with (report/"s1-comparison.csv").open("w") as stream:
-    writer=csv.DictWriter(stream,fieldnames=list(scores[0]))
+    writer=csv.DictWriter(stream,lineterminator="\n",fieldnames=list(scores[0]))
     writer.writeheader()
     writer.writerows(scores)
+continued = [r for r in table if r["mode"]=="soft" and r["run"].startswith("S5_")]
+if continued:
+    assert len(continued)==12
+    audit(continued,"Numerical continuation")
+    print("Completed continuations",sum(r["status"]=="done" for r in continued))
+    for row in continued:
+        label = row["run"][3:]
+        original = read(Path("runs/S3")/label/"trace.csv")
+        replay = read(Path("runs/S5")/label/"trace.csv")
+        assert len(replay)>=len(original)
+        differences = [(j,k) for j,(x,y) in enumerate(zip(original,replay))
+                       for k in x if x[k]!=y[k]]
+        print(label,"prefix",len(original),"different fields",len(differences),
+              "extended steps",row["extended_steps"],"multiple",row["multi_steps"],
+              "max gap R",row["max_separation_R"])
+        assert not differences,differences[:3]
 print("Audit complete")
