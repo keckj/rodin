@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from placement import slots
+from Spread import cache
 
 root = Path(os.environ["Q1"])
 archive = Path(os.environ["STORE"])
@@ -52,7 +53,11 @@ for j,(node,cores) in enumerate(domains.items()):
     group = jobs[j::len(domains)]
     if not group:
         continue
-    use = cores[:len(group)]
+    caches=defaultdict(list)
+    for cpu in cores:
+        caches[cache(cpu)].append(cpu)
+    order=[g[i] for i in range(max(map(len,caches.values()))) for g in caches.values() if i<len(g)]
+    use = order[:len(group)]
     cpu_list = ",".join(map(str,use))
     env = dict(os.environ, OMP_NUM_THREADS=str(len(use)), OMP_PLACES=",".join("{%d}"%c for c in use), OMP_PROC_BIND="close")
     command = ["hwloc-bind","--physical","--cpubind",*[f"pu:{c}" for c in use],

@@ -1,0 +1,24 @@
+# Files and repeat procedure
+
+The code branch is skipping-ball-levelset, based on d367373a8. The frozen plan is at a6cd2321a. The target PhaseEntry is under examples/PETSc/FreeSurface/L1, opt-in when Rodin::Kokkos is available. The archive is /hoyt/keckj/splash-levelset/l1. The input form is one independent problem per line, followed by a newline. Fields are output stem, mode, radius in m, incident speed in m/s, downward angle in degrees, mass in kg (zero prescribes velocity), angular pitch, first radial pitch, minimum outer radius, end time, time step, integer scheme and skin switch. Scale lengths by R, times by R/U. The still mode overrides speed and angle.
+
+On Kraken use an allocated compute node with the project's env.sh, source, third-party dependencies and input files. Run from the work directory through on.sh with NODE set to that node and JOB to the allocation. The driver stages under /tmp/$USER-splash-levelset-$OAR_JOB_ID. A clean build uses Run.sh build followed by Run.sh rebuild with a fresh binary name. Use unique batch names. An example sequence in a new project directory is
+
+    L=src/examples/PETSc/FreeSurface/L1/Run.sh
+    ./on.sh "bash $L build"
+    ./on.sh "bash $L rebuild New"
+    ./on.sh "bash $L group New static still/.12/100/2/35/0/4"
+    ./on.sh "bash $L group New moving balance/.12/40/2/35/0/4 tangent/.1/1500/2/35/0/4"
+    ./on.sh "bash $L group New oblique early/.03333/80/2/35/0/3 early/.025/{40,80}/2/35/0/3"
+    ./on.sh "bash $L group New vertical steep/{.06667,.05}/{100,200,400}/2/35/0/{4,8}"
+
+A group specification is case/pitch/steps/radial-ratio/scheme/skin/outer-radius. For a shot use Δt U/R in the steps field. Group.py sets the physical input for that case. Use the actual archived inputs for exact replay. Every runs/<batch> contains inputs, program, one group file per active NUMA domain, placement samples, log, source snapshot and per-case .csv and .status. The binary named by program is in the archive root. Several numerical changes reused scheme numbers. Reproduce earlier work with its recorded binary or matching snapshot. A malformed scheme in checkL was a launcher error. The new launcher rejects it. For a complete table in the original environment run
+
+    ./on.sh "bash $L python3 Reduce.py"
+    ./on.sh "bash $L python3 Late.py"
+    ./on.sh "bash $L audit"
+
+The reducers read files in the local scratch directory and check them against the archive in STORE. To process a saved campaign on another compute node copy runs and the three input CSVs into scratch, use the archived Python scripts and set STORE to the archive. Run Audit.py directly with CHECK_AFFINITY unset when the original CPU mask is no longer available. Inputs are E1’s e1-frozen.csv, e1-accuracy-zones.csv and [V4_rigid_R2223.csv at 2334a0e](https://github.com/harrislab-brown/WaterEntrySHO/blob/2334a0effd2a035de13272a1c9b0b82a3102b862/V4_rigid_R2223.csv). The raw experimental record is used in place. The code branch contains derived comparisons.
+
+The group launcher reads the allowed CPU and memory masks at runtime and takes one hardware thread per physical core. It groups by NUMA domain, binds memory and cores before initializing Kokkos, and gives each independent case a host worker. A single case remains serial. The batch monitor samples anonymous page locations and processor numbers from procfs, CPU time divided by elapsed time and CSV bytes per elapsed second. The last column of l1-placement.csv is saved time steps per second over the monitored interval, including startup and polling delays. Peak CPU use and peak page counts can occur at different times. Short batches have few samples. The placement check is for observed CPU locations and anonymous pages.
+

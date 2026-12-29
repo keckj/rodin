@@ -44,3 +44,15 @@ Both separate changes are inside .015876 and .147 N. On the larger 4 R shell the
 
 At .05 R and 200 steps the five successive fifths give mean coefficients .90584, .66881, .42122, .32835 and .29549. The measured means are .86945, .80591, .47090, .27179 and .19545. The final fifth is 51% high even though the full mean is only .24% high. The individual fifths are diagnostics. The two acceptance comparisons and both changes pass for this nominal domain. The negative signed impulse means the computed net normal contribution on the steep portion is tensile. The measurement supplies total vertical force and cannot confirm the sign on individual parts of the surface.
 
+
+### Frozen W2 and W4 comparison
+
+At .05 R and 400 steps the 4 R / 8 R nominal domains give peaks 1.00371 / 1.00489 and late means .324224 / .332736. The wider domain at 200 steps misses with .335484. The final change in the wide domain on halving step is .00275 in late mean and .02270 in peak. Changes on refining h at fixed 400 steps are .02308 and .03389. The wide-domain result is close to its upper tolerance .333834, so transfer to another geometry or time is uncertain. Both 30 R horizontal tests on the chosen meshes give zero impulse. One local water speed reached 7.4 × 10⁻⁶ in units of launch speed on the .04 R pitch. This is a separate control from the static gravity check.
+
+Use P13 scheme 35, slip, .04 and .03333 R with Δt U/R .01 and .005. Add a 6 R outer comparison to 4 R at .04 and .01. The .05 R pitch fails oblique brake and is excluded. Continue to W1 and W3 and then W5–7 if stable. Keep failed prefixes in the table. The chart depth stop remains 1.25 R.
+
+For the ITTC variant the prescribed .025 R, 80-step values are .118025 / 1.235651 N. Its late mean in the nominal shell at .05 R and 400 steps is .330531, against .339405 (+27.1%) at minimum radius 8 R. The wide-domain check excludes the variant from new launches. The early ITTC launches remain in the comparison with the same exclusions as their slip counterparts.
+
+![Fifths of the first unit of scaled time](l1-vertical.svg)
+
+The graph compares the accelerometer-derived coefficient with P3 (.06667 R, 200 steps, 4 R minimum) and P13 slip 35 (.05 R, 400 steps, 8 R minimum). The latter gives .30206 in the final fifth compared with .19545 measured. Both method and resolution differ between the two curves. The display is a check against data, not a controlled estimate of one parameter’s effect.
