@@ -9,7 +9,7 @@ import sys
 import numpy as np
 from Campaign import root, archive
 from Compare import R, history, water, measured
-from Reduce import placement
+from Reduce import placement, budgets
 import Soft
 
 
@@ -59,6 +59,11 @@ def force(path, row, a, data):
     np.testing.assert_allclose(d, a.step/n, rtol=0, atol=1e-11)
     assert max(a.velocity_error_m_s) < 1e-10
     k = data[:, 0].astype(int)
+    budgets(path, a, row, a.time[-1])
+    row["input_work_J"] = -a.ix[-1]*a.vx[0]-a.iz[-1]*a.vz[0]
+    if "mixing_sum" in row:
+        row["mixing_fraction"] = row["mixing_sum"]/row["input_work_J"]
+        row["loss_fraction"] = -row["afterTransfer_J"]/row["input_work_J"]
     load = data[:, 7]
     nx, ny, nz = data[:, 17:20].T
     assert np.allclose(load*nx, -data[:, 8], rtol=0, atol=1e-15)
@@ -117,7 +122,7 @@ def force(path, row, a, data):
                                      p_Pa=p, Cp=p/(500*v*v), B=force_xz[0], L=force_xz[1]))
         np.testing.assert_allclose(total, [r["B"], r["L"]], rtol=0, atol=1e-10)
     print(name, row["status"], "depth", round(d[-1], 5), "B L",
-          [(round(r["B"],4),round(r["L"],4)) for r in bins if r["run"]==name])
+          [(round(float(r["B"]),4),round(float(r["L"]),4)) for r in bins if r["run"]==name])
 
 
 def rigid(path, row):
@@ -211,7 +216,7 @@ for path in folders:
         if f.is_file() and f.name != "code":
             assert filecmp.cmp(f, dest/f.name, shallow=False), f
             verified += 1
-    row["stop"] = (path/"log").read_text().strip()[-320:]
+    row["stop"] = (path/"log").read_text().strip().split("\n")[-1][-220:]
     placement(path, row)
     if name in soft:
         row.update(soft[name])

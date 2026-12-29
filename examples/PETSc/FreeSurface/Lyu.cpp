@@ -456,6 +456,14 @@ namespace FreeSurface
           pool.flux = 1;
         else if (diagnostic == "central")
           pool.flux = 0;
+        else if (diagnostic == "integrate" || diagnostic == "galerkin")
+        {
+          pool.integrateFlux = true;
+          if (diagnostic == "galerkin")
+            pool.flux = 0;
+        }
+        else if (diagnostic == "material")
+          pool.materialSurface = true;
         else if (diagnostic == "recover")
         {
           pool.flux = 1;

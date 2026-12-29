@@ -26,3 +26,23 @@ Work only on skipping-ball-window, Rodin finite elements only. Build, compute an
 ## Frozen before the first trajectory
 
 [Full tabulation](r1-reference.csv) and [source checks](Sources.md). The five vertical bins are .934, .875, .553, .287, .118 for the constant-speed sphere model, and .847, .801, .478, .316, .270 for the rigid experiment. The oblique literal B/L means are .31425/.41021. Carry the half-scale comparison .15712/.20510 throughout because of the internal discrepancy documented in the source checks. Keep the original pass rules. Run on the assigned portion of job 2135579 per the 12:35 UTC on.sh update. Never release that shared job.
+
+## Supplemental geometry test after the first fine W7 failure
+
+The .1875 R, 1.5 µs run failed as in E1 near the sphere, outside the outlet. For meridional motion only, invoke E1's carried retreat on the first otherwise inverted configuration immediately before measurement. Retain the usual retreat elsewhere. Predict no change of accepted histories to failure and a longer prefix. Require exact agreement on those histories and keep the original mass, moment, surface, gap and energy guards and 2.2 ms endpoint. Treat this as a separate mesh-motion test. Keep it out of the base prescribed and frozen runs.
+
+## Single-change screen after the first coarse failure
+
+Run existing alternatives one at a time at .15 R, 100 steps per vertical radius, at both angles. With this late excess I predict reducing donor mixing (midpoint then central with midpoint held, also smooth vs midpoint) will reduce late drag, and allowing tensile water contact in the unvented limit (bound) may reduce the upward component. Check vented opening (sealed), half stabilization (pressure), half horizontal relaxation rate (relax), no rounding (sharp), tangent-only repair (repair), sweeps (sweep), and meridional slide (arc). Separate equal-width controls and the 4.5 R larger side test. If sharper momentum transport reduces the discrepancy, compare its energy ledger and its force distributions under refinement. Requiring simultaneous agreement in both force directions rules out choosing a small vertical error alone.
+
+## Confirmation after the coarse screen
+
+Removing the symmetric donor term at fixed midpoint lowered late vertical drag, but also lowered oblique B. Check central on the full crossed grid and both base and central on the E1 shallow controls before considering any adoption. Add .075 R at 200 and 400 and .10 R at 400 to judge whether the reduction survives further refinement, with unchanged criteria. Keep all failed runs.
+
+## Equation checks after the crossed base runs
+
+The donor ledger accounts for about .197 of the input work in vertical entry at .10 R and 200 steps. The present antisymmetric edge integral evaluates both the relative P1 flux a and a basis function at the centroid. On a tetrahedron the exact integral of φⱼ a is V/4 times (ā + (aⱼ − ā)/5). Replace that product alone, including the projected pressure subscale. Predict unchanged row sums up to roundoff, a smaller effect than removing donor diffusion and lower late force with central vs donor after this change. Check these predictions at both angles on the two planned pitches and steps. Require agreement with independent degree-two quadrature. Test separately using the material surface speed instead of redistributing tangentially. The latter should directly reduce relative transport there but may cause mesh failure. Keep the same acceptance tests. No production change without simultaneous support.
+
+## Depth resolution and interaction checks
+
+Central still carries appreciable late load, and material surface speed changes the late force at coarse pitch. At both angles compare central against central with material surface speed, and central against central with E1's bounded tensile contact, separately. Predict lower late vertical force if surface transport or detachment contributes with donor mixing removed. Independently halve only the fine vertical pitch at fixed horizontal pitch, layer and step for both base and central. This tests the dependence on near-surface depth resolution. Use the same comparison bands, log any lost histories and keep the original controls.

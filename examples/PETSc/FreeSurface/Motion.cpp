@@ -403,7 +403,13 @@ namespace FreeSurface
           slide += (1 - axis.z()) * (slide.x() - travel.x() / dt) * tangent;
         }
       }
-      motion.col(i) = slide + normal.col(i) * normal.col(i).dot(velocity.col(i) - slide);
+      // In the material limit the tangential and normal components
+      // both follow the water before rounding and mesh repair.
+      if (!materialSurface)
+      {
+        motion.col(i) =
+          slide + normal.col(i) * normal.col(i).dot(velocity.col(i) - slide);
+      }
       // A folded one-ring no longer resolves a normal. Round such
       // crests towards the ring centroid, keeping all the water.
       // Heuristic cutoffs on area-vector coherence and one-step relaxation.
@@ -828,10 +834,37 @@ namespace FreeSurface
       relative -= subscale * (G * dp);
       const Vec b = dt * volume / 4 * G.transpose() * relative;
       const std::array<Real, 4> r{-b.sum(), b[0], b[1], b[2]};
-      for (Index i = 1; i < 4; ++i)
+      if (integrateFlux)
       {
-        for (Index j = 0; j < i; ++j)
-          entries.emplace_back(t[i], t[j], r[i] - r[j]);
+        // For affine a on a tetrahedron, int phi_j a equals
+        // V/4 (mean(a) + (a_j - mean(a))/5). Antisymmetrize the
+        // correction. Its row sums vanish by partition of unity.
+        using Basis = Math::FixedSizeMatrix<Real, 3, 4>;
+        Basis shape, deviation;
+        shape.rightCols<3>() = G;
+        shape.col(0) = -G.rowwise().sum();
+        const Vec mean = relative + subscale * (G * dp);
+        for (Index i = 0; i < 4; ++i)
+        {
+          const Index v = t[i];
+          deviation.col(i) = rho * (velocity.col(v) - (x[v] - start[v]) / dt) +
+            subscale * gradient.col(v) - mean;
+        }
+        const Math::FixedSizeMatrix<Real, 4, 4> d =
+          dt * volume / 20 * shape.transpose() * deviation;
+        for (Index i = 1; i < 4; ++i)
+        {
+          for (Index j = 0; j < i; ++j)
+            entries.emplace_back(t[i], t[j], r[i] - r[j] + (d(i, j) - d(j, i)));
+        }
+      }
+      else
+      {
+        for (Index i = 1; i < 4; ++i)
+        {
+          for (Index j = 0; j < i; ++j)
+            entries.emplace_back(t[i], t[j], r[i] - r[j]);
+        }
       }
     }
     Sparse F(n, n);
