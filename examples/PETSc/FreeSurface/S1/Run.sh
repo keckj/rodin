@@ -55,6 +55,7 @@ PY
     cp build/$P/{PhaseEntry,ShellChecks} .
     cp Original Dry PhaseEntry ShellChecks *.mesh *.hex "$STORE"
     tail -5 checkbuild.log ;;
+  archive) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; exec ./placement.py bash Archive.sh ;;
   style) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; ./placement.py bash Style.sh ;;
   compare) cp src/$P/S1/Compare.py "$Q1/"; cd "$Q1"; shift; ./placement.py python3 Compare.py "$@" | tee "$STORE/logs/compare-$1" ;;
   report) cp src/$P/S1/Report.py "$Q1/"; cd "$Q1"; ./placement.py python3 -u Report.py | tee "$STORE/logs/report" ;;

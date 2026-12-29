@@ -110,6 +110,7 @@ def score(path,row):
     save(history,[dict(time_ms=t[j],centre_x_m=x[j],centre_z_m=z[j],vx_m_s=u*a.vx[j],
         vz_m_s=u*a.vz[j],depth_mm=depth[j]*r*1000,compression=a.compression[j],
         brake_N=force[j]*a.drag[j],lift_N=force[j]*a.lift[j],
+        film_lift_N=a.filmLift[j]*force[j],pressure_lift_N=(a.lift[j]-a.filmLift[j])*force[j],
         angle_from_up_deg=math.degrees(math.atan2(a.drag[j],a.lift[j]))
               if a.drag[j] or a.lift[j] else "",
         normal_Ns=a.normal[j]*mass*u,pressure_area_mm2=a.loaded[j]*r*r*1.e6,
@@ -131,6 +132,7 @@ def score(path,row):
         cum=np.cumsum(a.normal)
         row.update(saved_t99_ms=t[np.searchsorted(cum,.99*cum[-1])]-start,
                    last_brake_N=force[-1]*a.drag[-1],last_lift_N=force[-1]*a.lift[-1],
+                   last_film_lift_N=force[-1]*a.filmLift[-1],last_pressure_lift_N=force[-1]*(a.lift[-1]-a.filmLift[-1]),
                    last_depth_mm=depth[-1]*r*1000,last_vx=a.vx[-1]*u,last_vz=a.vz[-1]*u,
                    loaded_steps=len(wet),peak_lift_N=max(force*a.lift),peak_brake_N=max(force*a.drag))
         upward=np.flatnonzero((depth[1:]<=0)&(depth[:-1]>0))

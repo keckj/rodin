@@ -1,0 +1,108 @@
+Attempts 71 completed 53
+Sampling missed ['C1_p1', 'C1_q2', 'D4_tangent']
+Domains ['4', '5', '6', '7']
+Samples 2516.0 CPU mismatches 0.0 local 29057436.0 remote 2515.0
+cpu_fraction min median max 0.39738189863193984 0.9942617444286126 0.999773733993091
+steps_s min median max 1.8049388462619136 6.172277884248984 198.31613970207047
+Entry controls 15 accepted histories
+maximum max_dm 1.11682774139865e-10
+maximum max_dx 5.85931303476173e-12
+maximum max_dz 5.43920464224357e-12
+maximum max_dE 7.47273354306799e-11
+maximum max_over 6.26831919703363e-13
+maximum max_speed_U 2.15327353687435
+maximum translation_dp 2.4012202946868326e-12
+maximum translation_de 2.1232151804336723e-12
+maximum shape_dp 6.29978009254627e-08
+maximum shape_de 1.69907739405862e-12
+maximum combined_de 7.655260165816607e-11
+maximum fsi_peak 8.0
+maximum fsi_residual 9.98928761708484e-07
+maximum film_residual 9.97658748602408e-11
+maximum bisections 0.0
+minimum min_J 0.894113923650512
+minimum min_capacity 0.433082915332006
+Integrated forces and checked angles and extrema.
+Same stiff records through all M1 fields at .08 and early.
+T2 and B3 coincide except for independently recorded multiplier work.
+Completed shots 5
+Soft shots including prefixes 12 accepted histories
+maximum max_dm 2.8705926524708e-12
+maximum max_dx 1.01474384450739e-13
+maximum max_dz 2.36921593455008e-13
+maximum max_dE 1.85433890464992e-11
+maximum max_over 7.83595410780435e-13
+maximum max_speed_U 2.50555139337383
+maximum translation_dp 2.6348565433455132e-14
+maximum translation_de 1.3200378290445514e-14
+maximum shape_dp 1.0109968551733e-11
+maximum shape_de 1.39242015541417e-12
+maximum combined_de 1.897229227697639e-11
+maximum fsi_peak 15.0
+maximum fsi_residual 9.99698712325636e-07
+maximum film_residual 9.99757963192118e-11
+maximum bisections 0.0
+minimum min_J 0.668903097790779
+minimum min_capacity 0.0159699796361865
+Integrated forces and checked angles and extrema.
+V2 fit_et 0 available [] 0 inside
+V2 fit_en 0 available [] 0 inside
+A et 0 available [] 0 inside
+A en 0 available [] 0 inside
+B duration_ms 0 available [] 0 inside
+Numerical continuation 12 accepted histories
+maximum max_dm 2.8705926524708e-12
+maximum max_dx 1.01474384450739e-13
+maximum max_dz 2.36921593455008e-13
+maximum max_dE 1.85433890464992e-11
+maximum max_over 8.10462807976364e-13
+maximum max_speed_U 2.50555139337383
+maximum translation_dp 2.6348565433455132e-14
+maximum translation_de 1.3200378290445514e-14
+maximum shape_dp 1.02608195630256e-11
+maximum shape_de 1.39242015541417e-12
+maximum combined_de 1.897229227697639e-11
+maximum fsi_peak 15.0
+maximum fsi_residual 9.99698712325636e-07
+maximum film_residual 9.99757963192118e-11
+maximum bisections 0.0
+minimum min_J 0.668903097790779
+minimum min_capacity 0.000222941400704404
+Integrated forces and checked angles and extrema.
+Completed continuations 6
+A-0.1-25 prefix 243 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+A-0.1-50 prefix 600 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+A-0.125-25 prefix 1200 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+A-0.125-50 prefix 600 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+B-0.1-25 prefix 399 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+B-0.1-50 prefix 600 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+B-0.125-25 prefix 1200 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+B-0.125-50 prefix 333 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+V2-0.1-25 prefix 211 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+V2-0.1-50 prefix 109 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+V2-0.125-25 prefix 192 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+V2-0.125-50 prefix 87 different fields 0 extended steps 0 multiple 0 max gap R 0.0
+Capacity repair 2 accepted histories
+maximum max_dm 2.49116283157491e-11
+maximum max_dx 5.61328761250479e-13
+maximum max_dz 1.33226762955019e-12
+maximum max_dE 7.62545582233543e-11
+maximum max_over 6.3682392692499e-13
+maximum max_speed_U 2.75362157370651
+maximum translation_dp 2.936114878520316e-14
+maximum translation_de 1.7384531314501572e-14
+maximum shape_dp 1.39986877405446e-11
+maximum shape_de 1.39242015541417e-12
+maximum combined_de 7.643180725369457e-11
+maximum fsi_peak 13.0
+maximum fsi_residual 9.98585356376536e-07
+maximum film_residual 9.99697122395408e-11
+maximum bisections 0.0
+minimum min_J 0.63303301572554
+minimum min_capacity 0.000222941400704404
+Integrated forces and checked angles and extrema.
+V2-0.1-25 S5 prefix 220 different fields 0 repairs 17.0 last_ms 29.999999999999616
+V2-0.1-50 S5 prefix 110 different fields 0 repairs 1.0 last_ms 5.599999999999993
+S6_V2-0.1-25 fit_et independent SI fit 0.5572020900386133
+S6_V2-0.1-25 fit_en independent SI fit 0.36899444675669985
+Audit complete

@@ -1,5 +1,9 @@
 # S1 restart
 
+The numerical campaign is complete. The [report](s1-final.md) separates frozen S3 outcomes and supplemental S5 and S6 diagnostics. For a replay follow [the procedure](s1-reproduce.md) on a fresh allocation. The job numbers and progress notes below describe the original run.
+
+## Campaign log
+
 Plan 57ea3cdcf. Dedicated 2135688, kraken-f11, physical cores 96–191 in domains 4–7, 12 h. Do not release shared 2135579. From the work directory use JOB=2135688 NODE=kraken-f11 ./on.sh 'bash src/examples/PETSc/FreeSurface/S1/Run.sh ...'. Scratch /tmp/keckj-splash-soft-2135688, archive /hoyt/keckj/splash-soft/s1. Source and logs also in the branch and work directory. First shared-node sync had rsync errors, retry worked. No shared-node calculations.
 
 Build and checkbuild complete. Original preserves the original PhaseEntry binary. Mesh generation initially failed loading numpy with the PETSc library path. Use env -u LD_LIBRARY_PATH for Python numerical analysis. G1 complete. C1 failed to open the two dry inputs (relative path), repeated as C2. C2 checks and modes C2 passed. No shots yet. Next build SoftEntry and compare with Original before the soft balance check.
@@ -17,3 +21,7 @@ R2 both completed and passed, with all controls passing audit. S3 launched on M3
 S3 finished. Frozen matrix retained. Five records reach 30 ms, none gives a confirmed dry departure. Four runs trip the cone sign guard and three exhaust the velocity iteration. No measurement comparisons can be scored from S3. All twelve saved histories pass the ledger audit. S3 remains the primary result.
 
 S5 continuation completed six 30 ms runs. The accepted prefixes in S3 all agree exactly across all saved fields. S5 B .125 R at 50 μs now reaches 30 ms with no multiple sampled crossings. A, B fines at 25 μs and both .125 R V2 settings still stop on velocity mismatch. Both .10 R V2 histories stop at dual 990 in a capacity check. The independent regridding extension in s1-recovery.md uses M6. G6 at .15 axial stretch passed with 104 corrections and 1.85e−13 maximum uniform-state error. Eight C++ files pass style. R6 and B6 repeat controls before the two capacity diagnostics.
+
+R6 and B6 passed. S6 matched both S5 prefixes exactly. The .10 R V2 run at 50 μs stopped at 5.60 ms with residual 8.10e−5 after one repair. At 25 μs it reached 30 ms with 17 corrections and 62 steps with multiple sampled intersections. Both optical ratios are outside the estimated ranges. See s1-final.md for the limitations. The independent SI fits and the continuous load check passed. No further shot changes.
+
+All foreground groups returned. No detached solver. Reduction compared all 71 attempts to the archive. There are 53 successful attempts including checks and repeats. The other 18 remain in s1-table.csv with their failures. Use s1-reproduce.md for a new allocation and a new scratch area. Retain the original S3 scores and use the preserved M3 for exact replay. The most useful open checks concern signed projection work, load persistence and overhangs.

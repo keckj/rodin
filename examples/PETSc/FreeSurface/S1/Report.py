@@ -9,7 +9,7 @@ from statistics import median
 report=Path(os.environ["STORE"])/"report"
 with (report/"s1-table.csv").open() as stream:
     table=list(csv.DictReader(stream))
-keys="run case status event h_R dt_us last_ms first_ms observed_span_ms saved_t99_ms bottom_return_ms last_load_ms duration_ms depth_mm max_compression min_J min_capacity last_depth_mm last_brake_N last_lift_N brake_Ns lift_Ns fit_et fit_en et en initial_K_J net_projection_J mixing_J numerical_loss_J min_numerical_loss_J peak_gain_J extended_steps multi_steps max_separation_R repairs reason".split()
+keys="run case status event h_R dt_us last_ms first_ms observed_span_ms saved_t99_ms bottom_return_ms last_load_ms duration_ms depth_mm max_compression min_J min_capacity last_depth_mm last_brake_N last_lift_N last_film_lift_N last_pressure_lift_N brake_Ns lift_Ns fit_et fit_en et en initial_K_J net_projection_J mixing_J numerical_loss_J min_numerical_loss_J peak_gain_J extended_steps multi_steps max_separation_R repairs reason".split()
 shots=[r for r in table if r["mode"]=="soft"]
 with (report/"s1-shots.csv").open("w") as stream:
     writer=csv.DictWriter(stream,fieldnames=keys,extrasaction="ignore",lineterminator="\n")

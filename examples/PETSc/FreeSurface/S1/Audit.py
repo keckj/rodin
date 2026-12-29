@@ -156,4 +156,35 @@ if repair:
         print(label,"S5 prefix",len(original),"different fields",len(differences),
               "repairs",row["repairs"],"last_ms",row["last_ms"])
         assert not differences,differences[:3]
+# Verify the fit from the SI samples, independently of the raw trace reduction.
+for row in table:
+    if row["mode"]!="soft" or row["status"]!="done":
+        continue
+    samples=read(report/"s1-histories"/(row["run"]+".csv"))
+    wet=[i for i,x in enumerate(samples) if float(x["normal_Ns"])>0]
+    if row["event"]=="unresolved":
+        assert wet==list(range(wet[0],len(samples)))
+    if row["case"]!="V2":
+        continue
+    u=float(row["U"])
+    angle=math.radians(float(row["angle_deg"]))
+    down=u*math.sin(angle)
+    contact=(math.sqrt(down**2+2*9.81*.002)-down)/9.81
+    offsets=[i*.0005 for i in range(-12,13)]
+    def slope(key):
+        moment=0
+        j=1
+        for offset in offsets:
+            t=contact+.022+offset
+            while float(samples[j]["time_ms"])<1000*t:
+                j+=1
+            left,right=samples[j-1:j+1]
+            a,b=float(left["time_ms"]),float(right["time_ms"])
+            position=((b-1000*t)*float(left[key])+(1000*t-a)*float(right[key]))/(b-a)
+            moment+=offset*position
+        return moment/sum(x*x for x in offsets)
+    for k,value in [("fit_et",slope("centre_x_m")/(u*math.cos(angle))),
+                    ("fit_en",slope("centre_z_m")/down)]:
+        assert abs(float(row[k])-value)<1.e-10
+        print(row["run"],k,"independent SI fit",value)
 print("Audit complete")

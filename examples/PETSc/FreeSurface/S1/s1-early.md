@@ -25,3 +25,7 @@ The .04 R/.01 matched pair completed. Original and stiff M1 respectively gave ho
 The first nonlinear balance test stopped before its first accepted step. After separating the material film impulse from the coupled pressure step, all four 10 m/s vertical balance checks ran to 3.144 ms. The nonlinear material pressure and film solves reached their limits of 1e−6 and 1e−10 or better. Across the 15 accepted entry controls the largest scaled volume, x and z momentum, water energy and combined energy residuals were 1.12e−10, 5.86e−12, 5.44e−12, 7.48e−11 and 7.66e−11. Relative material momentum was below 6.30e−8. The 40 ms P1 free integrations with affine initial velocity gave 60.467 Hz dry, 46.083 Hz with the computed flooded quadrupole and 45.962 Hz with analytical inertia. The full P1 material can deform in other modes in these tests. The fluid inertia is restricted to that one surface harmonic.
 
 Proceed with the twelve fixed launches on M3. No shot data were used in the verification changes.
+
+## Additional control details
+
+At centred-difference perturbations 1e−5 and 1e−6 the relative stress derivative errors were 4.23e−8 and 4.24e−10. The corresponding integrated volume errors were 2.14e−10 and 5.53e−11. Across the three 40 ms affine excitations the maximum relative energy drift was 4.33e−8. The peak stiff displacements were 7.97e−10 R on the oblique test and .000288 R in fine W2. The latter includes rotation. Its vertical compression stayed below 1.04e−10.
