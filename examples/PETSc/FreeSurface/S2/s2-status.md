@@ -2,6 +2,10 @@
 
 **All calculations finished.** The final review and audit passed. See [the decision](s2-final.md) and [the steel comparison](s2-l1.md). There are no eligible soft launches or pending numerical runs.
 
+## Closeout
+
+Snapshot b34baf0fa on fork/skipping-ball-soft. The archive at /hoyt/keckj/splash-soft/s2 contains the source snapshot, binary files, mesh, batch records, reports and logs. All 247 scratch case directories matched the archived copies. All 1,777 entries in MANIFEST.sha256 verified. The archive occupies 113 MiB as reported by du. No S2 executable remained running from either scratch directory. The dedicated waiting reservation 2135844 was cancelled after verification. OAR removed it from the active list and reports Error after deletion. Shared 2135579 remained Running and was left in place. This closeout entry follows the archive snapshot.
+
 ## Campaign log
 
 On branch skipping-ball-soft from afe813b1f. Plan 8083e9151 before controls. Wrapper echo leaves kraken-f10 and kraken-f12 to this work in shared 2135579. Never delete that reservation. Both give cores 168–191, node 7. The separate 2135844 was waiting at 15:28 UTC. Use JOB and NODE with ./on.sh 'bash src/examples/PETSc/FreeSurface/S2/Run.sh ACTION'. Scratch /tmp/keckj-splash-soft-s2-$OAR_JOB_ID. Archive /hoyt/keckj/splash-soft/s2. No detached solvers.
