@@ -1,0 +1,170 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""Integrate signed sphere loads and compare at the first return to still water."""
+import csv
+import math
+import os
+from pathlib import Path
+import shutil
+import sys
+from Peak import peak
+
+sectors = ("front", "rear", "sides", "belly", "upper")
+store = Path(os.environ["STORE"])
+
+
+def save(name, table):
+    fields = list(dict.fromkeys(k for row in table for k in row))
+    with open(name,"w") as stream:
+        writer=csv.DictWriter(stream,fieldnames=fields,lineterminator="\n")
+        writer.writeheader()
+        for row in table:
+            writer.writerow({k:f"{v:.11g}" if isinstance(v,float) else v for k,v in row.items()})
+    shutil.copy2(name,store)
+
+
+def data(path):
+    with open(path) as f:
+        return list(csv.DictReader(f))
+
+
+def reduce(folder,job):
+    name,mode,r,u,angle,m,h,dr,extent,tend,dt,scheme,skin=job.split()
+    r,u,angle,m,h,dr,extent,tend,dt=map(float,(r,u,angle,m,h,dr,extent,tend,dt))
+    case=name.split("_")[0]
+    unit=1000*r**3
+    scale=unit*u
+    f=folder/(name+".status")
+    status=f.read_text().strip() if f.exists() else "interrupted"
+    done=status.startswith("done")
+    table=folder/(name+".csv")
+    rows=[{k:float(v) for k,v in a.items()} for a in data(table)] if table.exists() else []
+    result=dict(batch=folder.name,case=case,binary=(folder/"program").read_text().strip(),
+                h_R=h,dr_R=dr,dt_U_R=dt,dt_us=dt*r/u*1e6,outer_R=extent,
+                scheme=int(scheme),skin="ITTC" if int(skin) else "slip",
+                status=status.split(" seconds=")[0],steps=len(rows),
+                wall_s=float(status.split(" seconds=")[1]) if " seconds=" in status else "")
+    if not rows:
+        return result,[]
+    start=dict(t=0,z=1,vx=math.cos(math.radians(angle)),vz=-math.sin(math.radians(angle)))
+    last=rows[-1]
+    prev=rows[-2] if len(rows)>1 else start
+    exit_found=done and mode=="shot" and last["z"]>=1 and prev["z"]<1 and last["vz"]>0
+    event=("failed" if not done else "exit" if exit_found else "depth_limit"
+           if mode=="shot" and last["z"]<=-.25 else "duration")
+    frac=(1-prev["z"])/(last["z"]-prev["z"]) if exit_found else 1
+    def interp(key):
+        return prev[key]+frac*(last[key]-prev[key])
+    def total(key):
+        return math.fsum(a[key] for a in rows[:-1])+frac*last[key]
+    duration=interp("t")*r/u
+    brake=scale*total("drag")
+    lift=scale*total("lift")
+    speed=u*math.hypot(interp("vx"),interp("vz"))
+    result.update(event=event,nodes=int(last["nodes"]),time_ms=duration*1e3,depth_R=1-min(a["z"] for a in rows),
+                  last_z_R=last["z"],vx_m_s=u*interp("vx"),vz_m_s=u*interp("vz"),
+                  B_mNs=brake*1e3,L_mNs=lift*1e3,mean_B_N=brake/duration,mean_L_N=lift/duration,
+                  steep_mNs=scale*total("steep")*1e3)
+    for k in ("wet","loaded","full"):
+        if k in last:
+            result["mean_"+k+"_mm2"]=total(k)*r*r*1e6/(len(rows)-1+frac)
+            result["peak_"+k+"_mm2"]=max(a[k] for a in rows)*r*r*1e6
+    for k in ("dm","dx","dz","dE","over","umax","iter"):
+        result["max_"+k]=max(abs(a[k]) for a in rows)
+    for k in ("work","projection","mixing","energy"):
+        result[k+"_J"]=last[k]*scale*u
+    if m:
+        result["closure_Ns"]=max(abs(m*u*(start["vx"]-interp("vx"))-brake),
+                                  abs(m*u*(interp("vz")-start["vz"])+m*9.81*duration-lift))
+    if exit_found:
+        result.update(exit_speed_m_s=speed,exit_angle_deg=math.degrees(math.atan2(interp("vz"),interp("vx"))))
+    if done and mode=="early":
+        result.update(error_B_pct=100*(brake/duration/.10584-1),error_L_pct=100*(lift/duration/1.470-1))
+    if done and mode=="steep":
+        result["CF_mean_peak"],result["peak_t_U_R"],result["CF_raw_peak"]=peak(rows)
+    if mode=="tangent":
+        result.update(spurious_dvx=brake/.001397,spurious_dvz=lift/.001397)
+    forces=[]
+    for sector in sectors:
+        b,l=[scale*total(sector+k) for k in "BL"]
+        forces.append(dict(batch=folder.name,run=name,event=event,case=case,h_R=h,dt_U_R=dt,
+                           scheme=scheme,skin=skin,outer_R=extent,sector=sector,B_mNs=b*1000,
+                           L_mNs=l*1000,mean_B_N=b/duration,mean_L_N=l/duration))
+    result["sector_error_Ns"]=max(abs(sum(a[k+"_mNs"] for a in forces)*.001-target)
+                                  for k,target in zip("BL",(brake,lift)))
+    return result,forces
+
+
+
+def compare(table,zones):
+    prior={r["case"]:r for r in data("e1-frozen.csv")}
+    parts=data("e1-accuracy-zones.csv")
+    comparison=[]
+    sector_table=[]
+    for a in table:
+        if not a["case"].startswith("W") or a.get("event")=="failed" or a["binary"]!="P3":
+            continue
+        p=prior[a["case"]]
+        def get(k):
+            return float(p[k]) if p.get(k) else None
+        comp={k:a[k] for k in ("batch","case","scheme","skin","h_R","dt_U_R","outer_R","event","depth_R",
+                              "time_ms","vx_m_s","vz_m_s","B_mNs","L_mNs","mean_full_mm2","mean_loaded_mm2","mean_wet_mm2")}
+        comp.update(observed=p["measured_event"],E1_event=p["event"],E1_depth_R=get("depth_R"),
+                    E1_area_mm2=get("mean_loaded_mm2"),E1_vx_m_s=get("exit_vx_m_s"),
+                    E1_speed=get("exit_m_s"),E1_angle=get("exit_deg"),measured_speed=get("measured_exit_m_s"),
+                    measured_angle=get("measured_exit_deg"),measured_vx_m_s=get("measured_vx_out_m_s"))
+        for source,target in (("exit_time_s","E1_time_ms"),("observed_duration_s","measured_time_ms"),
+                              ("inferred_brake_Ns","inferred_B_mNs"),("inferred_lift_Ns","inferred_L_mNs"),
+                              ("inferred_dpz_Ns","inferred_dpz_mNs"),("brake_Ns","E1_B_mNs"),("lift_Ns","E1_L_mNs")):
+            if get(source) is not None:
+                comp[target]=get(source)*1000
+        if a["event"]=="exit":
+            comp.update(speed=a["exit_speed_m_s"],angle=a["exit_angle_deg"])
+            if comp["measured_vx_m_s"]:
+                comp.update(vx_excess=a["vx_m_s"]-comp["measured_vx_m_s"],
+                            speed_error=comp["speed"]-comp["measured_speed"],
+                            angle_error=comp["angle"]-comp["measured_angle"],
+                            allowance=max(.5,.1*(get("input_m_s")-comp["measured_speed"])))
+            if comp["E1_vx_m_s"]:
+                comp["vx_minus_E1"]=a["vx_m_s"]-comp["E1_vx_m_s"]
+        comparison.append(comp)
+    for a in zones:
+        if not a["case"].startswith("W") or a["event"]=="failed" or a["batch"] in ("pair","second","deep"):
+            continue
+        p=prior[a["case"]]
+        group=[q for q in parts if q["run"]==p["run"] and q["sector"]==("top" if a["sector"]=="upper" else a["sector"])]
+        c=dict(a)
+        if group:
+            for k in ("B","L"):
+                field=k+"_mNs"
+                c["E1_"+field]=sum(float(q[field]) for q in group)
+                if p["exit_time_s"]:
+                    c["E1_mean_"+k+"_N"]=c["E1_"+field]/(1000*float(p["exit_time_s"]))
+        sector_table.append(c)
+    save("l1-comparison.csv",comparison)
+    save("l1-sectors.csv",sector_table)
+
+
+table=[]
+zones=[]
+for folder in sorted(Path("runs").iterdir(),key=lambda d:(d/"inputs").stat().st_mtime):
+    if not (store/folder).is_dir():
+        print("pending",folder)
+        continue
+    for job in (folder/"inputs").read_text().splitlines():
+        rec,forces=reduce(folder,job)
+        table.append(rec)
+        zones.extend(forces)
+        for suff in (".csv",".status"):
+            f=folder/(job.split()[0]+suff)
+            assert f.read_bytes()==(store/f).read_bytes(), f
+save("l1-table.csv",table)
+save("l1-loads.csv",zones)
+compare(table,zones)
+print("rows",len(table),"failed",sum(r["status"]!="done" for r in table))
+for col in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","sector_error_Ns","max_umax"):
+    print(col,max((a.get(col,0),a["batch"],a["case"]) for a in table if a["binary"]=="P3"))
+for a in table:
+    if a["case"].startswith("W") and a["binary"]=="P3":
+        print(*(round(a[k],5) if isinstance(a[k],float) else a[k] for k in (
+            "batch","case","scheme","skin","outer_R","h_R","dt_U_R","event","depth_R","time_ms","vx_m_s","vz_m_s","mean_full_mm2")))
+

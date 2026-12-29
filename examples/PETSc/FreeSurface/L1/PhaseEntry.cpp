@@ -79,6 +79,7 @@ namespace Entry
     Real stiffness, flux, coverage;
     Index axis;
     Face face;
+    Vec antidiffusion;
   };
 
   struct Port
@@ -94,6 +95,8 @@ namespace Entry
     std::array<Index,6> adjacent;
     std::array<Real,6> k;
     Real diag, rhs, head;
+    bool interior;
+    Real lower;
   };
 
   struct Budget
@@ -130,7 +133,7 @@ namespace Entry
     std::vector<Index> m_skin;
     std::vector<Real> m_pressure, m_mass;
     std::vector<Vec> m_momentum, m_frame;
-    Real m_inverse, m_g, m_dt, m_cf;
+    Real m_inverse, m_g, m_dt, m_cf, m_cavitation;
     bool m_still;
     Integer m_scheme;
 
@@ -249,7 +252,7 @@ namespace Entry
               const Real k=axis[d].stiffness[a[d]]*w[e]*w[l]*(d==2?scale*scale:1);
               if(!(k>0))
                 Alert::Exception()<<"Invalid tensor stiffness."<<Alert::Raise;
-              m_edges.push_back({i,j,area,k,0,0,d,face});
+              m_edges.push_back({i,j,area,k,0,0,d,face,Vec::Zero()});
               m_rows[i].adjacent[2*d+1]=j;
               m_rows[j].adjacent[2*d]=i;
               m_rows[i].k[2*d+1]=m_rows[j].k[2*d]=k;
@@ -271,7 +274,7 @@ namespace Entry
     {
       const auto& a=m_nodes[i];
       const Real c=std::clamp(a.water/a.volume,0.,1.);
-      if (!m_scheme || m_scheme>=3 || c==0 || c==1)
+      if (!m_scheme || (m_scheme>=3 && m_scheme<12) || c==0 || c==1)
         return c;
       const Index up=2*d+(i>j);
       const auto& row=m_rows[i];
@@ -281,8 +284,13 @@ namespace Entry
       {
         const auto& k=m_nodes[row.adjacent[up]];
         slope=(b.water/b.volume-k.water/k.volume)/2;
+        if(m_scheme>=12)
+        {
+          const Real l=c-k.water/k.volume,r=b.water/b.volume-c;
+          slope=l*r>0?l*r/(l+r):0;
+        }
       }
-      else if(d==2)
+      else if(d==2 && m_scheme<12)
       {
         slope=b.water/b.volume-c;
       }
@@ -321,6 +329,9 @@ namespace Entry
         a.impulse.setZero();
         a.flat=std::clamp(.5+(a.depth+1-z)/a.width,0.,1.);
         a.out=0;
+        constexpr Real fullTolerance=1.e-7;
+        row.interior=(m_scheme==5 || m_scheme==7 || m_scheme==8 || m_scheme==9) && a.water>=(1-fullTolerance)*a.volume;
+        row.lower=(m_scheme==10 || m_scheme==11 || m_scheme==13) && a.water>=(1-fullTolerance)*a.volume?-m_cavitation*m_dt:0;
         m_frame[i].setZero();
         row.rhs=(a.water-a.volume)/m_dt;
         // Put the hydrostatic head at the upper edge of each full dual.
@@ -336,6 +347,13 @@ namespace Entry
         auto& a=m_nodes[i];
         auto& b=m_nodes[j];
         const Real ci=a.water/a.volume,cj=b.water/b.volume;
+        // Test a mobile wetting line requiring water on the far
+        // endpoint, as opposed to a completely filled first ring.
+        const Real almostFull=m_scheme>=8?.5:1-1.e-7;
+        if(ci<almostFull)
+          m_rows[j].interior=false;
+        if(cj<almostFull)
+          m_rows[i].interior=false;
         const Real rate=(ci+cj)>0?((ci*a.u+cj*b.u)/(ci+cj)-v).dot(e.area):0;
         e.coverage=rate>=0?trace(i,j,e.axis):trace(j,i,e.axis);
         e.flux=rate*e.coverage-e.stiffness*(m_rows[i].head-m_rows[j].head);
@@ -351,6 +369,8 @@ namespace Entry
         const auto i=p.i;
         auto& a=m_nodes[i];
         const Real rate=(a.u-v).dot(p.area);
+        m_rows[i].interior=false;
+        m_rows[i].lower=0;
         p.coverage=rate>=0?a.water/a.volume:a.flat;
         p.flux=rate*p.coverage-m_rows[i].head*p.area.squaredNorm()/a.volume;
         if(m_scheme>=3)
@@ -361,13 +381,32 @@ namespace Entry
         }
       }
       for(auto& a:m_nodes)
-        a.out=a.out*m_dt>a.water?a.water/(a.out*m_dt):1;
+      {
+        const Real swept=a.out*m_dt;
+        // Leave the implicit frame flux only on edges with water
+        // remaining at both endpoints. Either sign of recoil is possible.
+        // A marginally drained support can retain cancellation roundoff
+        // in momentum divided by almost zero mass. Reserve 10% for
+        // recoil and pressure transport in the new trials.
+        const Real capacity=(m_scheme>=5?.9:1.)*a.water;
+        a.flat=std::clamp(2*(capacity-swept)/a.volume,0.,1.);
+        a.out=swept>capacity?capacity/swept:1;
+      }
       for(auto& e:m_edges)
       {
         const Index i=e.i,j=e.j;
         const Real factor=m_nodes[e.flux>0?i:j].out;
+        if(m_scheme>=10)
+        {
+          const auto& a=m_nodes[i];
+          const auto& b=m_nodes[j];
+          m_rows[i].lower=std::max(m_rows[i].lower,-b.flat*b.volume/(2*m_dt*m_rows[j].diag));
+          m_rows[j].lower=std::max(m_rows[j].lower,-a.flat*a.volume/(2*m_dt*m_rows[i].diag));
+        }
         e.flux*=factor;
         e.coverage*=factor;
+        if(m_scheme>=3)
+          e.coverage=std::min({e.coverage,m_nodes[i].flat,m_nodes[j].flat});
         m_rows[i].rhs-=e.flux;
         m_rows[j].rhs+=e.flux;
         m_frame[i]+=e.coverage*e.area;
@@ -377,6 +416,8 @@ namespace Entry
       {
         if(p.flux>0)
           p.flux*=m_nodes[p.i].out;
+        if(m_scheme>=3)
+          p.coverage=std::min(p.coverage,m_nodes[p.i].flat);
         m_rows[p.i].rhs-=p.flux;
         m_frame[p.i]+=p.coverage*p.area;
       }
@@ -401,7 +442,8 @@ namespace Entry
           Real b=r.rhs-m_frame[i].dot(recoil);
           for(Index l=0;l<6;++l)
             b+=r.k[l]*m_pressure[r.adjacent[l]];
-          const Real change=std::max(-m_pressure[i],omega*(b/r.diag-m_pressure[i]));
+          const Real delta=omega*(b/r.diag-m_pressure[i]);
+          const Real change=r.interior?delta:std::max(r.lower-m_pressure[i],delta);
           if(change!=0)
           {
             m_pressure[i]+=change;
@@ -458,6 +500,8 @@ namespace Entry
         const Real unit=rho*std::pow(radius,3);
         m_inverse=free?2*unit/mass:0;
         m_g=gravity*radius/(speed*speed);
+        constexpr Real atmosphereToVapour=99000; // Pa, E1 opening trial.
+        m_cavitation=atmosphereToVapour/(rho*speed*speed);
         constexpr Real nu=1.e-6; // Water kinematic viscosity in m²/s.
         m_cf=skin?.075/std::pow(std::log10(2*radius*speed/nu)-2,2):0;
         mesh(h,dr,mode=="early",extent);
@@ -470,7 +514,7 @@ namespace Entry
         Budget exportFlow{0,0,Vec::Zero()};
         Vec total=Vec::Zero();
         Real work=0,mixing=0,pressureWork=0;
-        output<<"t,z,vx,vz,drag,lift,wet,loaded,frontB,frontL,rearB,rearL,sidesB,sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,mixing,energy,umax,over,iter,nodes,full\n"<<std::setprecision(15);
+        output<<"t,z,vx,vz,drag,lift,wet,loaded,frontB,frontL,rearB,rearL,sidesB,sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,mixing,energy,umax,over,iter,nodes,full,suction\n"<<std::setprecision(15);
         const Real step=m_dt;
         while(time<duration-step*1.e-8)
         {
@@ -481,7 +525,7 @@ namespace Entry
           std::array<Vec,5> zones;
           for(auto& a:zones)
             a.setZero();
-          Real full=0,wet=0,loaded=0,steep=0;
+          Real suction=0,full=0,wet=0,loaded=0,steep=0;
           Vec reaction=Vec::Zero();
           const auto sweeps=project(v,z);
           for(Index i:m_skin)
@@ -494,9 +538,11 @@ namespace Entry
             constexpr Real fullTolerance=1.e-7; // Same resolution as the phase bound check.
             if(c>=1-fullTolerance)
               full+=area;
-            if(m_pressure[i]>0)
+            if(m_pressure[i]!=0)
               loaded+=area;
             Vec force=-m_pressure[i]*a.wall;
+            if(m_pressure[i]<0)
+              suction+=force.z();
             const Vec relative=a.u-v;
             const Vec tangent=relative-normal.dot(relative)*normal;
             const Vec shear=.5*m_cf*area*m_dt*(m_pressure[i]>0?c:0)*tangent.norm()*tangent;
@@ -529,10 +575,32 @@ namespace Entry
             m_momentum[i]=a.u*a.water;
             m_mass[i]=a.water;
           }
-          for(const auto& e:m_edges)
+          for(auto& e:m_edges)
           {
             const Real dm=m_dt*e.flux;
-            const Vec dp=dm*m_nodes[dm>0?e.i:e.j].u;
+            const Index i=dm>0?e.i:e.j,j=dm>0?e.j:e.i;
+            if(m_scheme==6 || m_scheme==7 || m_scheme==9 || m_scheme>=11)
+            {
+              const auto& row=m_rows[i];
+              const Index up=2*e.axis+(i>j);
+              e.antidiffusion.setZero();
+              if(row.k[up]>0 && m_nodes[i].water>0 && m_nodes[j].water>0)
+              {
+                const auto& back=m_nodes[row.adjacent[up]];
+                if(back.water>0)
+                {
+                  const Real courant=std::min(1.,std::abs(dm)/m_nodes[i].water);
+                  for(Index d=0;d<3;++d)
+                  {
+                    const Real l=m_nodes[i].u[d]-back.u[d];
+                    const Real r=m_nodes[j].u[d]-m_nodes[i].u[d];
+                    if(l*r>0)
+                      e.antidiffusion[d]=dm*(1-courant)*l*r/(l+r);
+                  }
+                }
+              }
+            }
+            const Vec dp=dm*m_nodes[i].u+e.antidiffusion;
             m_mass[e.i]-=dm;
             m_mass[e.j]+=dm;
             m_momentum[e.i]-=dp;
@@ -577,6 +645,7 @@ namespace Entry
             const Real dm=std::abs(m_dt*e.flux);
             m_mass[j]-=dm;
             mixing+=dm*(m_nodes[i].impulse-m_nodes[j].u).squaredNorm()/2;
+            mixing-=e.antidiffusion.dot(m_nodes[e.j].u-m_nodes[e.i].u);
           }
           for(const auto& p:m_ports)
           {
@@ -597,7 +666,7 @@ namespace Entry
             output<<','<<-2*a.x()<<','<<2*a.z();
           output<<','<<2*steep<<','<<2*(now.water-initial.water+exportFlow.water)<<','<<2*residual.x()<<','<<2*residual.z()
             <<','<<2*(now.energy-initial.energy+exportFlow.energy-pressureWork+mixing)<<','<<2*work<<','<<2*(work-pressureWork)
-            <<','<<2*mixing<<','<<2*now.energy<<','<<umax<<','<<over<<','<<sweeps<<','<<count<<','<<2*full<<std::endl;
+            <<','<<2*mixing<<','<<2*now.energy<<','<<umax<<','<<over<<','<<sweeps<<','<<count<<','<<2*full<<','<<2*suction<<std::endl;
           if(!std::isfinite(umax+now.energy))
             Alert::Exception()<<"Nonfinite state."<<Alert::Raise;
           if(mode=="shot" && (z>=1 || z<=-.25))

@@ -18,7 +18,7 @@ dest = root/"runs"/batch
 dest.mkdir()
 shutil.copytree(root/"src/examples/PETSc/FreeSurface/L1", dest/"source")
 domains = defaultdict(list)
-for node, cpu in slots():
+for node, cpu in slots()[int(os.getenv("COMPILE_OFFSET","0")):]:
     domains[node].append(cpu)
 print("physical cores", dict(domains))
 cases = [(58.58,1.04),(58.41,2.60),(58.66,3.69),(56.69,4.53),
@@ -96,7 +96,7 @@ for job in jobs:
         if rows:
             r,speed=map(float,job.split()[2:4])
             print("means", *(1000*r*r*speed**2*sum(float(a[k]) for a in rows)/float(rows[-1]["t"]) for k in ("drag","lift")))
-            print("last",*rows[-1].values())
+            print("last",*list(rows[-1].values())[:4])
             print("max",*(f"{max(abs(float(a[k])) for a in rows):.5g}" for k in ("dm","dx","dz","dE","umax","over","iter")))
 shutil.copytree(dest,archive/"runs"/batch)
 

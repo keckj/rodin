@@ -8,6 +8,7 @@ mkdir -p "$Q1"/{src,build,runs} "$STORE"/{logs,runs}
 cp src/$P/D1/placement.py "$Q1/"
 cp src/$P/L1/* "$Q1"/
 if [ -e e1-frozen.csv ]; then cp e1-{frozen,accuracy-zones}.csv "$Q1"/; fi
+if [ -e V4_rigid_R2223.csv ]; then cp V4_rigid_R2223.csv "$Q1"/; fi
 . ./env.sh
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 ulimit -c 0
