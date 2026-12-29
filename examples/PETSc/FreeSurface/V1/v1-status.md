@@ -21,3 +21,5 @@ Transfer batch complete. Nominal and wide .04/100 vertical late .361593 and .368
 15:31 UTC. All 170 non-shot attempts reduced, including the four stale smoke controls. All eight additional 6 m/s comparisons passed the level limits, both changes passed. Nominal W2 returned for all variants. Frozen W2 speed 52.7983 at 2.48267°, +1.94436 m/s horizontally. 26.82% net discrete loss. W4 nominal rising, wider shell still descending at tU/R 19.18. Neither returned yet.
 
 16:10 UTC. Nominal wall matrix complete with exits. Wrote v1-early.md. The direct W4 projection pushes forward .650 mN s. Without wall suction vx rises to 41.165 m/s. Alternatives and 8 R follow separately. Preview walls ended normally.
+
+16:15 UTC. Reintegrated the nominal histories by phase and to common times, an additional diagnostic with no new pass criteria. With wall suction removed W4 lost 1.855 mN s by the earlier return and .329 mN s in the tail. Projection plus transport losses on W4 total .223519 J. See v1-ledger.md.

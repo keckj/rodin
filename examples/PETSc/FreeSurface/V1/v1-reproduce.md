@@ -57,3 +57,11 @@ After wide and transfer finished, the following batch ran on c10 with TEAM_OFFSE
 
     ./on.sh "bash $L group Audit2 refine6 drop6/{.04,.03333}/{100,200,400}/2/35/0/4 drop6/.04/{100,400}/2/35/0/8"
     ./on.sh "bash $L python3 Transfer.py"
+
+## Interval diagnostics
+
+After Summary.py archive, run the following to obtain [the split at deepest penetration and paired time comparisons](v1-phases.csv).
+
+    ./on.sh "bash $L python3 Phases.py"
+
+The down and up rows sum to the interpolated shot. The overlap row is an independent integration to the earlier return of the variant and nominal frozen result. Common and tail differences are variant minus frozen. For each of the two pressure minima, low_ms counts intervals at or below 2325 Pa absolute and suction_ms counts intervals below 101325 Pa. A 1e-5 Pa tolerance excludes floating point noise. Intervals use the same last-step proration as impulse. See [the ledger](v1-ledger.md).
