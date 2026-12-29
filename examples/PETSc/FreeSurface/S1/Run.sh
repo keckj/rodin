@@ -55,12 +55,14 @@ PY
     cp build/$P/{PhaseEntry,ShellChecks} .
     cp Original Dry PhaseEntry ShellChecks *.mesh *.hex "$STORE"
     tail -5 checkbuild.log ;;
+  style) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; ./placement.py bash Style.sh ;;
   modes) cp src/$P/S1/Mode.py "$Q1/"; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 Mode.py "$2" | tee "$STORE/logs/mode-$2" ;;
   batch) cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   rebuild)
     rsync -a src/$P/ "$Q1/src/$P/"
     cd "$Q1"
     trap 'cp -f rebuild.log "$STORE/logs/rebuild-$2.log"' EXIT
+    ./placement.py cmake -S src -B build > refresh.log 2>&1
     cmake --build build --target SoftEntry -j "$(./placement.py)" > rebuild.log 2>&1 || { grep -E 'error:|Error|undefined reference' rebuild.log | head -15 | cut -c1-260; exit 1; }
     cp build/$P/SoftEntry "$2"
     cp "$2" "$STORE/"

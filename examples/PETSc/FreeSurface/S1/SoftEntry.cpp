@@ -1,0 +1,252 @@
+/*
+ * Distributed under the Boost Software License, Version 1.0.
+ * (See accompanying file LICENSE or copy at https://www.boost.org/LICENSE_1_0.txt)
+ */
+
+#include "Material.h"
+#include "Shell.h"
+#include <Eigen/QR>
+
+namespace Entry
+{
+  using FreeSurface::Field;
+  using FreeSurface::Tensor;
+  using FreeSurface::Vector;
+
+  /**
+   * @brief Pressure and film coupling to a moving finite element surface.
+   *
+   * ## Architecture
+   *
+   * The transfer subtracts centre translation and uses the adjoint
+   * load on the solid. Each trial starts from the same material and
+   * phase states. Iterate on mean deformation velocity over the step.
+   */
+  class Interaction final : public Boundary
+  {
+    struct Sample
+    {
+      Index face;
+      Vec weights;
+    };
+
+    // Short history as in the material iteration. Under-relax the part
+    // of the iteration that is not represented by the history.
+    static constexpr Index depth = 8;
+    static constexpr Real relaxation = .4;
+    FreeSurface::Material m_ball;
+    Optional<Shell> m_shell;
+    std::vector<Sample> m_samples, m_corners;
+    std::vector<Tensor> m_reference, m_inverse;
+    std::vector<Real> m_radii;
+    Field m_guess, m_previous, m_last, m_residuals, m_updates;
+    Real m_dt, m_change, m_absolute, m_minimum;
+    Index m_iterations;
+
+    /// @param x Positions relative to the translating centre.
+    void prepare(const Field& x)
+    {
+      for (Index i = 0; i < m_ball.faces.size(); ++i)
+      {
+        Tensor current;
+        for (Index j = 0; j < 3; ++j)
+          current.col(j) = x.col(m_ball.faces[i][j]);
+        if (!(current.determinant() * m_reference[i].determinant() > 0))
+          Alert::Exception() << "Non-radial face " << i << Alert::Raise;
+        m_inverse[i] = current.inverse();
+      }
+    }
+
+    /**
+     * @param sample Cached facet and interpolation weights.
+     * @param direction Unit ray.
+     * @returns Wall radius corrected for the reference chord error.
+     */
+    Real locate(Sample& sample, const Vec& direction) const
+    {
+      // For a fixed material label b the wall point is X b / |X0 b|.
+      // The conical barycentric weights need not sum to one.
+      constexpr Real edgeRoundoff = 1.e-11;
+      for (Index j = 0; j < m_inverse.size(); ++j)
+      {
+        const Index i = (sample.face + j) % m_inverse.size();
+        const Vec w = m_inverse[i] * direction;
+        if (w.minCoeff() >= -edgeRoundoff)
+        {
+          const Real r = 1 / (m_reference[i] * w).norm();
+          sample = {i, r * w};
+          return r;
+        }
+      }
+      Alert::Exception() << "Uncovered radial ray." << Alert::Raise;
+      return 0;
+    }
+
+    /// Construct the end capacity and wall velocity for the current iterate.
+    void predict()
+    {
+      prepare(m_ball.x + m_dt * m_guess);
+      for (Index i = 0; i < m_corners.size(); ++i)
+        m_radii[i] = locate(m_corners[i], m_shell->rays[i]);
+      m_shell->trial(m_radii, m_dt, capacity, swept);
+      for (Index i = 0; i < speed.size(); ++i)
+      {
+        const auto& sample = m_samples[i];
+        speed[i].setZero();
+        for (Index j = 0; j < 3; ++j)
+          speed[i] += sample.weights[j] * m_guess.col(m_ball.faces[sample.face][j]);
+      }
+    }
+
+    public:
+      /// @param u Speed in m/s. @param stiff Use the stiff linearization.
+      Interaction(Real u, bool stiff)
+        : m_ball(u, stiff),
+          m_residuals(m_ball.x.size(), depth),
+          m_updates(m_ball.x.size(), depth)
+      {
+        for (const auto& face : m_ball.faces)
+        {
+          Tensor a;
+          for (Index j = 0; j < 3; ++j)
+            a.col(j) = m_ball.reference.col(face[j]);
+          m_reference.push_back(a);
+        }
+        m_inverse.resize(m_reference.size());
+      }
+
+      /// @returns Full mass in kilograms for soft launches.
+      Real mass() const
+      {
+        return 2 * m_ball.mass.sum() * rho * std::pow(FreeSurface::radius, 3);
+      }
+
+      /// @param axes Water coordinate lines.
+      void attach(const std::array<Line, 3>& axes) override
+      {
+        m_shell.emplace(axes);
+        const Index n = m_shell->plane();
+        m_corners.resize(m_shell->rays.size());
+        m_radii.resize(m_corners.size());
+        m_samples.resize(n);
+        speed.resize(n);
+        impulse.resize(n);
+        swept.resize(m_shell->initial().size());
+        capacity.resize(swept.size());
+      }
+
+      /// @copydoc Boundary::begin
+      void begin(std::vector<Node>& nodes, std::vector<Row>& rows,
+        std::vector<Edge>& edges, std::vector<Port>& ports, Real dt) override
+      {
+        m_dt = dt;
+        m_iterations = 0;
+        m_shell->metrics(nodes, rows, edges, ports);
+        prepare(m_ball.x);
+        for (Index i = 0; i < m_samples.size(); ++i)
+          locate(m_samples[i], m_shell->directions[i]);
+        m_guess = m_ball.v;
+        predict();
+      }
+
+      /// @copydoc Boundary::update
+      bool update() override
+      {
+        Field load = Field::Zero(3, m_ball.x.cols());
+        m_absolute = 0;
+        for (Index i = 0; i < impulse.size(); ++i)
+        {
+          m_absolute += impulse[i].norm();
+          const auto& sample = m_samples[i];
+          for (Index j = 0; j < 3; ++j)
+            load.col(m_ball.faces[sample.face][j]) += sample.weights[j] * impulse[i];
+        }
+        // Centre translation is solved in Water. Project only x and z,
+        // since a symmetric expansion has nonzero half-ball mean y speed.
+        for (Index d : {0, 2})
+        {
+          load.row(d) -=
+            (load.row(d).sum() / m_ball.mass.sum()) * m_ball.mass.transpose();
+        }
+        m_ball.trial(load, m_dt);
+        const Field residual = (m_ball.y - m_ball.x) / m_dt - m_guess;
+        m_change = residual.cwiseAbs().maxCoeff();
+        ++m_iterations;
+        constexpr Real tolerance = 1.e-6; // Fraction of launch speed.
+        constexpr Index limit = 60; // Stop rather than accept a loose iteration.
+        if (m_change <= tolerance)
+        {
+          m_minimum = 1;
+          for (Index i = 0; i < capacity.size(); ++i)
+            m_minimum = std::min(m_minimum, capacity[i] / m_shell->initial()[i]);
+          m_ball.accept(load, m_dt);
+          m_shell->commit();
+          return true;
+        }
+        if (!residual.allFinite() || m_iterations >= limit)
+          Alert::Exception() << "Coupling residual " << m_change << Alert::Raise;
+        const Field next = m_guess + relaxation * residual;
+        m_guess = next;
+        if (m_iterations > 1)
+        {
+          const Index slot = (m_iterations - 2) % depth;
+          m_residuals.col(slot) = residual.reshaped() - m_previous.reshaped();
+          m_updates.col(slot) = next.reshaped() - m_last.reshaped();
+          const Index count = std::min(depth, m_iterations - 1);
+          const Vector weights =
+            m_residuals.leftCols(count).colPivHouseholderQr().solve(residual.reshaped());
+          m_guess.reshaped() -= m_updates.leftCols(count) * weights;
+        }
+        m_last = next;
+        m_previous = residual;
+        predict();
+        return false;
+      }
+
+      /// @copydoc Boundary::record
+      void record(bool header, std::ostream& out) const override
+      {
+        m_ball.record(header, out);
+        if (header)
+          out << ",fsi,residual,normal,minCapacity";
+        else
+        {
+          out << ',' << m_iterations << ',' << m_change << ',' << 2 * m_absolute << ','
+              << m_minimum;
+        }
+      }
+  };
+}
+
+int main()
+{
+  using namespace Entry;
+  std::string path, mode;
+  Real r, u, angle, mass;
+  if (!(std::cin >> path >> mode >> r >> u >> angle >> mass))
+    return EXIT_FAILURE;
+  std::ofstream out(path + ".csv"), status(path + ".status");
+  const auto start = std::chrono::steady_clock::now();
+  try
+  {
+    const bool soft = mode == "soft" || mode == "balance";
+    Interaction body(u, !soft);
+    std::string controls;
+    std::getline(std::cin, controls);
+    std::ostringstream data;
+    data << std::setprecision(17) << mode << ' ' << r << ' ' << u << ' ' << angle << ' '
+         << (soft ? body.mass() : mass) << controls;
+    std::istringstream input(data.str());
+    Water().run(input, out, &body, mode == "soft" ? .002 / r : 0);
+    status << "done";
+  }
+  catch (const std::exception& e)
+  {
+    status << "failed " << e.what() << std::endl;
+    return EXIT_FAILURE;
+  }
+  status
+    << " seconds="
+    << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count()
+    << std::endl;
+}

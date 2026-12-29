@@ -164,8 +164,10 @@ namespace Entry
     /// @returns True if the trial has converged. Otherwise supply new trial data.
     virtual bool update() = 0;
 
-    /// @param header Write column names if true, accepted values otherwise.
-    /// @param out CSV history.
+    /**
+     * @param header Write column names if true, accepted values otherwise.
+     * @param out CSV history.
+     */
     virtual void record(bool header, std::ostream& out) const = 0;
   };
 
@@ -458,7 +460,8 @@ namespace Entry
           (ci + cj) > 0 ? ((ci * a.u + cj * b.u) / (ci + cj) - v).dot(e.area) : 0;
         const Real relative = rate - (m_body && e.axis == 2 ? m_body->swept[i] : 0);
         e.coverage = relative >= 0 ? trace(i, j, e.axis) : trace(j, i, e.axis);
-        e.flux = relative * e.coverage - e.stiffness * (m_rows[i].head - m_rows[j].head);
+        e.flux =
+          relative * e.coverage - e.stiffness * (m_rows[i].head - m_rows[j].head);
         if (m_scheme >= 3)
         {
           const bool left = v.x() * e.area.x() < 0;
@@ -553,7 +556,7 @@ namespace Entry
         if (a.water > 0 || m_rows[i].rhs > 0 || m_pressure[i] > 0)
           candidates.push_back(i);
       }
-      const Index sweeps = relax(candidates,recoil);
+      const Index sweeps = relax(candidates, recoil);
       v -= recoil;
       for (auto& e : m_edges)
       {
@@ -623,8 +626,8 @@ namespace Entry
        * @param body Optional deforming boundary.
        * @param gap Release clearance in radii.
        */
-      void run(std::istream& input, std::ostream& output, Boundary* body = nullptr,
-        Real gap = 0)
+      void run(
+        std::istream& input, std::ostream& output, Boundary* body = nullptr, Real gap = 0)
       {
         m_body = body;
         Real radius, speed, angle, mass, h, dr, extent, duration;
@@ -1009,8 +1012,8 @@ namespace Entry
             const Vec residual =
               now.momentum - initial.momentum + exportFlow.momentum + total;
             output << time << ',' << z << ',' << v.x() << ',' << v.z() << ','
-                   << -2 * reaction.x() << ',' << 2 * reaction.z() << ',' << 2 * wet << ','
-                   << 2 * loaded;
+                   << -2 * reaction.x() << ',' << 2 * reaction.z() << ',' << 2 * wet
+                   << ',' << 2 * loaded;
             for (const auto& a : zones)
               output << ',' << -2 * a.x() << ',' << 2 * a.z();
             output << ',' << 2 * steep << ','
@@ -1020,8 +1023,8 @@ namespace Entry
                 (now.energy - initial.energy + exportFlow.energy - pressureWork + mixing)
                    << ',' << 2 * work << ',' << 2 * (work - pressureWork) << ','
                    << 2 * mixing << ',' << 2 * now.energy << ',' << umax << ',' << over
-                   << ',' << sweeps << ',' << count << ',' << 2 * full << ',' << 2 * suction
-                   << ',' << 2 * filmArea << ',' << 2 * filmLift;
+                   << ',' << sweeps << ',' << count << ',' << 2 * full << ','
+                   << 2 * suction << ',' << 2 * filmArea << ',' << 2 * filmLift;
             if (body)
               body->record(false, output);
             output << std::endl;
@@ -1037,6 +1040,5 @@ namespace Entry
       }
   };
 }
-
 
 #endif
