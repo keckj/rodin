@@ -50,3 +50,10 @@ Once complete, replay the following from the work folder. Verify.py compares loc
 |43|Extend angular edges to at least 3.2 instead of 2.4.|
 
 The historical switches 22, 23, 28, 31 and 33 retain their original definitions in the audit copy of P13. The shear variant is 35 with skin 1. See [selection](v1-selection.md) for the earlier binaries. The comparison with 40 measures changed trajectories as well as deleted impulses. Percentages direct_pct and brake_removed_pct have distinct meanings.
+
+## Supplemental measured-velocity transfer
+
+After wide and transfer finished, the following batch ran on c10 with TEAM_OFFSET=10. Run the second command after the combined reduction. Display.py prints the checks in the force report, and Display.py shots prints the dimensional shot rows.
+
+    ./on.sh "bash $L group Audit2 refine6 drop6/{.04,.03333}/{100,200,400}/2/35/0/4 drop6/.04/{100,400}/2/35/0/8"
+    ./on.sh "bash $L python3 Transfer.py"

@@ -46,3 +46,9 @@ Frozen 35, 4 m/s. Each cell reports the mean over .5–1, with upper limit .3338
 The .04 and .03333 rows fail at **both L1 shot time steps**, including .005. Even the .0025 step fails. At nominal 4 R the final .03333/400 peak is .9920, full mean .54158 and final fifth .32180 against .19545 measured. Both peak and full mean are inside their bands. The changes from .04/400 and .03333/200 in the late mean are each below .007. Small increments and the correct peak can coexist with a failed late force. Radial and angular pitch vary together. The endpoint of each graded grid moves with pitch, so these changes do not isolate spatial truncation alone. The misses persist on increasing the minimum radial extent.
 
 In contrast the short prescribed oblique means at .04 and increments .01/.005 are .10096/1.31402 and .11023/1.33235 N. At .03333 they are .10187/1.27269 and .10660/1.28117 N. All pass, including the final changes. Each has a partial step to end at 10.5 μs. This reproduces the contrast between a shallow check and a sustained load.
+
+## The independent 6 m/s pass survives transfer
+
+The original measured full-interval target corresponds to 15.1535 N. The additional .04/100 nominal prediction was 15.1912 N. All eight [further measured-velocity comparisons](v1-transfer.csv) stayed inside the same bands. At .03333/400, 4 R, the mean coefficient was .53601 and the fifths were .89809, .68077, .44003, .34710 and .31407. The largest bin changes in pitch and step were .01001 and .00778. The horizontal residual coefficient was below 2 × 10⁻¹² throughout these eight runs.
+
+The two measured records have different late forces. The dimensionless calculated final fifth moves little from .32180 at 4 m/s to .31407 at 6 m/s on .03333/400, whereas the data move from .19545 to .26964. The pass at 6 m/s warrants credit on that case. The across-speed discrepancy and the original 4 m/s failure remain.
