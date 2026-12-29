@@ -23,3 +23,8 @@ assert len(Path("runs/short-PETSc_Window/window.csv").read_text().splitlines()) 
 check(Path("e2/W7-PETSc_Window"), Path("runs/prefix"), 2448)
 if "--full" in sys.argv:
     check(Path("e2/W7-PETSc_Window"), Path("runs/W7-0.25-0.75"), 2448, True)
+if "--rescue" in sys.argv:
+    for dt in (1.5, .75):
+        old = Path(f"runs/W7-0.1875-{dt}")
+        length = len((old/"history.csv").read_text().splitlines())-1
+        check(old, Path(f"runs/W7-rescue-{dt}"), length, True)

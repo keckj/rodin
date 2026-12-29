@@ -643,7 +643,7 @@ namespace FreeSurface
     constexpr Real tolerance = 5.e-12; // Mass and first moments in scaled units.
     for (Index pass = 0;; ++pass)
     {
-      if (movingRetreat && obstacle && !solid)
+      if ((movingRetreat || meridian) && obstacle && !solid)
       {
         // Projecting an overlap after moment correction can invalidate
         // the adjacent cell. Approach the carried mesh from the trial
@@ -653,6 +653,11 @@ namespace FreeSurface
         };
         if (std::ranges::any_of(wet, inverted))
         {
+          // Arc motion already records the rigid displacement. Use it as
+          // an anchor only if ordinary retreat or gap correction left an
+          // inversion. Keep the original anchor for every other operation.
+          const bool previous = movingRetreat;
+          movingRetreat = true;
           retreat(crossings());
           if (std::ranges::any_of(wet, inverted))
           {
@@ -664,6 +669,7 @@ namespace FreeSurface
               ++backtracks;
             }
           }
+          movingRetreat = previous;
         }
       }
       measure();

@@ -25,6 +25,9 @@ def commands(batch):
         for binary in ("PETSc_E2", program):
             yield "short-"+binary, w7(.25, .75, 150, binary)
         yield "prefix", w7(.25, .75, 1835.25)
+    elif batch == "rescue":
+        for dt in (1.5, .75):
+            yield f"W7-rescue-{dt}", w7(.1875, dt, 2200)
     elif batch == "window":
         for h in (.25, .1875):
             for dt in (1.5, .75):
