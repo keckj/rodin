@@ -1,0 +1,17 @@
+e2/R-0.075-PETSc_Window runs/R-0.075 41 identical states excluding wall time
+e2/R-0.05-PETSc_Window runs/R-0.05 41 identical states excluding wall time
+runs/short-PETSc_E2 runs/short-PETSc_Window 201 identical states excluding wall time
+e2/W7-PETSc_Window runs/prefix 2448 identical states excluding wall time
+e2/W7-PETSc_Window runs/W7-0.25-0.75 2448 identical states excluding wall time
+runs/W7-0.1875-1.5 runs/W7-rescue-1.5 1208 identical states excluding wall time
+runs/W7-0.1875-0.75 runs/W7-rescue-0.75 2613 identical states excluding wall time
+runs/bits-0.075-PETSc_Old runs/bits-0.075-PETSc_Fresh 41 identical states excluding wall time
+0.075 38660704 bytes identical including all nodal values
+runs/bits-0.05-PETSc_Old runs/bits-0.05-PETSc_Fresh 41 identical states excluding wall time
+0.05 100294528 bytes identical including all nodal values
+runs/bits-short-PETSc_Fresh maximum absolute diagnostic closure difference 1.282235803808008e-19
+runs/bits-short-PETSc_Old runs/bits-short-PETSc_Fresh 201 identical states excluding wall time and derived closure
+short 28165728 bytes identical including all nodal values
+runs/bits-prefix-PETSc_Fresh maximum absolute diagnostic closure difference 6.25824774554491e-18
+runs/bits-prefix-PETSc_Old runs/bits-prefix-PETSc_Fresh 2448 identical states excluding wall time and derived closure
+prefix 343033344 bytes identical including all nodal values

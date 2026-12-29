@@ -1,0 +1,7 @@
+W1-base 2064 2064 identical except elapsed time True
+W2-base 1502 1502 identical except elapsed time True
+W3-base 1375 1375 identical except elapsed time True
+W4-base 1561 1561 identical except elapsed time True
+S_V2-100 301 301 identical except elapsed time True
+S_A-100 301 301 identical except elapsed time True
+S_B-100 301 301 identical except elapsed time True

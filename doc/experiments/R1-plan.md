@@ -25,7 +25,7 @@ Work only on skipping-ball-window, Rodin finite elements only. Build, compute an
 
 ## Frozen before the first trajectory
 
-[Full tabulation](r1-reference.csv) and [source checks](Sources.md). The five vertical bins are .934, .875, .553, .287, .118 for the constant-speed sphere model, and .847, .801, .478, .316, .270 for the rigid experiment. The oblique literal B/L means are .31425/.41021. Carry the half-scale comparison .15712/.20510 throughout because of the internal discrepancy documented in the source checks. Keep the original pass rules. Run on the assigned portion of job 2135579 per the 12:35 UTC on.sh update. Never release that shared job.
+[Full tabulation](r1/r1-reference.csv) and [source checks](R1-sources.md). The five vertical bins are .934, .875, .553, .287, .118 for the constant-speed sphere model, and .847, .801, .478, .316, .270 for the rigid experiment. The oblique literal B/L means are .31425/.41021. Carry the half-scale comparison .15712/.20510 throughout because of the internal discrepancy documented in the source checks. Keep the original pass rules. Run on the assigned portion of job 2135579 per the 12:35 UTC on.sh update. Never release that shared job.
 
 ## Supplemental geometry test after the first fine W7 failure
 

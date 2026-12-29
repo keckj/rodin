@@ -11,7 +11,8 @@ def check(old, new, n, prefix=False, raw=False):
             return [{k:v for k,v in row.items() if k != "wall"} for row in csv.DictReader(f)]
     a, b = states(old), states(new)
     assert len(a) == n and (len(b) >= n if prefix else len(b) == n)
-    if raw and "closure" in a[0]:
+    derived = raw and "closure" in a[0]
+    if derived:
         # In the builds with extra binary I/O this derived diagnostic can
         # round differently. Require identical binary operands below.
         difference = max(abs(float(x.pop("closure"))-float(y.pop("closure")))
@@ -20,8 +21,8 @@ def check(old, new, n, prefix=False, raw=False):
         assert difference < 1.e-15
     for k, (x, y) in enumerate(zip(a, b)):
         assert x == y, (new, k, [(i, x[i], y.get(i)) for i in x if x[i] != y.get(i)])
-    print(old, new, n, "identical states excluding wall time",
-          "and derived closure" if raw else "")
+    note = " and derived closure" if derived else ""
+    print(old, new, n, "identical states excluding wall time"+note)
 
 
 for h in (.075, .05):
