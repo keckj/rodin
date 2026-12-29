@@ -23,3 +23,7 @@ Interpolate the first upward return of the bottom to the static plane. Compare t
 ## Execution
 
 Only Rodin PhaseEntry through on.sh on the assigned part of 2135579. Isolate scratch and archive from L1. Stage inputs and build in /tmp, bind workers and memory per actual domain before initialization, record page maps, use and throughput. Save complete and failed histories under /hoyt/keckj/splash-audit/v1. Never release the shared job. Mirror V1 documents on skipping-ball-audit.
+
+## Supplemental theory check before running the oblique case
+
+Keep the primary tests unchanged. To probe backward force independently of the vertical drops, also prescribe R = 22.23 mm, U = 6 m/s, 60° down for one vertical radius. Use the same h, steps and widths as for fixed6. Use R1's pre-existing readings of [Miloh, Eq. 6 and Figs. 2 and 5](https://www3.eng.cam.ac.uk/~hemh1/dambusters/calcs/Miloh1.pdf). The five backward coefficients are .0416233, .1717978, .3185891, .4584522, .5807783, mean .3142481. Upward they are .5469219, .6429375, .4890000, .2828750, .0893125, mean .4102094. Repeat with all targets halved given the reported normalization conflict. Keep the vertical tolerances for lift. For brake use max(.04,30%) per bin, max(.025,15%) for changes, 25% for the mean. This is supplementary approximate theory, with no new selection. Check transfer of the original 4 m/s reference at the shot pitch and step as a diagnostic.

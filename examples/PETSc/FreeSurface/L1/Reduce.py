@@ -200,41 +200,42 @@ def compare(table,zones):
     save("l1-sectors.csv",sector_table)
 
 
-if len(sys.argv)>1:
-    # Preview completed cases without changing the tables during a batch.
-    for batch in sys.argv[1:]:
-        folder=Path("runs")/batch
-        for job in (folder/"inputs").read_text().splitlines():
-            path=folder/(job.split()[0]+".status")
-            if not path.exists() or not path.read_text().startswith("done"):
-                continue
-            row,_=reduce(folder,job)
-            print(row["run"],row["event"],*(f"{row[key]:.6g}" if key in row else "-" for key in
-                  ("vx_m_s","vz_m_s","exit_speed_m_s","exit_angle_deg","depth_R","time_ms",
-                   "mean_full_mm2","mean_film_mm2","B_mNs","L_mNs","projection_J","mixing_J","work_J","body_loss_J")))
-    sys.exit(0)
+if __name__ == "__main__":
+    if len(sys.argv)>1:
+        # Preview completed cases without changing the tables during a batch.
+        for batch in sys.argv[1:]:
+            folder=Path("runs")/batch
+            for job in (folder/"inputs").read_text().splitlines():
+                path=folder/(job.split()[0]+".status")
+                if not path.exists() or not path.read_text().startswith("done"):
+                    continue
+                row,_=reduce(folder,job)
+                print(row["run"],row["event"],*(f"{row[key]:.6g}" if key in row else "-" for key in
+                      ("vx_m_s","vz_m_s","exit_speed_m_s","exit_angle_deg","depth_R","time_ms",
+                       "mean_full_mm2","mean_film_mm2","B_mNs","L_mNs","projection_J","mixing_J","work_J","body_loss_J")))
+        sys.exit(0)
 
-table=[]
-zones=[]
-for folder in sorted(Path("runs").iterdir(),key=lambda d:(d/"inputs").stat().st_mtime):
-    if not (store/folder).is_dir():
-        print("pending",folder)
-        continue
-    for file in ("inputs","program","placement"):
-        assert (folder/file).read_bytes()==(store/folder/file).read_bytes()
-    for job in (folder/"inputs").read_text().splitlines():
-        rec,forces=reduce(folder,job)
-        table.append(rec)
-        zones.extend(forces)
-        for suff in (".csv",".status"):
-            f=folder/(job.split()[0]+suff)
-            assert f.read_bytes()==(store/f).read_bytes(), f
-save("l1-table.csv",table)
-save("l1-loads.csv",zones)
-compare(table,zones)
-print("rows",len(table),"failed",sum(r["status"]!="done" for r in table))
-for binary in dict.fromkeys(a["binary"] for a in table):
-    results=[a for a in table if a["binary"]==binary]
-    print(binary,len(results),*(f"{col}={max(a.get(col,0) for a in results):.4g}"
-        for col in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","sector_error_Ns","max_umax")))
+    table=[]
+    zones=[]
+    for folder in sorted(Path("runs").iterdir(),key=lambda d:(d/"inputs").stat().st_mtime):
+        if not (store/folder).is_dir():
+            print("pending",folder)
+            continue
+        for file in ("inputs","program","placement"):
+            assert (folder/file).read_bytes()==(store/folder/file).read_bytes()
+        for job in (folder/"inputs").read_text().splitlines():
+            rec,forces=reduce(folder,job)
+            table.append(rec)
+            zones.extend(forces)
+            for suff in (".csv",".status"):
+                f=folder/(job.split()[0]+suff)
+                assert f.read_bytes()==(store/f).read_bytes(), f
+    save("l1-table.csv",table)
+    save("l1-loads.csv",zones)
+    compare(table,zones)
+    print("rows",len(table),"failed",sum(r["status"]!="done" for r in table))
+    for binary in dict.fromkeys(a["binary"] for a in table):
+        results=[a for a in table if a["binary"]==binary]
+        print(binary,len(results),*(f"{col}={max(a.get(col,0) for a in results):.4g}"
+            for col in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","sector_error_Ns","max_umax")))
 
