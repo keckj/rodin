@@ -15,4 +15,3 @@ with open("l1-"+file+".csv") as stream:
             except ValueError:
                 return val or "-"
         print(*(display(row[k]) for k in cols))
-

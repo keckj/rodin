@@ -74,4 +74,3 @@ with open("l1-placement.csv","w") as stream:
 shutil.copy2("l1-placement.csv",store)
 sampled=[r for r in read("placement") if int(r["samples"])]
 print("sampled",len(sampled),"worst remote",max(int(r["peak_remote_pages"]) for r in sampled))
-

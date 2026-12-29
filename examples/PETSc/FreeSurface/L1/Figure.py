@@ -134,4 +134,3 @@ label(38,745,"Dashed horizontal lines show speeds inferred from measured exit sp
 ET.ElementTree(svg).write("l1-paths.svg",encoding="utf-8",xml_declaration=True)
 ET.parse("l1-paths.svg")
 shutil.copy2("l1-paths.svg",os.environ["STORE"])
-

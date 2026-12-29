@@ -93,7 +93,7 @@ summary=[]
 sectors=[]
 for prior in read("e1-frozen.csv"):
     case=prior["case"]
-    selected=[r for r in read("l1-frozen.csv") if r["case"]==case and r["use"]=="frozen_slip"]
+    selected=[r for r in read("l1-frozen.csv") if r["case"]==case and r["status"]=="done"]
     if not selected:
         continue
     h,cuts=e1_series(Path("frozen")/prior["run"])

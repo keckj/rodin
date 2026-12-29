@@ -110,4 +110,3 @@ for job in jobs:
             print("last",*list(rows[-1].values())[:4])
             print("max",*(f"{max(abs(float(a[k])) for a in rows):.5g}" for k in ("dm","dx","dz","dE","umax","over","iter")))
 shutil.copytree(dest,archive/"runs"/batch)
-

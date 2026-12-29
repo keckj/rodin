@@ -79,4 +79,3 @@ for case in sorted({r["case"] for r in rows}):
                 assert math.isclose(sum(num(r,field) for r in z),num(a,field),abs_tol=1.e-7), (a["run"],field)
 write("refinement",differences)
 write("attribution",attribution)
-

@@ -28,4 +28,3 @@ for job in (folder/"inputs").read_text().splitlines():
         values=[4*sum(float(a["lift"]) for a in rows[len(rows)//2:])/math.pi]
     print(name,status,len(rows),*(round(v,7) for v in values),
           *(f"{max(abs(float(a[k])) for a in rows):.4g}" for k in ("umax","dE","iter")))
-

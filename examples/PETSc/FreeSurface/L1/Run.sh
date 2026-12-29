@@ -86,4 +86,3 @@ PY
     exec ./placement.py python3 -B Audit.py ;;
   *) cd "$Q1"; exec ./placement.py "$@" ;;
 esac
-

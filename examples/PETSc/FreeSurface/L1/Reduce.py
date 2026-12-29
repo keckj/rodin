@@ -52,7 +52,7 @@ def reduce(folder,job):
         spacing*=1.16
     result["actual_outer_R"]=radius
     result["use"]=("failed" if not done else "verification" if mode!="shot" else
-                   {"P1b":"reject_tangent","P3":"reject_late_and_instability","P13":"frozen_slip"}.get(result["binary"],"review"))
+                   {"P1b":"reject_tangent","P3":"reject_late_and_instability","P13":"diagnostic_pressure_gain"}.get(result["binary"],"review"))
     if not rows:
         return result,[]
     start=dict(t=0,z=1,vx=math.cos(math.radians(angle)),vz=-math.sin(math.radians(angle)))
@@ -154,6 +154,9 @@ def compare(table,zones):
                     E1_vz_m_s=get("exit_vz_m_s"),E1_x_exit_R=get("exit_x_R"),
                     E1_speed=get("exit_m_s"),E1_angle=get("exit_deg"),measured_speed=get("measured_exit_m_s"),
                     measured_angle=get("measured_exit_deg"),measured_vx_m_s=get("measured_vx_out_m_s"))
+        if p["event"]!="exit":
+            comp.update(E1_stop_ms=1000*get("last_time_s"),E1_stop_vx_m_s=get("last_vx_m_s"),
+                        E1_stop_vz_m_s=get("last_vz_m_s"))
         for source,target in (("exit_time_s","E1_time_ms"),("observed_duration_s","measured_time_ms"),
                               ("inferred_brake_Ns","inferred_B_mNs"),("inferred_lift_Ns","inferred_L_mNs"),
                               ("inferred_dpz_Ns","inferred_dpz_mNs"),("brake_Ns","E1_B_mNs"),("lift_Ns","E1_L_mNs")):
@@ -237,4 +240,3 @@ for binary in dict.fromkeys(a["binary"] for a in table):
     results=[a for a in table if a["binary"]==binary]
     print(binary,len(results),*(f"{col}={max(a.get(col,0) for a in results):.4g}"
         for col in ("max_dm","max_dx","max_dz","max_dE","closure_Ns","sector_error_Ns","max_umax")))
-

@@ -20,4 +20,3 @@ if __name__ == "__main__":
             rows = [{k:float(v) for k,v in r.items()} for r in csv.DictReader(stream)]
         if rows and rows[-1]["t"]>.9999:
             print(f, *peak(rows),sum(r["steep"] for r in rows))
-
