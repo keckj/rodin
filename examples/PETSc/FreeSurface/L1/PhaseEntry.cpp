@@ -48,6 +48,28 @@ namespace Entry
     Real volume, water, depth, width;
     Vec wall, u, impulse;
     bool mirror;
+    Real flat, out;
+  };
+
+  /// Geometric horizontal transport of an undisturbed free surface.
+  struct Face
+  {
+    std::array<Vec,4> corners;
+
+    /// @returns Immersed x projection at sphere elevation @p z.
+    Real cut(Real z) const
+    {
+      Real result=0;
+      for(Index k=0;k<4;++k)
+      {
+        const auto& a=corners[k];
+        const auto& b=corners[(k+1)%4];
+        const Real lo=std::min(a.z(),b.z())+z, hi=std::max(a.z(),b.z())+z;
+        if(lo<0)
+          result-=(b.y()-a.y())*(hi<=0?lo+hi:lo*lo/(lo-hi))/2;
+      }
+      return result;
+    }
   };
 
   struct Edge
@@ -56,6 +78,7 @@ namespace Entry
     Vec area;
     Real stiffness, flux, coverage;
     Index axis;
+    Face face;
   };
 
   struct Port
@@ -63,6 +86,7 @@ namespace Entry
     Index i;
     Vec area;
     Real flux, coverage;
+    Face face;
   };
 
   struct Row
@@ -169,10 +193,26 @@ namespace Entry
           r[d]=lo[d];
           width+=std::abs(z-position(r).z());
         }
-        const Real depth=-1-centre.z();
+        Real depth=-1-centre.z();
+        if(m_scheme>=3)
+        {
+          Real zmin=centre.z(),zmax=centre.z();
+          for(Index k=0;k<8;++k)
+          {
+            Vec r(lo);
+            for(Index d=0;d<3;++d)
+              if(k&(1<<d))
+                r[d]=hi[d];
+            const Real level=position(r).z();
+            zmin=std::min(zmin,level);
+            zmax=std::max(zmax,level);
+          }
+          depth=-1-(zmin+zmax)/2;
+          width=zmax-zmin;
+        }
         // A one-cell ramp represents partial occupation of the nodal dual.
         Real c=std::clamp(.5+depth/width,0.,1.);
-        m_nodes[i]={volume,c*volume,depth,width,Vec::Zero(),Vec::Zero(),Vec::Zero(),a[1]==0};
+        m_nodes[i]={volume,c*volume,depth,width,Vec::Zero(),Vec::Zero(),Vec::Zero(),a[1]==0,c,0};
         for(Index d=0;d<3;++d)
         {
           const Index e=(d+1)%3,l=(d+2)%3;
@@ -187,6 +227,9 @@ namespace Entry
             c1[l]=t[l]=hi[l];
             // The stereographic chart is left handed.
             const Vec area=side*(position(b)-position(c1)).cross(position(t)-position(p))*(-.5);
+            Face face{{position(p),position(c1),position(t),position(b)}};
+            if(side<0)
+              std::swap(face.corners[1],face.corners[3]);
             if(side<0 && d==2)
             {
               m_nodes[i].wall=-area;
@@ -195,7 +238,7 @@ namespace Entry
             else if(side<0 || a[d]+1==axis[d].x.size())
             {
               if(!(d==1 && side<0))
-                m_ports.push_back({i,area,0,0});
+                m_ports.push_back({i,area,0,0,face});
             }
             else
             {
@@ -206,7 +249,7 @@ namespace Entry
               const Real k=axis[d].stiffness[a[d]]*w[e]*w[l]*(d==2?scale*scale:1);
               if(!(k>0))
                 Alert::Exception()<<"Invalid tensor stiffness."<<Alert::Raise;
-              m_edges.push_back({i,j,area,k,0,0,d});
+              m_edges.push_back({i,j,area,k,0,0,d,face});
               m_rows[i].adjacent[2*d+1]=j;
               m_rows[j].adjacent[2*d]=i;
               m_rows[i].k[2*d+1]=m_rows[j].k[2*d]=k;
@@ -228,7 +271,7 @@ namespace Entry
     {
       const auto& a=m_nodes[i];
       const Real c=std::clamp(a.water/a.volume,0.,1.);
-      if (!m_scheme || c==0 || c==1)
+      if (!m_scheme || m_scheme>=3 || c==0 || c==1)
         return c;
       const Index up=2*d+(i>j);
       const auto& row=m_rows[i];
@@ -250,6 +293,20 @@ namespace Entry
       return std::clamp(c+slope,0.,std::min(1.,2*c));
     }
 
+    /// @returns Horizontal correction to donor transport on @p face with projection @p sx,
+    /// upstream node @p a, fraction @p c and elevation @p z.
+    Real correction(const Face& face,Real sx,const Node& a,Real c,Real z) const
+    {
+      const Real h=a.flat;
+      if(h<=0 || h>=1)
+        return 0;
+      const Real wet=face.cut(z);
+      const bool retain=m_scheme==4 && a.wall.squaredNorm()>0;
+      const Real s=c<h?c/h:(c-h)/(1-h);
+      const Real f=retain?s*s:s;
+      return (c<h?f*wet:wet+f*(sx-wet))-c*sx;
+    }
+
     /// @param v Predicted body speed, updated by pressure.
     /// @param z Body elevation in radii.
     /// @returns Number of projected relaxation sweeps.
@@ -262,6 +319,8 @@ namespace Entry
         auto& a=m_nodes[i];
         auto& row=m_rows[i];
         a.impulse.setZero();
+        a.flat=std::clamp(.5+(a.depth+1-z)/a.width,0.,1.);
+        a.out=0;
         m_frame[i].setZero();
         row.rhs=(a.water-a.volume)/m_dt;
         // Put the hydrostatic head at the upper edge of each full dual.
@@ -280,6 +339,35 @@ namespace Entry
         const Real rate=(ci+cj)>0?((ci*a.u+cj*b.u)/(ci+cj)-v).dot(e.area):0;
         e.coverage=rate>=0?trace(i,j,e.axis):trace(j,i,e.axis);
         e.flux=rate*e.coverage-e.stiffness*(m_rows[i].head-m_rows[j].head);
+        if(m_scheme>=3)
+        {
+          const bool left=v.x()*e.area.x()<0;
+          e.flux-=v.x()*correction(e.face,e.area.x(),left?a:b,left?ci:cj,z);
+          (e.flux>0?a:b).out+=std::abs(e.flux);
+        }
+      }
+      for(auto& p:m_ports)
+      {
+        const auto i=p.i;
+        auto& a=m_nodes[i];
+        const Real rate=(a.u-v).dot(p.area);
+        p.coverage=rate>=0?a.water/a.volume:a.flat;
+        p.flux=rate*p.coverage-m_rows[i].head*p.area.squaredNorm()/a.volume;
+        if(m_scheme>=3)
+        {
+          const Real c=v.x()*p.area.x()<0?a.water/a.volume:a.flat;
+          p.flux-=v.x()*correction(p.face,p.area.x(),a,c,z);
+          a.out+=std::max(0.,p.flux);
+        }
+      }
+      for(auto& a:m_nodes)
+        a.out=a.out*m_dt>a.water?a.water/(a.out*m_dt):1;
+      for(auto& e:m_edges)
+      {
+        const Index i=e.i,j=e.j;
+        const Real factor=m_nodes[e.flux>0?i:j].out;
+        e.flux*=factor;
+        e.coverage*=factor;
         m_rows[i].rhs-=e.flux;
         m_rows[j].rhs+=e.flux;
         m_frame[i]+=e.coverage*e.area;
@@ -287,13 +375,10 @@ namespace Entry
       }
       for(auto& p:m_ports)
       {
-        const auto i=p.i;
-        auto& a=m_nodes[i];
-        const Real rate=(a.u-v).dot(p.area);
-        p.coverage=rate>=0?a.water/a.volume:std::clamp(.5+(a.depth+1-z)/a.width,0.,1.);
-        p.flux=rate*p.coverage-m_rows[i].head*p.area.squaredNorm()/a.volume;
-        m_rows[i].rhs-=p.flux;
-        m_frame[i]+=p.coverage*p.area;
+        if(p.flux>0)
+          p.flux*=m_nodes[p.i].out;
+        m_rows[p.i].rhs-=p.flux;
+        m_frame[p.i]+=p.coverage*p.area;
       }
       // Projected SOR solves the lumped tensor pressure inequality.
       // Terminate on the unrelaxed local correction in fill fraction.
@@ -385,7 +470,7 @@ namespace Entry
         Budget exportFlow{0,0,Vec::Zero()};
         Vec total=Vec::Zero();
         Real work=0,mixing=0,pressureWork=0;
-        output<<"t,z,vx,vz,drag,lift,wet,loaded,frontB,frontL,rearB,rearL,sidesB,sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,mixing,energy,umax,over,iter,nodes\n"<<std::setprecision(15);
+        output<<"t,z,vx,vz,drag,lift,wet,loaded,frontB,frontL,rearB,rearL,sidesB,sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,mixing,energy,umax,over,iter,nodes,full\n"<<std::setprecision(15);
         const Real step=m_dt;
         while(time<duration-step*1.e-8)
         {
@@ -396,7 +481,7 @@ namespace Entry
           std::array<Vec,5> zones;
           for(auto& a:zones)
             a.setZero();
-          Real wet=0,loaded=0,steep=0;
+          Real full=0,wet=0,loaded=0,steep=0;
           Vec reaction=Vec::Zero();
           const auto sweeps=project(v,z);
           for(Index i:m_skin)
@@ -406,12 +491,15 @@ namespace Entry
             const Vec normal=a.wall/area;
             const Real c=a.water/a.volume;
             wet+=c*area;
+            constexpr Real fullTolerance=1.e-7; // Same resolution as the phase bound check.
+            if(c>=1-fullTolerance)
+              full+=area;
             if(m_pressure[i]>0)
               loaded+=area;
             Vec force=-m_pressure[i]*a.wall;
             const Vec relative=a.u-v;
             const Vec tangent=relative-normal.dot(relative)*normal;
-            const Vec shear=.5*m_cf*area*m_dt*c*tangent.norm()*tangent;
+            const Vec shear=.5*m_cf*area*m_dt*(m_pressure[i]>0?c:0)*tangent.norm()*tangent;
             force+=shear;
             a.impulse-=shear;
             v.x()+=m_inverse*shear.x();
@@ -509,7 +597,7 @@ namespace Entry
             output<<','<<-2*a.x()<<','<<2*a.z();
           output<<','<<2*steep<<','<<2*(now.water-initial.water+exportFlow.water)<<','<<2*residual.x()<<','<<2*residual.z()
             <<','<<2*(now.energy-initial.energy+exportFlow.energy-pressureWork+mixing)<<','<<2*work<<','<<2*(work-pressureWork)
-            <<','<<2*mixing<<','<<2*now.energy<<','<<umax<<','<<over<<','<<sweeps<<','<<count<<std::endl;
+            <<','<<2*mixing<<','<<2*now.energy<<','<<umax<<','<<over<<','<<sweeps<<','<<count<<','<<2*full<<std::endl;
           if(!std::isfinite(umax+now.energy))
             Alert::Exception()<<"Nonfinite state."<<Alert::Raise;
           if(mode=="shot" && (z>=1 || z<=-.25))
