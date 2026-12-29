@@ -36,10 +36,12 @@ for f in Path(".").glob("l1-*.csv"):
 print(len(table),"total,",len(shots),"shots,",len(read("steep"))//7,"vertical")
 with open("l1-placement.csv","w") as stream:
     out=csv.writer(stream,lineterminator="\n")
-    out.writerow(["batch","domain","samples","earliest_sample_s","last_sample_s","CPUs","peak_cpu_equiv",
+    out.writerow(["batch","host","domain","samples","earliest_sample_s","last_sample_s","CPUs","peak_cpu_equiv",
                   "peak_anon_pages","peak_remote_pages","max_mean_csv_bytes_s","finished_steps_per_wall_s"])
     for folder in sorted(Path("runs").iterdir()):
         batch=folder.name
+        host=(folder/"node").read_text() if (folder/"node").exists() else "kraken-c1"
+        allocated=ast.literal_eval((folder/"slots").read_text()) if (folder/"slots").exists() else available
         jobs=(folder/"inputs").read_text().splitlines()
         assert len(jobs)==sum(r["batch"]==batch for r in table)
         for group in folder.glob("group-*"):
@@ -62,13 +64,13 @@ with open("l1-placement.csv","w") as stream:
                 samples.append((float(t),cores,cpu,total,total-local,rate))
             if samples:
                 observed=sorted({c for s in samples for c in s[1]})
-                if os.getenv("CHECK_AFFINITY"):
-                    assert set(observed)<={cpu for domain,cpu in available if str(domain)==node}
-                out.writerow([batch,node,len(samples),samples[0][0],samples[-1][0]," ".join(map(str,observed)),
+                if allocated:
+                    assert set(observed)<={cpu for domain,cpu in allocated if str(domain)==node}
+                out.writerow([batch,host,node,len(samples),samples[0][0],samples[-1][0]," ".join(map(str,observed)),
                               *(max(s[j] for s in samples) for j in range(2,6)),steps/last])
             else:
                 print("no live page sample",batch)
-                out.writerow([batch,node,0])
+                out.writerow([batch,host,node,0])
 shutil.copy2("l1-placement.csv",store)
 sampled=[r for r in read("placement") if int(r["samples"])]
 print("sampled",len(sampled),"worst remote",max(int(r["peak_remote_pages"]) for r in sampled))

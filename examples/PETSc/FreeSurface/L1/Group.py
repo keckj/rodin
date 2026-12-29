@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -19,7 +20,10 @@ dest = root/"runs"/batch
 dest.mkdir()
 shutil.copytree(root/"src/examples/PETSc/FreeSurface/L1", dest/"source")
 domains = defaultdict(list)
-for node, cpu in slots()[int(os.getenv("COMPILE_OFFSET","0")):]:
+allocated=slots()
+(dest/"node").write_text(socket.gethostname().split(".")[0])
+(dest/"slots").write_text(repr(allocated))
+for node, cpu in allocated[int(os.getenv("COMPILE_OFFSET","0")):]:
     domains[node].append(cpu)
 print("physical cores", dict(domains))
 cases = [(58.58,1.04),(58.41,2.60),(58.66,3.69),(56.69,4.53),

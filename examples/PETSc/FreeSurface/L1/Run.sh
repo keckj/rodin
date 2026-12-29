@@ -50,6 +50,21 @@ PY
     cp build/$P/PhaseEntry "$2"
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;
+  stage)
+    test "$(cat "$STORE/runs/$3/program")" = "$2"
+    cp "$STORE/$2" "$Q1/"
+    mkdir -p "$Q1/src/$P/L1"
+    cp -a "$STORE/runs/$3/source/." "$Q1/src/$P/L1/"
+    cd "$Q1"
+    hostname
+    grep allowed_list /proc/self/status
+    ./placement.py ldd "$2" ;;
+  collect)
+    shift
+    for batch in "$@"; do
+      test ! -d "$Q1/runs/$batch"
+      cp -a "$STORE/runs/$batch" "$Q1/runs/"
+    done ;;
   group) shift; cd "$Q1"; exec python3 -Bu Group.py "$@" ;;
   spread)
     cd "$Q1"
