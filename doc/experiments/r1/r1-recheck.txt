@@ -1,0 +1,75 @@
+kraken-f11
+Cpus_allowed_list:	96-191
+Mems_allowed_list:	4-7
+96
+e2/R-0.075-PETSc_Window runs/R-0.075 41 identical states excluding wall time
+e2/R-0.05-PETSc_Window runs/R-0.05 41 identical states excluding wall time
+runs/short-PETSc_E2 runs/short-PETSc_Window 201 identical states excluding wall time
+e2/W7-PETSc_Window runs/prefix 2448 identical states excluding wall time
+e2/W7-PETSc_Window runs/W7-0.25-0.75 2448 identical states excluding wall time
+runs/W7-0.1875-1.5 runs/W7-rescue-1.5 1208 identical states excluding wall time
+runs/W7-0.1875-0.75 runs/W7-rescue-0.75 2613 identical states excluding wall time
+runs/bits-0.075-PETSc_Old runs/bits-0.075-PETSc_Fresh 41 identical states excluding wall time
+0.075 38660704 bytes identical including all nodal values
+runs/bits-0.05-PETSc_Old runs/bits-0.05-PETSc_Fresh 41 identical states excluding wall time
+0.05 100294528 bytes identical including all nodal values
+runs/bits-short-PETSc_Fresh maximum absolute diagnostic closure difference 1.282235803808008e-19
+runs/bits-short-PETSc_Old runs/bits-short-PETSc_Fresh 201 identical states excluding wall time and derived closure
+short 28165728 bytes identical including all nodal values
+runs/bits-prefix-PETSc_Fresh maximum absolute diagnostic closure difference 6.25824774554491e-18
+runs/bits-prefix-PETSc_Old runs/bits-prefix-PETSc_Fresh 2448 identical states excluding wall time and derived closure
+prefix 343033344 bytes identical including all nodal values
+W1-base 2064 2064 identical except elapsed time True
+W2-base 1502 1502 identical except elapsed time True
+W3-base 1375 1375 identical except elapsed time True
+W4-base 1561 1561 identical except elapsed time True
+S_V2-100 301 301 identical except elapsed time True
+S_A-100 301 301 identical except elapsed time True
+S_B-100 301 301 identical except elapsed time True
+Physical cores by NUMA domain {4: [96]}
+Coverage 181 Counter({'prescribed': 141, 'excluded': 20, 'time limit': 11, 'exit': 7, 'failed': 2})
+Missing placement ['bits-short-PETSc_Fresh', 'bits-short-PETSc_New', 'bits-short-PETSc_Old', 'short-PETSc_E2', 'short-PETSc_Window']
+Terminal failures ['W7-0.1875-0.75', 'W7-0.1875-1.5']
+Taper proximity ['R-0.05', 'R-0.075', 'bits-0.05-PETSc_Fresh', 'bits-0.05-PETSc_New', 'bits-0.05-PETSc_Old', 'bits-0.075-PETSc_Fresh', 'bits-0.075-PETSc_New', 'bits-0.075-PETSc_Old', 'shallow-base-0.0375-160', 'shallow-base-0.0375-80', 'shallow-base-0.05-160', 'shallow-central-0.0375-160', 'shallow-central-0.0375-80', 'shallow-central-0.05-160']
+Warnings [('W7-0.1875-0.75', '413'), ('W7-0.1875-1.5', '108'), ('W7-0.25-1.5', '28'), ('W7-rescue-0.75', '627'), ('W7-rescue-1.5', '162')]
+Physical cores by NUMA domain {4: [96]}
+Physical cores by NUMA domain {4: [96]}
+Local and archived summaries agree
+bins 126 histories 630 rows
+pressure 126 histories 17010 rows
+separation 126 histories 7560 rows
+curve 126 histories 20200 rows
+checks 126 histories 2268 rows
+Pass verdicts Counter({'False': 26})
+Outcomes Counter({'prescribed': 141, 'excluded': 20, 'time limit': 11, 'exit': 7, 'failed': 2})
+through closure_Ns 3.091508911360544e-16
+through cut_closure_Ns 2.3926610206402113e-16
+through volume_residual_m3 6.414751239635247e-17
+through volume_drift 0.01524567219906059
+through max_nodal_mass_defect 4.812643339402456e-12
+through max_penetration_m 5.313422033468851e-07
+plunge closure_Ns 3.862475983844743e-16
+plunge cut_closure_Ns 6.011761731193422e-17
+plunge volume_residual_m3 1.361749723010117e-17
+plunge volume_drift 0.011438823681849897
+plunge max_nodal_mass_defect 4.598850407476832e-12
+plunge max_penetration_m 6.562495851253347e-08
+reference cut_closure_Ns 7.047367887690493e-19
+reference volume_residual_m3 3.2339717926169187e-18
+reference max_nodal_mass_defect 4.981617982707798e-12
+reference max_penetration_m 2.099197001881881e-07
+skip closure_Ns 2.7859109370688174e-11
+skip cut_closure_Ns 3.3306690738754696e-16
+skip volume_drift 1.354472090042691e-14
+Observed NUMA domains Counter({'7': 91, '2': 85})
+Missing placement ['bits-short-PETSc_Fresh', 'bits-short-PETSc_New', 'bits-short-PETSc_Old', 'short-PETSc_E2', 'short-PETSc_Window']
+Identical out/r1-bins.csv
+Identical out/r1-checks.csv
+Identical out/r1-curve.csv
+Identical out/r1-details.md
+Identical out/r1-force.svg
+Identical out/r1-pressure.csv
+Identical out/r1-reference.csv
+Identical out/r1-replay.json
+Identical out/r1-separation.csv
+Identical out/r1-table.csv

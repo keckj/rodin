@@ -1,0 +1,30 @@
+Physical cores by NUMA domain {2: [48]}
+Local and archived summaries agree
+bins 126 histories 630 rows
+pressure 126 histories 17010 rows
+separation 126 histories 7560 rows
+curve 126 histories 20200 rows
+checks 126 histories 2268 rows
+Pass verdicts Counter({'False': 26})
+Outcomes Counter({'prescribed': 141, 'excluded': 20, 'time limit': 11, 'exit': 7, 'failed': 2})
+through closure_Ns 3.091508911360544e-16
+through cut_closure_Ns 2.3926610206402113e-16
+through volume_residual_m3 6.414751239635247e-17
+through volume_drift 0.01524567219906059
+through max_nodal_mass_defect 4.812643339402456e-12
+through max_penetration_m 5.313422033468851e-07
+plunge closure_Ns 3.862475983844743e-16
+plunge cut_closure_Ns 6.011761731193422e-17
+plunge volume_residual_m3 1.361749723010117e-17
+plunge volume_drift 0.011438823681849897
+plunge max_nodal_mass_defect 4.598850407476832e-12
+plunge max_penetration_m 6.562495851253347e-08
+reference cut_closure_Ns 7.047367887690493e-19
+reference volume_residual_m3 3.2339717926169187e-18
+reference max_nodal_mass_defect 4.981617982707798e-12
+reference max_penetration_m 2.099197001881881e-07
+skip closure_Ns 2.7859109370688174e-11
+skip cut_closure_Ns 3.3306690738754696e-16
+skip volume_drift 1.354472090042691e-14
+Observed NUMA domains Counter({'7': 91, '2': 85})
+Missing placement ['bits-short-PETSc_Fresh', 'bits-short-PETSc_New', 'bits-short-PETSc_Old', 'short-PETSc_E2', 'short-PETSc_Window']
