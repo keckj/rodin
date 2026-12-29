@@ -7,6 +7,26 @@ import sys
 import numpy as np
 
 folder = Path("runs")/sys.argv[1]
+if (folder/"flooded").exists():
+    results = {}
+    for tag in ("dry","analytic","flooded"):
+        a = np.genfromtxt(folder/tag/"mode.csv",delimiter=",",names=True)
+        assert len(a)==1601
+        def error(f):
+            y = np.sin(2*np.pi*a["time"]*f)
+            return np.linalg.norm(a["amplitude"]-y*np.dot(a["amplitude"],y)/np.dot(y,y))
+        freq = min(np.arange(20,100,.1),key=error)
+        for df in [.001,.00001]:
+            freq = min(freq+df*np.arange(-101,102),key=error)
+        results[tag] = freq
+        drift = max(abs(a["energy"]/a["energy"][0]-1))
+        print(tag,"Hz",freq,"relative_L2",error(freq)/np.linalg.norm(a["amplitude"]),
+              "energy_drift",drift,"peak_residual",max(abs(a["residual"])))
+        assert drift<.01
+    assert abs(results["dry"]/58.66785-1)<.1
+    assert results["flooded"]<results["dry"] and abs(results["flooded"]/results["analytic"]-1)<.02
+    sys.exit(0)
+
 alpha = float((folder/"added0.05/log").read_text().splitlines()[-1].split(",")[2])
 # Ball.cpp normalizes by maximum speed, so recover the polar surface velocity.
 k = 2.665622189235568

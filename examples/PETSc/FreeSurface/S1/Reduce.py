@@ -169,7 +169,7 @@ for batch in sorted(Path("runs").iterdir()):
                 if path.name.startswith(("added","gcl")):
                     with (path/"log").open() as f:
                         row.update(next(csv.DictReader(f)))
-                elif path.name in ("p1","q2"):
+                elif path.name in ("p1","q2","dry","analytic","flooded"):
                     with (store/"logs"/("mode-"+batch.name)).open() as f:
                         fields = next(line for line in f if line.startswith(path.name)).split()
                     row.update(dict(zip(fields[1::2],fields[2::2])))

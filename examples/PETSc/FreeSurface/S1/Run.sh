@@ -61,6 +61,13 @@ PY
   modes) cp src/$P/S1/Mode.py "$Q1/"; cd "$Q1"; ./placement.py env -u LD_LIBRARY_PATH python3 Mode.py "$2" | tee "$STORE/logs/mode-$2" ;;
   trace) export S1_TRACE=1; cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
   batch) cp src/$P/S1/Batch.py "$Q1/"; cd "$Q1"; shift; exec python3 -Bu Batch.py "$@" ;;
+  wetbuild)
+    rsync -a src/$P/ "$Q1/src/$P/"
+    cd "$Q1"
+    ./placement.py cmake -S src -B build > refresh.log 2>&1
+    cmake --build build --target WetMode -j 1 > wetbuild.log 2>&1 || { tail -20 wetbuild.log; exit 1; }
+    cp build/$P/WetMode .
+    cp WetMode wetbuild.log "$STORE/" ;;
   rebuild)
     rsync -a src/$P/ "$Q1/src/$P/"
     cd "$Q1"

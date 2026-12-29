@@ -325,6 +325,7 @@ namespace FreeSurface
       friend class Entry;
       friend class DryDrop;
       friend class Material;
+      friend class WetMode;
 
     private:
       /// @returns Viscous nominal stress for midpoint gradient @p A and material velocity gradient @p D.

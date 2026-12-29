@@ -36,6 +36,10 @@ elif stage == "checks":
         add(tag,"Dry",args+([] if tag=="p1" else ["../../../a4.hex"]))
     for h in (.1,.05):
         add(f"added{h}","ShellChecks",[h])
+elif stage == "wet":
+    coeff = (root/"runs"/cases[0]/"added0.05/log").read_text().splitlines()[-1].split(",")[2]
+    for tag,alpha in [("dry",0),("analytic",1/3),("flooded",coeff)]:
+        add(tag,program,[alpha])
 elif stage == "rigid":
     for tag in cases:
         for exe in ("Original",program):
