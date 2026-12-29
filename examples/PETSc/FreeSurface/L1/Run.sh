@@ -2,17 +2,27 @@
 # Distributed under the Boost Software License, Version 1.0.
 set -eo pipefail
 test -n "$OAR_JOB_ID" && [[ $(hostname -s) == kraken-[cf][0-9]* ]] || exit 1
-export Q1=/tmp/$USER-splash-levelset-$OAR_JOB_ID STORE=$PWD/l1
+export Q1=/tmp/$USER-splash-audit-$OAR_JOB_ID STORE=$PWD/v1
 P=examples/PETSc/FreeSurface
 mkdir -p "$Q1"/{src,build,runs} "$STORE"/{logs,runs}
 cp src/$P/D1/placement.py "$Q1/"
 cp src/$P/L1/*.{cpp,h,py,sh} "$Q1"/
 if [ -e e1-frozen.csv ]; then cp e1-{frozen,accuracy-zones}.csv "$Q1"/; fi
 if [ -e V4_rigid_R2223.csv ]; then cp V4_rigid_R2223.csv "$Q1"/; fi
+cp V6_rigid_R2223.csv shiffman_corrected_dmdx.csv "$Q1/"
+cp src/$P/V1/*.py "$Q1/"
 . ./env.sh
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 ulimit -c 0
 case "$1" in
+  stage)
+    mkdir -p "$Q1/src/$P"
+    cp -r src/$P/L1 "$Q1/src/$P/"
+    cp "$STORE/$2" "$Q1/"
+    cp "$Q1"/*csv "$STORE/"
+    cp /hoyt/keckj/splash-levelset/l1/l1-table.csv "$Q1/prior.csv"
+    cd "$Q1"
+    ./placement.py python3 -B Sources.py ;;
   build)
     hostname
     grep allowed_list /proc/self/status
@@ -45,6 +55,8 @@ PY
   rebuild)
     rsync -a src/$P/ "$Q1/src/$P/"
     cd "$Q1"
+    # Edits during the initial build may predate the object compiled in scratch.
+    touch "src/$P/L1/PhaseEntry.cpp"
     trap 'cp -f rebuild.log "$STORE/logs/rebuild-$2.log"' EXIT
     cmake --build build --target PhaseEntry -j "$(./placement.py)" > rebuild.log 2>&1 || { grep -E 'error:|Error|undefined reference' rebuild.log | head -15 | cut -c1-260; exit 1; }
     cp build/$P/PhaseEntry "$2"

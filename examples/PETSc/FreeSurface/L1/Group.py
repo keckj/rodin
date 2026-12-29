@@ -40,6 +40,9 @@ for spec in specs:
         angle, mass, duration = 90, .001397, .2
     elif case == "steep":
         r, speed, angle, mass, duration = .02223, 4, 90, .578, 1
+    elif case in ("drop6", "fixed6"):
+        r, speed, angle, mass, duration = .02223, 6, 90, .578 if case == "drop6" else 0, 1
+        mode = "steep"
     elif case.startswith("W"):
         speed,angle = cases[int(case[1:])-1]
         mass, mode, duration = .001397, "shot", .05*speed/r
@@ -57,7 +60,10 @@ for j,(node,cores) in enumerate(domains.items()):
     for cpu in cores:
         caches[cache(cpu)].append(cpu)
     order=[g[i] for i in range(max(map(len,caches.values()))) for g in caches.values() if i<len(g)]
-    use = order[:len(group)]
+    start_slot = int(os.getenv("TEAM_OFFSET", "0"))
+    use = order[start_slot:start_slot+len(group)]
+    if len(use) != len(group):
+        raise ValueError(f"{batch} needs one distinct physical core per case on domain {node}")
     cpu_list = ",".join(map(str,use))
     env = dict(os.environ, OMP_NUM_THREADS=str(len(use)), OMP_PLACES=",".join("{%d}"%c for c in use), OMP_PROC_BIND="close")
     command = ["hwloc-bind","--physical","--cpubind",*[f"pu:{c}" for c in use],
@@ -106,4 +112,6 @@ for job in jobs:
             print("last",*list(rows[-1].values())[:4])
             print("max",*(f"{max(abs(float(a[k])) for a in rows):.5g}" for k in ("dm","dx","dz","dE","umax","over","iter")))
 shutil.copytree(dest,archive/"runs"/batch)
+if any(p.returncode for p,_,_ in teams):
+    sys.exit("A team failed, inspect archived histories")
 

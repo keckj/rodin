@@ -22,6 +22,17 @@ namespace Entry
   constexpr Real pi = std::numbers::pi;
   constexpr Real rho = 1000; // kg/m^3
   constexpr Real gravity = 9.81; // m/s^2
+  constexpr Real ambient = 101325; // Pa, assumed standard atmosphere.
+
+  // Single changes to P13 slip 35 for the V1 audit.
+  constexpr Integer wallAmbient = 36; // No net tension at wall, retain interior limit.
+  constexpr Integer allAmbient = 37; // No suction anywhere.
+  constexpr Integer vacuum = 38; // Allow a full atmosphere of suction.
+  constexpr Integer saturatedOnly = 39; // Release when the first dual drains.
+  constexpr Integer noFilm = 40; // Saturation projection only.
+  constexpr Integer pushOnly = 41; // No negative film impulse even under compression.
+  constexpr Integer noSpread = 42; // Require saturation to initiate attachment.
+  constexpr Integer wideChart = 43; // Extend angular ports toward north pole.
 
   /// @returns The physical position for chart point @p q.
   Vec position(const Vec& q)
@@ -189,7 +200,7 @@ namespace Entry
       // Keep the wet front inside the uniform region in the short test.
       const Real patch = local ? .4 : 1.6;
       constexpr Real growth = 1.16; // Limit adjacent pitch ratios.
-      const auto y = grid(0, 2.4, h, growth, patch);
+      const auto y = grid(0, m_scheme == wideChart ? 3.2 : 2.4, h, growth, patch);
       std::vector<Real> x;
       for (Index j = y.size() - 1; j > 0; --j)
         x.push_back(-y[j]);
@@ -389,6 +400,8 @@ namespace Entry
             a.water >= (1 - fullTolerance) * a.volume
           ? -m_cavitation * m_dt
           : 0;
+        if (m_scheme == wallAmbient && a.wall.squaredNorm() > 0)
+          row.lower = 0;
         m_frame[i].setZero();
         row.rhs = (a.water - a.volume) / m_dt;
         // Put the hydrostatic head at the upper edge of each full dual.
@@ -586,7 +599,10 @@ namespace Entry
         m_inverse = free ? 2 * unit / mass : 0;
         m_g = gravity * radius / (speed * speed);
         constexpr Real atmosphereToVapour = 99000; // Pa, E1 opening trial.
-        m_cavitation = atmosphereToVapour / (rho * speed * speed);
+        const Real deficit = m_scheme == vacuum ? ambient
+          : m_scheme == allAmbient             ? 0
+                                               : atmosphereToVapour;
+        m_cavitation = deficit / (rho * speed * speed);
         constexpr Real nu = 1.e-6; // Water kinematic viscosity in m²/s.
         m_cf = skin ? .075 / std::pow(std::log10(2 * radius * speed / nu) - 2, 2) : 0;
         mesh(h, dr, mode == "early", extent);
@@ -601,7 +617,9 @@ namespace Entry
         Real work = 0, mixing = 0, pressureWork = 0;
         output << "t,z,vx,vz,drag,lift,wet,loaded,frontB,frontL,rearB,rearL,sidesB,"
                   "sidesL,bellyB,bellyL,upperB,upperL,steep,dm,dx,dz,dE,work,projection,"
-                  "mixing,energy,umax,over,iter,nodes,full,suction,film,filmLift\n"
+                  "mixing,energy,umax,over,iter,nodes,full,suction,film,filmLift,"
+                  "filmB,filmPullB,pullB,minStagePa,minTotalPa,exportK,filmLoss,"
+                  "mixedB,pressureB,wallError,filmDissipation\n"
                << std::setprecision(15);
         const Real step = m_dt;
         while (time < duration - step * 1.e-8)
@@ -616,6 +634,7 @@ namespace Entry
           Real suction = 0, full = 0, wet = 0, loaded = 0, steep = 0;
           Vec reaction = Vec::Zero();
           const auto sweeps = project(v, z);
+          Real pressureB = 0;
           for (Index i : m_skin)
           {
             auto& a = m_nodes[i];
@@ -630,6 +649,7 @@ namespace Entry
             if (m_pressure[i] != 0)
               loaded += area;
             Vec force = -m_pressure[i] * a.wall;
+            pressureB -= force.x();
             if (m_pressure[i] < 0)
               suction += force.z();
             const Vec relative = a.u - v;
@@ -806,6 +826,10 @@ namespace Entry
           for (Index i = 0; i < count; ++i)
             mixing += m_mass[i] * (m_nodes[i].impulse - m_nodes[i].u).squaredNorm() / 2;
           Real filmArea = 0, filmLift = 0;
+          Real filmB = 0, filmPullB = 0, pullB = 0, mixedB = 0;
+          Real minStage = ambient, minTotal = ambient, wallError = 0;
+          const Real beforeFilm = work - pressureWork;
+          Real filmDissipation = 0;
           if (m_scheme >= 18)
           {
             const Vec initialV = v;
@@ -817,11 +841,12 @@ namespace Entry
             {
               auto& a = m_nodes[i];
               const Real c = a.water / a.volume;
-              const bool attach =
-                a.spread || ((m_scheme == 25 || m_scheme == 26) && a.level + z < 0);
+              const bool attach = (a.spread && m_scheme != noSpread) ||
+                ((m_scheme == 25 || m_scheme == 26) && a.level + z < 0);
               a.film = c >= 1 - phaseTolerance ||
                 (m_scheme != 21 && (a.film || attach) && c > phaseTolerance);
-              if (m_scheme == 35 && a.wall.z() > 0)
+              if ((m_scheme >= 35 && a.wall.z() > 0) || m_scheme == noFilm ||
+                (m_scheme == saturatedOnly && c < 1 - phaseTolerance))
                 a.film = false;
               a.spread = false;
             }
@@ -848,8 +873,10 @@ namespace Entry
                 Real outer = 0;
                 if (sheet && fill > phaseTolerance && fill < 1 - phaseTolerance)
                   outer = b.water * (guess - b.u).dot(n) / n.squaredNorm();
-                const Real tension = m_scheme == 29 ? 0 : m_dt * m_cavitation;
-                if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm())
+                const Real tension =
+                  m_scheme == 29 || m_scheme == wallAmbient ? 0 : m_dt * m_cavitation;
+                if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm() ||
+                  (m_scheme == pushOnly && impulse < 0))
                 {
                   a.film = false;
                   continue;
@@ -873,13 +900,38 @@ namespace Entry
             for (Index i : m_skin)
             {
               auto& a = m_nodes[i];
+              // The symmetry row uses a projected normal. Recover the scalar
+              // multiplier with that same normal before dividing by dual area.
+              const Real area = a.wall.norm();
+              Vec n = a.wall / area;
+              if (a.mirror)
+                n.y() = 0;
+              auto& b = m_nodes[m_rows[i].adjacent[5]];
+              const Vec correction = a.film ? Vec(a.impulse + b.impulse) : Vec::Zero();
+              const Real lambda = correction.dot(n) / n.squaredNorm();
+              const Real pressure = m_pressure[i] + lambda / area;
+              const Real scale = rho * speed * speed / m_dt;
+              minStage = std::min(minStage, ambient + scale * m_pressure[i]);
+              minTotal = std::min(minTotal, ambient + scale * pressure);
+              if (pressure < 0)
+                pullB += pressure * a.wall.x();
               if (!a.film)
                 continue;
+              // Midpoint work of the final constraint on water and body.
+              filmDissipation += correction.dot((initialV + v) / 2);
+              filmDissipation -= a.impulse.dot(a.u + .5 * a.impulse / a.water);
+              if (b.impulse.squaredNorm() > 0)
+                filmDissipation -= b.impulse.dot(b.u + .5 * b.impulse / b.water);
+              filmB += correction.x();
+              if (lambda < 0)
+                filmPullB += correction.x();
+              if (a.water < (1 - phaseTolerance) * a.volume)
+                mixedB += correction.x();
               filmArea += a.wall.norm();
               const Vec u = a.u + a.impulse / a.water;
               pressureWork += a.impulse.dot((a.u + u) / 2);
               a.u = u;
-              auto& b = m_nodes[m_rows[i].adjacent[5]];
+              wallError = std::max(wallError, std::abs(n.dot(u - v)));
               if (b.impulse.squaredNorm() > 0)
               {
                 const Vec next = b.u + b.impulse / b.water;
@@ -924,7 +976,12 @@ namespace Entry
                  << ',' << 2 * work << ',' << 2 * (work - pressureWork) << ','
                  << 2 * mixing << ',' << 2 * now.energy << ',' << umax << ',' << over
                  << ',' << sweeps << ',' << count << ',' << 2 * full << ',' << 2 * suction
-                 << ',' << 2 * filmArea << ',' << 2 * filmLift << std::endl;
+                 << ',' << 2 * filmArea << ',' << 2 * filmLift << ',' << 2 * filmB
+                 << ',' << 2 * filmPullB << ',' << 2 * pullB << ',' << minStage << ','
+                 << minTotal << ',' << 2 * exportFlow.energy << ','
+                 << 2 * (work - pressureWork - beforeFilm) << ',' << 2 * mixedB << ','
+                 << 2 * pressureB << ',' << wallError << ',' << 2 * filmDissipation
+                 << std::endl;
           if (!std::isfinite(umax + now.energy))
             Alert::Exception() << "Nonfinite state." << Alert::Raise;
           if (mode == "shot" && (z >= 1 || z <= -.25))
