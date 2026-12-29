@@ -65,6 +65,8 @@ for row in table:
         brake,lift=[sum(float(t[k]) for t in a[:-1])+float(y[k])*fraction for k in ("drag","lift")]
         u,r,m=num(row,"U"),num(row,"R"),num(row,"mass")
         angle=math.radians(2.6 if row["case"].startswith("W2") else 4.53)
+        row["exit_brake_mNs"]=1.e6*r**3*u*brake
+        row["exit_lift_mNs"]=1.e6*r**3*u*lift
         scale=1000*r**3*u/m
         assert abs(num(row,"vx_m_s")-u*math.cos(angle)+scale*brake)<1.e-8
         assert abs(num(row,"vz_m_s")+u*math.sin(angle)-scale*lift+9.81*num(row,"exit_ms")/1000)<1.e-8
@@ -159,7 +161,7 @@ for r in steel:
             angle_error=num(r,"theta_deg")-angle)
         r.update(speed_pass=abs(r["speed_error"])<=tol,angle_pass=abs(r["angle_error"])<=.30)
     show(r,"case event last last_z vx_m_s vz_m_s speed_m_s theta_deg exit_ms depth speed_change angle_change projection_J mix_J")
-save("steel",steel,"batch case method law event n depth vx_m_s vz_m_s speed_m_s theta_deg exit_ms speed_change angle_change time_change speed_error angle_error speed_pass angle_pass brake_Ns lift_Ns projection_J reported_projection_J mix_J energy_J ledger last_load final_load".split())
+save("steel",steel,"batch case method law event n depth vx_m_s vz_m_s speed_m_s theta_deg exit_ms speed_change angle_change time_change speed_error angle_error speed_pass angle_pass exit_brake_mNs exit_lift_mNs brake_Ns lift_Ns projection_J reported_projection_J mix_J energy_J ledger last_load final_load".split())
 work=[]
 for r in steel:
     terms=dict(case=r["case"],event=r["event"],steps=r["n"],pressure_gains=r["gains_lossP"],
@@ -167,6 +169,9 @@ for r in steel:
     for k in ("wallP","fluidP","graph","norm","bodyNorm","gap","slack","carrier","frame","geometry",
               "lossP","wallF","fluidF","lossF","gross_projection","gross_mixStep","min_lossP","min_lossF"):
         terms[k+"_J"]=num(r,k)*num(r,"energy_unit_J")
+    terms["wall_J"]=terms["wallP_J"]+terms["wallF_J"]
+    terms["net_loss_J"]=terms["lossP_J"]+terms["lossF_J"]+num(r,"mix_J")
+    terms["net_fraction"]=terms["net_loss_J"]/terms["wall_J"] if terms["wall_J"] else ""
     work.append(terms)
 save("steel-work",work)
 if "final" in sys.argv:
