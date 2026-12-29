@@ -28,3 +28,21 @@ For the [Miloh approximation](https://www3.eng.cam.ac.uk/~hemh1/dambusters/calcs
 Prescribing 6 m/s to one vertical radius at h = .05 R, 400 steps and minimum radius 8 R, the calculated brake coefficients were .0893, .2071, .2305, .2250, .2085 and lift .6750, .4930, .3363, .2729, .2371. The means were .1921 and .4029. The last pitch and step changes passed. The literal comparison fails three brake intervals and four lift intervals. Halving the targets still fails three brake intervals and all five lift intervals. In particular late lift .2371 exceeds both .0893 and .0447 by more than .08. These are consistency checks against theory. No experimental 60° force pair enters the verdict.
 
 At the W2/W4 pitch and step, the **original** 4 m/s late force fails at minimum radii 4 and 8 R, .361593 and .368437 against .267068. The published pass used a coarser pitch with a four-times-shorter step. The successful 6 m/s test also used that verification configuration.
+
+## The 4 m/s pass disappears under further refinement
+
+Frozen 35, 4 m/s. Each cell reports the mean over .5–1, with upper limit .33383446. The experiment gives .26706757. Blank cells were outside the transfer matrix.
+
+|h/R|Minimum radius|Actual radius|100 steps|200 steps|400 steps|
+|---|---:|---:|---:|---:|---:|
+|.06667|4|4.4312|| |.303207|
+|.05|4|4.0850||.326870|.324224|
+|.04|4|4.4938|.361593|.347480|.344656|
+|.03333|4|4.4436|.373480|.358566|.351625|
+|.06667|8|9.1237|||.309660|
+|.05|8|8.1673||.335484|.332736|
+|.04|8|8.8883|.368437||.351594|
+
+The .04 and .03333 rows fail at **both L1 shot time steps**, including .005. Even the .0025 step fails. At nominal 4 R the final .03333/400 peak is .9920, full mean .54158 and final fifth .32180 against .19545 measured. Both peak and full mean are inside their bands. The changes from .04/400 and .03333/200 in the late mean are each below .007. Small increments and the correct peak can coexist with a failed late force. Radial and angular pitch vary together. The endpoint of each graded grid moves with pitch, so these changes do not isolate spatial truncation alone. The misses persist on increasing the minimum radial extent.
+
+In contrast the short prescribed oblique means at .04 and increments .01/.005 are .10096/1.31402 and .11023/1.33235 N. At .03333 they are .10187/1.27269 and .10660/1.28117 N. All pass, including the final changes. Each has a partial step to end at 10.5 μs. This reproduces the contrast between a shallow check and a sustained load.

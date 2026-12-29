@@ -31,3 +31,7 @@ Keep the primary tests unchanged. To probe backward force independently of the v
 ## Diagnostic refinement after the shot-resolution vertical miss
 
 The completed 4 R .04/100 transfer control has late .361593. Test the same 4 m/s case at .04 and 200, 400 steps and .03333 and 100, 200, 400, at minimum radius 4 R. Add .04/400 at 8 R. Use the same late, peak and change allowances. Check the original prescribed oblique case with the shot time increment .01 and final fractional step to 10.5 μs, on .04 and .03333 at .01 and .005 in the 4 R domain. These controls expose the effects of transferring the original passes. They will not select a new treatment.
+
+## Transfer of the measured holdout after completing the 4 m/s refinement
+
+Apply the same measured 6 m/s levels at .04 and .03333, 100, 200 and 400 steps, 4 R minimum. Add .04/100 and .04/400 at 8 R minimum. Keep the primary 8 R .05/400 test, its tolerances and the frozen model unchanged. Check refinement in 4 R between .04/400, .03333/200 and .03333/400. This checks whether disagreement on the 4 m/s case carries over to the independent velocity.
