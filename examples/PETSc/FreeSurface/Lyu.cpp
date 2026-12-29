@@ -462,8 +462,12 @@ namespace FreeSurface
           if (diagnostic == "galerkin")
             pool.flux = 0;
         }
-        else if (diagnostic == "material")
+        else if (diagnostic == "material" || diagnostic == "centralMaterial")
+        {
           pool.materialSurface = true;
+          if (diagnostic == "centralMaterial")
+            pool.flux = 0;
+        }
         else if (diagnostic == "recover")
         {
           pool.flux = 1;
@@ -485,8 +489,11 @@ namespace FreeSurface
           pool.waterViscosity = 0;
         else if (diagnostic == "capillary")
           pool.surfaceTension = 0;
-        else if (diagnostic == "sealed" || diagnostic == "bound")
+        else if (diagnostic == "sealed" || diagnostic == "bound" ||
+          diagnostic == "centralBound")
         {
+          if (diagnostic == "centralBound")
+            pool.flux = 0;
           if (friction != 0)
             Alert::Exception() << "Use slip for the opening check." << Alert::Raise;
           suction = diagnostic == "sealed" ? Suction::Sealed : Suction::Bound;

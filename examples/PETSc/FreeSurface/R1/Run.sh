@@ -42,10 +42,13 @@ case "$1" in
       if [[ $2 == PETSc_Old ]]; then
         cp r1-e2/{Lyu.cpp,Motion.cpp,Entry.h} "$Q1/src/$P/"
       else
-        test "$2" == PETSc_New
+        test "$2" == PETSc_Fresh
       fi
       "$Q1/placement.py" env -u LD_LIBRARY_PATH python3 "$Q1/Bits.py" "$Q1/src/$P/Lyu.cpp"
     fi
+    # Switching revisions can restore older source timestamps. Invalidate
+    # every dependent object, including both rigid and elastic drivers.
+    touch "$Q1/src/$P"/{Entry.h,Lyu.cpp,Motion.cpp}
     cd "$Q1"
     export SLOT_LIMIT=$(python3 -B - <<'PY'
 from placement import slots
@@ -59,7 +62,9 @@ PY
       name=PETSc_Soft
       target=PETSc_Entry
       mkdir -p mesh
-      (cd mesh && ../placement.py env -u LD_LIBRARY_PATH python3 ../SoftMesh.py)
+      if [[ ! -s mesh/ball4h.mesh ]]; then
+        (cd mesh && ../placement.py env -u LD_LIBRARY_PATH python3 ../SoftMesh.py)
+      fi
       cp -r mesh "$D1_STORE/"
     fi
     echo "$target using $SLOT_LIMIT physical cores on $(hostname)"
@@ -78,7 +83,7 @@ PY
         -DCMAKE_CXX_COMPILER_LAUNCHER="$Q1/placement.py" \
         -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
     fi
-    cmake --build build --target "$target" -j "$SLOT_LIMIT" > "$name.log" 2>&1 &
+    cmake --build build --target "$target" -j "${R1_JOBS:-$SLOT_LIMIT}" > "$name.log" 2>&1 &
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do tail -1 "$name.log" | cut -c1-160; sleep 10; done
     wait "$pid" || { tail -45 "$name.log"; exit 1; }
@@ -110,6 +115,14 @@ PY
     if [[ -s out/r1-bins.csv ]]; then
       ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Score.py | tee "$D1_STORE/logs/score.txt"
     fi
+    ;;
+  repeat)
+    mkdir -p "$Q1/e1"
+    for folder in N_W{1..4}-frozen-base-01 S_{V2,A,B}-100; do
+      cp "/hoyt/keckj/splash-braking/e1/runs/$folder/history.csv" "$Q1/e1/$folder.csv"
+    done
+    cd "$Q1"
+    ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Repeat.py | tee "$D1_STORE/logs/repeat.txt"
     ;;
   soft)
     cd "$Q1"

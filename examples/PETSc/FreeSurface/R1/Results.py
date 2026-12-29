@@ -64,6 +64,8 @@ def force(path, row, a, data):
     if "mixing_sum" in row:
         row["mixing_fraction"] = row["mixing_sum"]/row["input_work_J"]
         row["loss_fraction"] = -row["afterTransfer_J"]/row["input_work_J"]
+    pr, tr = (np.atleast_1d(np.genfromtxt(path/(key+".csv"), delimiter=",", names=True))
+              for key in ("projection", "transfer"))
     load = data[:, 7]
     nx, ny, nz = data[:, 17:20].T
     assert np.allclose(load*nx, -data[:, 8], rtol=0, atol=1e-15)
@@ -97,6 +99,18 @@ def force(path, row, a, data):
             break
         r = dict(run=name, depth_lo=b/5, depth_hi=(b+1)/5, B=B[lo:hi].mean(),
                  L=L[lo:hi].mean(), drag=D[lo:hi].mean(), lift=lift[lo:hi].mean())
+        if min(len(pr), len(tr)) >= hi:
+            # Divide each recorded half-domain work by the full dynamic
+            # force scale times travel distance. A positive entry is loss.
+            c = 2/(scale*v*(hi-lo)*dt)
+            for key in ("contact", "pressure", "projection", "afterTransfer"):
+                r[key+"_loss"] = -c*pr[key][lo:hi].sum()
+            for key in ("mixing", "near", "total"):
+                r[key+"_loss"] = c*tr[key][lo:hi].sum()
+            assert abs(sum(r[key+"_loss"] for key in
+                           ("contact","pressure","projection","total"))-
+                       r["afterTransfer_loss"]) < 1.e-9
+            r["remainder"] = r["drag"]-r["afterTransfer_loss"]
         bins.append(r)
         for label, src in (("geometric", touch), ("loaded", data[load>0][:, [0,17,18,19]])):
             for sector, stats in enumerate(edges(src, lo, hi)):
@@ -133,6 +147,8 @@ def rigid(path, row):
     row.update(program=Path(cmd[cmd.index("-c")+2]).name, mode=mode, treatment=label,
                input_m_s=v, input_deg=angle, h_R=h, hz_R=hz, layer_R=layer,
                wall_R=width, dt_us=dt, floor_R=width if mode=="driven" else max(4.5,width))
+    if row["program"] in ("PETSc_New", "PETSc_Pair"):
+        row["excluded"] = "stale Motion.cpp object after E2 build"
     if not (path/"history.csv").exists() or (path/"history.csv").stat().st_size == 0:
         return
     a = history(path)
@@ -170,6 +186,11 @@ def rigid(path, row):
     if row["status"] != "0":
         row["event"] = "failed"
     w = read(path/"window.csv")
+    if w:
+        for dst, src in (("shift_mass_kg","water_kg_change"), ("shift_px_Ns","px_Ns_change"),
+                         ("shift_pz_Ns","pz_Ns_change")):
+            row[dst] = sum(float(r[src]) for r in w)
+        row["min_trailing_clearance_R"] = min(float(r["nearest_R"]) for r in w)
     change = np.zeros(len(a))
     for t in w:
         j = int(t["step"])+1
@@ -189,7 +210,7 @@ def rigid(path, row):
                                    minlength=len(a)).cumsum()-u for i,u in enumerate((a.ix,a.iz))]
         row["cut_closure_Ns"] = max(np.hypot(*residuals))
         assert row["cut_closure_Ns"] < 1e-9
-        if mode == "reference":
+        if mode == "reference" and "excluded" not in row:
             force(path, row, a, data)
     if mode != "reference":
         print(path.name, row["status"], row["event"], row["last_time_s"], row["depth_R"],
@@ -220,8 +241,12 @@ for path in folders:
     placement(path, row)
     if name in soft:
         row.update(soft[name])
+        row.update(program="PETSc_Soft", mode="skip", h_R=.20, hz_R=.20,
+                   input_m_s=row["speed"], input_deg=row["angle_deg"])
     else:
         rigid(path, row)
+        if "excluded" in row:
+            row["event"] = "excluded"
 write("table", rows)
 write("pressure", pressure)
 write("separation", separation)

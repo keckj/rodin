@@ -28,7 +28,7 @@ def values(name, component):
 
 checks = []
 for name, row in runs.items():
-    if row["mode"] != "reference":
+    if row["mode"] != "reference" or row["event"]=="excluded":
         continue
     batch, label, angle, pitch, steps = name.split("-")
     tests = [("sphere","L"), ("rigid6","L")] if angle=="90" else [
@@ -41,7 +41,7 @@ for name, row in runs.items():
         limits[-1] = (.25 if b else .15)*abs(target[-1])
         refine = np.maximum(.025 if b else .05, (.15 if b else .10)*abs(target))
         mesh = time = None
-        if batch=="steep" and pitch=="0.1" and steps=="200":
+        if batch in ("steep","thin","paired") and pitch=="0.1" and steps=="200":
             mesh = values(f"{batch}-{label}-{angle}-0.15-200", component)
             time = values(f"{batch}-{label}-{angle}-0.1-100", component)
         if batch=="refine" and pitch=="0.075" and steps=="400":
@@ -76,6 +76,26 @@ for name, row in runs.items():
         if angle=="90":
             row["force_pass"] &= abs(float(row["mean_B"]))<=.03
         print(name, "pass", row["force_pass"])
+for name, row in runs.items():
+    if not name.startswith("shallow-") or row["event"] != "prescribed":
+        continue
+    f = np.array([float(row[k]) for k in ("mean_B_N", "mean_L_N")])
+    target = np.array([.10584,1.470])
+    error = f/target-1
+    row.update(error_B=error[0], error_L=error[1])
+    if not name.endswith("-0.0375-160"):
+        continue
+    ok = np.all(abs(error)<=np.array([.3,.2]))
+    for key, suffix in (("mesh","0.05-160"), ("time","0.0375-80")):
+        old = runs.get(name.rsplit("-",2)[0]+"-"+suffix, {})
+        if old.get("event") != "prescribed":
+            ok = False
+            break
+        delta = (f-np.array([float(old[k]) for k in ("mean_B_N","mean_L_N")]))/target
+        row[key+"_B"], row[key+"_L"] = delta
+        ok &= np.all(abs(delta)<=np.array([.15,.10]))
+    row["shallow_pass"] = ok
+    print(name, "shallow", f, error, "pass", ok)
 for name, records in [("checks",checks),("table", list(runs.values()))]:
     if not records:
         continue

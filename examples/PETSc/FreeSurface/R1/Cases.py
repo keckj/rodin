@@ -26,7 +26,7 @@ def commands(batch):
             yield "short-"+binary, w7(.25, .75, 150, binary)
         yield "prefix", w7(.25, .75, 1835.25)
     elif batch == "bits":
-        for binary in ("PETSc_Old", "PETSc_New"):
+        for binary in ("PETSc_Old", "PETSc_Fresh"):
             for h in (.075, .05):
                 yield f"bits-{h}-{binary}", shallow(binary, h, 40)
             yield "bits-short-"+binary, w7(.25, .75, 150, binary)
@@ -38,7 +38,7 @@ def commands(batch):
         for h in (.25, .1875):
             for dt in (1.5, .75):
                 yield f"W7-{h}-{dt}", w7(h, dt, 2200)
-    elif batch in ("steep", "wide", "screen", "refine", "thin"):
+    elif batch in ("steep", "wide", "screen", "refine", "thin", "paired"):
         for label in sys.argv[2:] or ["base"]:
             for angle in (90, 60):
                 grid = [(.15, 100), (.15, 200), (.10, 100), (.10, 200)]

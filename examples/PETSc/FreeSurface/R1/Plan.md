@@ -46,3 +46,7 @@ The donor ledger accounts for about .197 of the input work in vertical entry at 
 ## Depth resolution and interaction checks
 
 Central still carries appreciable late load, and material surface speed changes the late force at coarse pitch. At both angles compare central against central with material surface speed, and central against central with E1's bounded tensile contact, separately. Predict lower late vertical force if surface transport or detachment contributes with donor mixing removed. Independently halve only the fine vertical pitch at fixed horizontal pitch, layer and step for both base and central. This tests the dependence on near-surface depth resolution. Use the same comparison bands, log any lost histories and keep the original controls.
+
+## Shallow taper clearance
+
+The E1 shallow tank places the leading edge of its 1.5 R buffer within 1 R behind the centre. Repeat the three shallow base checks with the existing .75 R buffer at fixed walls and inputs. Predict minimum trailing clearance above 1 R and changes smaller than the original E1 refinement allowances. Keep the original runs.

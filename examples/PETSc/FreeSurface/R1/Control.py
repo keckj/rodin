@@ -39,7 +39,7 @@ if "--rescue" in sys.argv:
 if "--bits" in sys.argv:
     import filecmp
     for case, count in (("0.075",41), ("0.05",41), ("short",201), ("prefix",2448)):
-        old, new = (Path(f"runs/bits-{case}-PETSc_{rev}") for rev in ("Old","New"))
+        old, new = (Path(f"runs/bits-{case}-PETSc_{rev}") for rev in ("Old","Fresh"))
         check(old, new, count, raw=True)
         with (old/"history.csv").open() as stream:
             n = int(next(csv.DictReader(stream))["nodes"])
