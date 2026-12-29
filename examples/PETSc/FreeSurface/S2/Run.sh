@@ -52,6 +52,16 @@ PY
     cp build/$P/PowerEntry "$2"
     cp "$2" "$STORE/"
     tail -5 rebuild.log ;;
+  style) rsync -a src/$P/ "$Q1/src/$P/"; cd "$Q1"; ./placement.py bash Style.sh | tee "$STORE/logs/style" ;;
+  crease)
+    rsync -a src/$P/ "$Q1/src/$P/"
+    cd "$Q1"
+    ./placement.py cmake -S src -B build > refresh.log 2>&1
+    cmake --build build --target CreaseCheck -j 1 > crease.log 2>&1 || { tail -30 crease.log; exit 1; }
+    cp build/$P/CreaseCheck .
+    cp CreaseCheck "$STORE/"
+    mkdir -p "$STORE/report"
+    ./placement.py ./CreaseCheck | tee "$STORE/report/s2-crease.csv" ;;
   stage) hostname; grep allowed_list /proc/self/status; cp "$STORE/$2" "$Q1/"; cd "$Q1"; ./placement.py python3 -c 'from placement import slots; print(slots())' ;;
   import) cp -r "$STORE/runs/$2" "$Q1/runs/" ;;
   batch) shift; cd "$Q1"; exec python3 -Bu Batch.py "$@" ;;

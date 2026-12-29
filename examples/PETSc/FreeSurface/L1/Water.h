@@ -660,9 +660,8 @@ namespace Entry
        * @param body Optional deforming boundary.
        * @param gap Release clearance in radii.
        */
-      void run(
-        std::istream& input, std::ostream& output, Boundary* body = nullptr, Real gap = 0,
-        Study* study = nullptr)
+      void run(std::istream& input, std::ostream& output, Boundary* body = nullptr,
+        Real gap = 0, Study* study = nullptr)
       {
         m_body = body;
         Real radius, speed, angle, mass, h, dr, extent, duration;
@@ -703,9 +702,10 @@ namespace Entry
                << std::setprecision(15);
         if (study)
         {
-          output << ",wallP,fluidP,lossP,wallF,fluidF,lossF,mixStep,graph,norm,bodyNorm,"
-                    "gap,slack,carrier,frame,geometry,defect,light,loadedAbs,pull,filmNorm,"
-                    "filmDefect,wallPower,waterPower";
+          output
+            << ",wallP,fluidP,lossP,wallF,fluidF,lossF,mixStep,graph,norm,bodyNorm,"
+               "gap,slack,carrier,frame,geometry,defect,light,loadedAbs,pull,filmNorm,"
+               "filmDefect,wallPower,waterPower";
         }
         if (body)
           body->record(true, output);
@@ -862,7 +862,7 @@ namespace Entry
             }
             if ((!study || study->midpoint) &&
               (m_scheme == 16 || m_scheme == 17 || m_scheme == 19 || m_scheme == 23 ||
-              m_scheme == 26 || m_scheme == 28 || m_scheme >= 30))
+                m_scheme == 26 || m_scheme == 28 || m_scheme >= 30))
             {
               // Explicit midpoint predictor from donor transport. Use
               // centred transport only between water-bearing supports.
@@ -970,7 +970,8 @@ namespace Entry
               }
               if (body && body->split())
               {
-                body->film(m_nodes, m_pressure, m_dt * (study ? study->tension : m_cavitation), v);
+                body->film(
+                  m_nodes, m_pressure, m_dt * (study ? study->tension : m_cavitation), v);
                 for (Index i : m_skin)
                   m_nodes[m_rows[i].adjacent[5]].impulse.setZero();
               }
@@ -1002,8 +1003,8 @@ namespace Entry
                     Real outer = 0;
                     if (sheet && fill > phaseTolerance && fill < 1 - phaseTolerance)
                       outer = b.water * (guess - b.u).dot(n) / n.squaredNorm();
-                    const Real tension = m_scheme == 29 ? 0 :
-                      m_dt * (study ? study->tension : m_cavitation);
+                    const Real tension =
+                      m_scheme == 29 ? 0 : m_dt * (study ? study->tension : m_cavitation);
                     if (impulse + outer < -(tension + m_pressure[i]) * a.wall.norm())
                     {
                       a.film = false;

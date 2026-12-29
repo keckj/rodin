@@ -68,10 +68,52 @@ def reduce(path):
     wet=np.flatnonzero(a.loadedAbs>1.e-10)
     row.update(last_load=a.t[wet[-1]] if len(wet) else 0,final_load=a.loadedAbs[-1],
                last_film=a.film[-1],peak_film=max(a.film))
-    if mode in ("brake","withdraw") and status=="0":
+    if mode in ("brake","withdraw","prewet") and status=="0":
         mask=a.t>end-.25+1.e-9
         row.update(released=bool(np.all(a.z[mask]>1) and peak(a.loadedAbs[mask])<=1.e-10),
             tail_load=peak(a.loadedAbs[mask]),tail_pull=sum(a.pull[mask]))
+    row["time_ms"]=a.t[-1]*1000*r/u
+    row["energy_J"]=a.energy[-1]*E
+    row["projection_J"]=(row["lossP"]+row["lossF"])*E
+    row["mix_J"]=row["mixStep"]*E
+    row["reported_projection_J"]=a.projection[-1]*E
+    row["max_iterations"]=max(a.iter)
+    row["max_nodes"]=max(a.nodes)
+    row["tail_film"]=a.film[-1]
+    row["first_load"]=a.t[wet[0]] if len(wet) else ""
+    if mode in ("drop","early","shot","tangent"):
+        row["brake_N"]=row["brake_Ns"]*u/r/a.t[-1]
+        row["lift_N"]=row["lift_Ns"]*u/r/a.t[-1]
+    if mode=="drop" and status=="0":
+        assert abs(a.t[-1]-1)<1.e-10 and len(a)%20==0
+        cf=2/(np.pi*dt)
+        win=len(a)//20
+        row.update(peak=max(np.convolve(a.lift,np.ones(win),"valid"))*cf/win,
+            late=np.mean(a.lift[len(a)//2:])*cf,mean=np.mean(a.lift)*cf,
+            lateral=np.mean(a.drag)*cf,steep=sum(a.steep))
+        row.update({f"bin{i+1}":float(np.mean(x)*cf) for i,x in enumerate(np.split(a.lift,5))})
+    if mode=="shot":
+        row["depth"]=1-min(a.z)
+        row["event"]="failed" if status!="0" else "limit"
+        if status=="0" and a.z[-1]>=1 and a.z[-2]<1:
+            def at(q):
+                return np.interp(1,a.z[-2:],q[-2:])
+            vx,vz=u*at(a.vx),u*at(a.vz)
+            row.update(event="exit",vx_m_s=vx,vz_m_s=vz,speed_m_s=math.hypot(vx,vz),
+                       theta_deg=math.degrees(math.atan2(vz,vx)),exit_ms=at(a.t)*1000*r/u)
+        elif status=="0" and a.z[-1]<=-.25:
+            row["event"]="depth"
+    if mode in ("brake","withdraw","prewet","shot") or row["batch"] in ("A1","E3"):
+        folder=report/"s2-history"
+        folder.mkdir(exist_ok=True)
+        ts=np.diff(np.r_[0,a.t])*r/u
+        keys="time_ms z_R vx_m_s vz_m_s brake_N lift_N film_lift_N abs_load_N tensile_N film_R2 wall_W water_W pressure_loss_J film_loss_J mixing_J projection_J".split()
+        with (folder/(row["batch"]+"-"+path.name+".csv")).open("w") as out:
+            writer=csv.writer(out,lineterminator="\n")
+            writer.writerow(keys)
+            writer.writerows(zip(a.t*r*1000/u,a.z,a.vx*u,a.vz*u,a.drag*P/ts,a.lift*P/ts,a.filmLift*P/ts,a.loadedAbs*P/ts,
+                a.pull*P/ts,a.film,a.wallPower*E*u/r,a.waterPower*E*u/r,
+                a.lossP*E,a.lossF*E,a.mixStep*E,np.cumsum(a.lossP+a.lossF)*E))
     j=np.argmin(a.lossP)
     for k in "t wallP fluidP lossP graph norm bodyNorm gap slack carrier frame geometry light".split():
         row["worst_"+k]=a[k][j]
@@ -84,7 +126,8 @@ for batch in sorted(Path("runs").iterdir()):
     for p in sorted(batch.iterdir()):
         if (p/"result").exists():
             reduce(p)
-with (report/("s2-"+sys.argv[1]+".csv")).open("w") as f:
+identifier="table" if "all" in sys.argv else sys.argv[1]
+with (report/("s2-"+identifier+".csv")).open("w") as f:
     w=csv.DictWriter(f,fieldnames=list(dict.fromkeys(k for row in rows for k in row)),lineterminator="\n")
     w.writeheader()
     w.writerows(rows)

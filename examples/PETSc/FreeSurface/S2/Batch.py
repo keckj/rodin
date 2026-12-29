@@ -40,10 +40,10 @@ if stage in ("original","donor","energy","step","finer","fine"):
         if stage!="step":
             entry("sweep","sweep",law,"both",solver,h,dt,4,a=12)
             entry("free","free",law,"both",solver,h,dt,.5,a=60,m=.068)
-elif stage=="release":
+elif stage in ("release","prewet"):
     for law in cases or ("on","bound","off","vent"):
         for h,dt in [(.125,.01),(.0625,.005)]:
-            for tag,end in [("withdraw",2),("brake",2.6)]:
+            for tag,end in ([( "prewet",2.1)] if stage=="prewet" else [("withdraw",2),("brake",2.6)]):
                 entry(tag,tag,law,"both","dual",h,dt,end)
 elif stage=="basic":
     entry("still","still","off","both","dual",.12,.01,1,r=.0035,u=1)

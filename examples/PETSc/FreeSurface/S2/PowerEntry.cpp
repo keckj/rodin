@@ -65,8 +65,7 @@ namespace Entry
         Alert::Exception() << "Prescribed boundary does not recoil." << Alert::Raise;
       }
 
-      void record(bool, std::ostream&) const override
-      {}
+      void record(bool, std::ostream&) const override {}
   };
 }
 
@@ -85,8 +84,9 @@ int main(int argc, char** argv)
       return 2;
     Entry::Power study(mode, law, stage, method, speed);
     Entry::Spheroid wall;
-    const Real gap = mode == "withdraw" ? -.4 :
-      mode == "oscillate" || mode == "stretch" ? -.25 : 0;
+    const Real gap = (mode == "withdraw" || mode == "prewet") ? -.4
+      : mode == "oscillate" || mode == "stretch"              ? -.25
+                                                              : 0;
     std::ofstream out("trace.csv");
     Entry::Water water;
     water.run(std::cin, out, mode == "stretch" ? &wall : nullptr, gap, &study);

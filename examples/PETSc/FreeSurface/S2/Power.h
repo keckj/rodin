@@ -23,7 +23,8 @@ namespace Entry
     bool pressure;
     struct Work
     {
-      Real wall, fluid, graph, norm, body, gap, slack, carrier, frame, geometry, light;
+      Real wall, fluid, graph, norm, body, gap, slack, carrier, frame, geometry,
+        light;
     };
     Work w;
 
@@ -66,8 +67,8 @@ namespace Entry
         const Real mesh = s.m_body && e.axis == 2 ? s.m_body->swept[e.i] : 0;
         const Real q = e.flux - jump * e.stiffness;
         const Real raw = q - e.coverage * b.dot(e.area);
-        const Real scale = (u - start.dot(e.area) - mesh >= 0 ? x : y) *
-          (raw > 0 ? a : c).out;
+        const Real scale =
+          (u - start.dot(e.area) - mesh >= 0 ? x : y) * (raw > 0 ? a : c).out;
         w.carrier += jump * (scale - 1) * u;
         w.geometry -= jump * scale * mesh;
         w.frame += jump * (q - scale * (u - mesh));
@@ -81,8 +82,8 @@ namespace Entry
         const Real u = a.u.dot(e.area);
         const Real raw = q - e.coverage * b.dot(e.area);
         const Real flat = std::clamp(.5 + (a.depth + 1 - elevation) / a.width, 0., 1.);
-        const Real scale = (u >= start.dot(e.area) ? a.water / a.volume : flat) *
-          (raw > 0 ? a.out : 1);
+        const Real scale =
+          (u >= start.dot(e.area) ? a.water / a.volume : flat) * (raw > 0 ? a.out : 1);
         w.graph += k * p[e.i] * p[e.i];
         w.carrier += p[e.i] * (scale - 1) * u;
         w.frame += p[e.i] * (q - scale * u);
@@ -135,12 +136,16 @@ namespace Entry
         rightBound.push_back(weight(e.j, a));
       }
       for (const auto& p : s.m_ports)
-        portBound.push_back(weight(p.i, p.area) * p.area.norm() /
-          std::sqrt(s.m_nodes[p.i].volume));
+      {
+        portBound.push_back(
+          weight(p.i, p.area) * p.area.norm() / std::sqrt(s.m_nodes[p.i].volume));
+      }
     }
 
-    /// Match the pressure support to the fill residual tolerance. Preserve all
-    /// transported mass even when a trace is below the pressure resolution.
+    /**
+     * Match the pressure support to the fill residual tolerance. Preserve all
+     * transported mass even when a trace is below the pressure resolution.
+     */
     static Real fraction(const Node& a)
     {
       constexpr Real tolerance = 1.e-12;
@@ -175,8 +180,7 @@ namespace Entry
         r.diag = 0;
         r.interior = false;
         r.lower = 0;
-        r.rhs = a.wall.dot(v + shape(s, i)) -
-          std::max(0., a.volume - a.water) / s.m_dt;
+        r.rhs = a.wall.dot(v + shape(s, i)) - std::max(0., a.volume - a.water) / s.m_dt;
         if (pressure && fraction(a) > 0)
           active.push_back(i);
         else
@@ -194,8 +198,7 @@ namespace Entry
           const Real rate = (x * a.u + y * b.u).dot(e.area) / (x + y);
           rows[e.i].rhs -= rate;
           rows[e.j].rhs += rate;
-          k = std::max(k, (x * leftBound[l] + y * rightBound[l]) /
-            ((x + y) * (x + y)));
+          k = std::max(k, (x * leftBound[l] + y * rightBound[l]) / ((x + y) * (x + y)));
         }
         ++l;
         rows[e.i].diag += k;
@@ -276,21 +279,29 @@ namespace Entry
     public:
       Power(std::string mode, std::string law, std::string stage, std::string solver,
         Real speed)
-        : motion(mode), method(solver), pressure(stage != "film")
+        : motion(mode),
+          method(solver),
+          pressure(stage != "film")
       {
         film = stage != "pressure";
         midpoint = method == "original";
         supported = law == "vent";
-        tension = law == "on" ? std::numeric_limits<Real>::infinity() :
-          law == "bound" ? 99000 / (rho * speed * speed) : 0;
+        tension = law == "on" ? std::numeric_limits<Real>::infinity()
+          : law == "bound"    ? 99000 / (rho * speed * speed)
+                              : 0;
       }
 
       Vec translation(Real t, Real dt, Vec v) const override
       {
         if (motion == "oscillate")
-          return Vec(0, 0, .1 * (std::cos(2 * pi * (t + dt)) - std::cos(2 * pi * t)) / dt);
+        {
+          return Vec(
+            0, 0, .1 * (std::cos(2 * pi * (t + dt)) - std::cos(2 * pi * t)) / dt);
+        }
         if (motion == "stretch")
           return Vec::Zero();
+        if (motion == "prewet")
+          return Vec(0, 0, t + dt / 2 < .1 ? 0 : .5);
         if (motion == "withdraw")
           return Vec(0, 0, .5);
         if (motion == "brake")
@@ -308,7 +319,10 @@ namespace Entry
         if (!pressure)
         {
           if (s.m_inverse)
-            Alert::Exception() << "Film isolation requires prescribed motion." << Alert::Raise;
+          {
+            Alert::Exception() << "Film isolation requires prescribed motion."
+                               << Alert::Raise;
+          }
           for (auto& a : s.m_nodes)
             a.impulse.setZero();
           std::fill(s.m_pressure.begin(), s.m_pressure.end(), 0);
@@ -348,21 +362,22 @@ namespace Entry
           if (film && a.film)
           {
             wall += a.impulse.dot((start + end) / 2 + shape(s, i));
-            norm += a.impulse.squaredNorm() / (2 * a.water) +
-              a.impulse.dot(start - end) / 2;
+            norm +=
+              a.impulse.squaredNorm() / (2 * a.water) + a.impulse.dot(start - end) / 2;
             impulse += a.impulse;
           }
           load += impulse.norm();
           pull += std::min(0., impulse.dot(a.wall.normalized()));
         }
         const Real defect = w.wall - w.fluid -
-          (w.graph - w.norm + w.body + w.gap + w.slack + w.carrier + w.frame + w.geometry);
+          (w.graph - w.norm + w.body + w.gap + w.slack + w.carrier + w.frame +
+            w.geometry);
         if (!std::isfinite(defect + w.graph + w.norm + wall + fluid + norm))
           Alert::Exception() << "Nonfinite pressure or film work." << Alert::Raise;
         for (Real x : {w.wall, w.fluid, w.wall - w.fluid, wall, fluid, wall - fluid,
-          mixing, w.graph, w.norm, w.body, w.gap, w.slack, w.carrier, w.frame,
-          w.geometry, defect, w.light, load, pull, norm, wall - fluid - norm,
-          (w.wall + wall) / s.m_dt, (w.fluid + fluid) / s.m_dt})
+               mixing, w.graph, w.norm, w.body, w.gap, w.slack, w.carrier, w.frame,
+               w.geometry, defect, w.light, load, pull, norm, wall - fluid - norm,
+               (w.wall + wall) / s.m_dt, (w.fluid + fluid) / s.m_dt})
           out << ',' << 2 * x;
       }
   };
