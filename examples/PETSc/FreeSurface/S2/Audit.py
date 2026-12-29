@@ -93,7 +93,7 @@ save("release",release,"batch case mode law h dt end last_load peak_film last_fi
 for r in release:
     if r["mode"]!="withdraw":
         show(r,"mode law h last_load tail_load pull released")
-balance=[r for r in table if r["mode"]=="balance"]
+balance=[r for r in table if r["mode"]=="balance" and r["status"]=="done"]
 for r in balance:
     show(r,"case n ledger correction combined min_lossP min_lossF gross_projection gross_mixStep")
 save("balance",balance,"case law h dt n status last peak_fsi film_residual min_J min_capacity correction combined min_trial_lossP min_lossP min_lossF gross_projection gross_mixStep constraint ledger pass_energy".split())
@@ -147,7 +147,13 @@ for r in steel:
     show(r,"case event last last_z vx_m_s vz_m_s speed_m_s theta_deg exit_ms depth speed_change angle_change projection_J mix_J")
 save("steel",steel,"batch case method law event n depth vx_m_s vz_m_s speed_m_s theta_deg exit_ms speed_change angle_change time_change speed_error angle_error speed_pass angle_pass brake_Ns lift_Ns projection_J reported_projection_J mix_J energy_J ledger last_load final_load".split())
 if "final" in sys.argv:
-    assert len(steel)==6 and len(gates)==4 and len(balance)>=8
+    assert len(steel)==6 and len(gates)==4 and len(balance)==12
+    for law in ("off","vent"):
+        cases={r["case"]:r for r in balance if r["law"]==law}
+        for h in (.125,.1):
+            c,f=cases[f"balance-{law}-{h}-50"],cases[f"balance-{law}-{h/2}-25"]
+            for field in ("gross_projection","gross_mixStep"):
+                print("Solid paired refinement",law,h,field,num(c,field),num(f,field))
     for row in steel:
         if row["batch"]!="L35":
             continue

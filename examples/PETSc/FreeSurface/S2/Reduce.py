@@ -39,6 +39,11 @@ def reduce(path):
         row.update(status="invalid",reason="Nonfinite "+",".join(missing))
         print(path.name,row["reason"])
         return
+    if mode=="balance" and "acceptedCorrection" not in a.dtype.names:
+        row.update(status="invalid",law="default",method="S1",
+                   reason="Missing S2_LAW at launch, no stage diagnostics. Recorded command was intended only.")
+        print(path.name,row["reason"])
+        return
     if mode=="balance":
         m=a.bodyMass[0]*1000*r**3
         row.update(mass=m,shape_dp=peak(a.shapeDP),shape_de=peak(a.shapeDE),

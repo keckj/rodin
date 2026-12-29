@@ -48,11 +48,13 @@ The solid build copies the N4 mesh from the S1 archive. The command field in eac
 
     solid S5
     batch S5 solid S5 off vent
-    batch S6 paired S5 off vent
+    batch S7 paired S5 off vent
     style
     reduce all
     review
     audit final
+
+S6 omitted S2_LAW from the process environment despite writing it in the command file. These four runs used the original solver. Their headers lack the S2 diagnostics and the table marks them invalid. S7 repeats all four settings with the corrected launcher, which derives the command record and the solver environment together.
 
 The review uses the archived S1 S6 fine V2 trace for the overhang counts and requires the original E2 histories to compare the rejected diagnostic. The audit checks the predeclared tests and the exported loss identities. Reduce.py compares all files to the archive and integrates force on the native steps. In the case folders trace.csv uses R, U and ρ. The derived s2-history files use milliseconds from initialization, SI force and power and separate losses in joules. The projection_J column there is cumulative after the gravity split. The similarly named table entry is its endpoint. reported_projection_J records the original whole-step convention, which also omits relative wall work. The dimensionless graph and work fields in the table are signed sums. The gross columns are sums of absolute step terms. loadedAbs is the sum of magnitudes at wall supports. Negative pull sums tensile contributions of the combined traction.
 

@@ -95,11 +95,15 @@ for k,(node,cores) in enumerate(groups.items()):
         folder = dest/label
         folder.mkdir()
         (folder/"input").write_text(line)
-        prefix=("S2_LAW="+label.split("-")[1]+" ") if stage in ("solid","paired") else ""
+        env=dict(os.environ,OMP_PROC_BIND="true")
+        env.pop("S2_LAW",None)
+        if stage in ("solid","paired"):
+            env["S2_LAW"]=label.split("-")[1]
+        prefix="S2_LAW="+env["S2_LAW"]+" " if "S2_LAW" in env else ""
         (folder/"command").write_text(prefix+" ".join(cmd))
         with (folder/"input").open() as stdin,(folder/"log").open("w") as log:
             proc = subprocess.Popen(bind(node,cpu)+cmd,cwd=folder,stdin=stdin,stdout=log,
-                       stderr=subprocess.STDOUT,env=dict(os.environ,OMP_PROC_BIND="true",**({"S2_LAW":label.split("-")[1]} if stage=="solid" else {})))
+                       stderr=subprocess.STDOUT,env=env)
         workers[proc] = folder,node,cpu,time.monotonic()
         print(label,proc.pid,node,cpu)
 failed = False
