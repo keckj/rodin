@@ -1,0 +1,5 @@
+law,release,early,wide4,nominal4,transfer4,wide6,nominal6,transfer6,eligible
+on,False,True,False,False,False,False,False,False,False
+bound,False,True,False,False,False,False,False,False,False
+off,True,True,False,False,False,False,False,False,False
+vent,True,True,False,False,False,False,False,False,False

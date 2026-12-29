@@ -1,0 +1,23 @@
+S1 supplemental .1/25 V2 recorded steps 1200 multiple 62
+first and last ms 5.574999999999995 10.225000000000065
+max separation R 0.215366195604642
+stretch-bound-both-probe-0.06250-0.0050000-4 invalid E2 steps 32 max difference in kinematics, impulses and stage energies 0.0
+port 23785 mass 5.92879e-323 volume 0.00513598 coefficient 0.933862 ratio inf pressure 0
+stretch-bound-both-probe-0.12500-0.0100000-4 invalid E2 steps 4 max difference in kinematics, impulses and stage energies 0.0
+port 3293 mass 1.79206e-315 volume 0.00335039 coefficient 1.14732 ratio inf pressure 0
+stretch-bound-film-probe-0.06250-0.0050000-4 invalid E2 steps 24 max difference in kinematics, impulses and stage energies 0.0
+port 25331 mass 1.4822e-323 volume 0.00860367 coefficient 0.263273 ratio inf pressure 0
+stretch-bound-film-probe-0.12500-0.0100000-4 invalid E2 steps 11 max difference in kinematics, impulses and stage energies 0.0
+port 1443 mass 5.48622e-312 volume 0.00157522 coefficient 0.83592 ratio inf pressure 0
+stretch-bound-pressure-probe-0.06250-0.0050000-4 invalid E2 steps 32 max difference in kinematics, impulses and stage energies 0.0
+port 23785 mass 5.92879e-323 volume 0.00513598 coefficient 0.933862 ratio inf pressure 0
+stretch-bound-pressure-probe-0.12500-0.0100000-4 invalid E2 steps 4 max difference in kinematics, impulses and stage energies 0.0
+port 3293 mass 1.79206e-315 volume 0.00335039 coefficient 1.14732 ratio inf pressure 0
+translate first pressure kick matches in all four comparisons
+wallP=0.00014867912431239 fluidP=0.00221064593696757 lossP=-0.00206196681265518 graph=0.00868111624442465 norm=0.00221064593696757 gap=0.000179622174685519 carrier=0 frame=-0.00871205929479408 geometry=0
+oscillate first pressure kick matches in all four comparisons
+wallP=9.25893748406061e-05 fluidP=4.49156471056965e-05 lossP=4.76737277349096e-05 graph=9.25893748338364e-05 norm=4.49156471056965e-05 gap=0 carrier=0 frame=-1.39105930587934e-19 geometry=0
+stretch first pressure kick matches in all four comparisons
+wallP=4.07463258467595e-05 fluidP=1.97284126958004e-05 lossP=2.10179131509591e-05 graph=4.02429936201274e-05 norm=1.97284126958004e-05 gap=0 carrier=0 frame=1.34508082304916e-22 geometry=5.03332222329846e-07
+original oscillation pressure-only wallP=0.10958201314250268 fluidP=0.5091252469966456 lossP=-0.3995432338541425 gains_lossP=37 min_lossP=-0.0508984703351658
+Review complete

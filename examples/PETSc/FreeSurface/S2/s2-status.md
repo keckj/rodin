@@ -1,5 +1,9 @@
 # S2 restart
 
+**All calculations finished.** The final review and audit passed. See [the decision](s2-final.md) and [the steel comparison](s2-l1.md). There are no eligible soft launches or pending numerical runs.
+
+## Campaign log
+
 On branch skipping-ball-soft from afe813b1f. Plan 8083e9151 before controls. Wrapper echo leaves kraken-f10 and kraken-f12 to this work in shared 2135579. Never delete that reservation. Both give cores 168–191, node 7. The separate 2135844 was waiting at 15:28 UTC. Use JOB and NODE with ./on.sh 'bash src/examples/PETSc/FreeSurface/S2/Run.sh ACTION'. Scratch /tmp/keckj-splash-soft-s2-$OAR_JOB_ID. Archive /hoyt/keckj/splash-soft/s2. No detached solvers.
 
 E1, diagnostics at b99eb7fbe. A1 original, A2 donor on f10. See s2-early.md. The original reduction missed the half gravity kick in the wall comparison. Fixed in Reduce.py. E2 separated power and capacity. The first six spheroid records have nonfinite graph diagnostics and are invalid. The reduction initially stopped on them. E3 uses the 1e−12 pressure resolution for tiny fill and avoids evaluating zero-impulse quotients. It retains all transported mass. E3 passed all eleven joint refinement pairs including the two extra rigid cases. Horizontal and still checks B3 passed. T3 requested bound slots while an earlier batch held them and launched no processes. T4 ran those nine fixed-pitch controls. The launcher now releases a slot once its own child returns.
@@ -13,3 +17,5 @@ E4 added the hold before withdrawal in P4 and P4b. Only the unlimited film kept 
 16:00 UTC. S7 completed. All four corrected joint halvings on the solid reduce both gross losses. The crossed settings remain in the report. At this point 241 records were audited on f10, with 10 retained invalid. Pressure-supported W2 returned on f12 with speed 53.4663 m/s, angle 2.4059° and time 1.7990 ms. W4 and the original-operator comparison remain underway. 2135844 was still waiting.
 
 16:30 UTC. Read V1 v1-early.md. Wvent finished and all six f12 batches matched the common archive. No solver remains in that scratch area. Imported Wvent on f10, reduced and checked all 245 available records. Wvent W4 gives 42.856 m/s at 4.1364°, missing the speed reference. Both corrected W2 runs and the L35 W2 replay have returned. W4 on Woff and L35 still running on f10. When complete run reduce all, review and audit final, retrieve with collect-s2, copy the final report and data to S2 and run archive. Release 2135844 only after verification.
+
+16:54 UTC. All remaining W4 jobs returned normally. The nominal replay matched L1. Both corrected W4 speeds exceeded the allowance. All six events passed the independent impulse test. reduce all, review and audit final completed with 247 archived attempts including 10 invalid attempts. No detached processes. The last check of 2135844 showed Waiting. Archive verification and release follow the source snapshot.
