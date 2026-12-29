@@ -100,7 +100,9 @@ def placement(folder, table):
     for group in folder.glob("group-*"):
         node = group.name.split("-")[-1]
         jobs = group.read_text().splitlines()
-        steps = sum(table[folder.name,line.split()[0]]["steps"] for line in jobs)
+        runs = [table[folder.name,line.split()[0]] for line in jobs]
+        steps = sum(r["steps"] for r in runs)
+        longest = max((r["wall_s"] for r in runs if r["wall_s"]),default=0)
         samples = []
         last = 0
         for line in (folder/"placement").read_text().splitlines():
@@ -114,8 +116,15 @@ def placement(folder, table):
             cores = ast.literal_eval(rest.split(" Counter")[0])
             total = sum(map(int,pages.values()))
             samples.append((cores,float(rest.split()[-2]),total,total-int(pages.get(n,0))))
+        # Launcher and shutdown can appear in the raw samples. Use the
+        # longest concurrent case for throughput, even for brief tests.
+        full = [s for s in samples if len(s[0]) == len(jobs)]
         item = dict(batch=folder.name,domain=node,workers=len(jobs),samples=len(samples),
-                    steps_s=steps/last if last else "")
+                    steps_s=steps/longest if longest else "",team_samples=len(full))
+        if full:
+            item["team_CPUs"] = " ".join(map(str,sorted({c for s in full for c in s[0]})))
+            item["team_remote_max"] = max(s[3] for s in full)
+            item["team_peak_cpu"] = max(s[1] for s in full)
         if samples:
             item["CPUs"] = " ".join(map(str,sorted({c for s in samples for c in s[0]})))
             for i,k in enumerate(("peak_cpu","peak_pages","peak_remote"),1):
