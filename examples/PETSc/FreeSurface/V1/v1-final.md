@@ -1,4 +1,4 @@
-**Not solid.** Scheme 35 reproduces the W4 exit and substantially improves on the older fitted calculation. It misses W2, fails its own late-force criterion at the resolutions used for the shots, and loses the W4 agreement when the sphere cannot sustain suction. The W4 number is reproducible. It does not establish that the model predicts the braking of a skipping steel sphere.
+**Not solid.** Scheme 35 reproduces W4, but its pressure step creates **.11416 J** beyond the work supplied by the wall. Both S2 calculations with a corrected pressure step lose the W4 match. Scheme 35 also misses W2, fails its selecting late-force criterion at the shot resolutions and loses W4 agreement when the wall cannot sustain suction. The W4 number is a reproducible improvement over the older fitted result. It does not establish that the model predicts the braking of a skipping steel sphere.
 
 ## 1. What selected the method
 
@@ -58,6 +58,16 @@ I interpolated the first upward return of the bottom to the static plane. This a
 Increasing actual outer radius from 4.494 to 8.888 R changes W4 horizontal speed by −.009 m/s, angle by +.170° and time by −.116 ms. Extending the angular chart separately changes W4 horizontal speed by −.372 m/s. Both widths retain the shot classifications. Neither test establishes convergence of the local flow.
 
 Of .435915 and 1.143434 J supplied by the spheres through the last full steps, .318990 and .919915 J remain in the water or leave through open ports. The discrete net removal is **.116924 J on W2 and .223519 J on W4**, or **26.82% and 19.55%**. The corresponding wide percentages are 31.82% and 21.39%. In wide W4 a .743601 J mixing loss is offset by .499009 J of projection gain. The near-constant exit speed masks this change. The slip model has no physical heat budget from which to assign the unresolved share.
+
+## 4. The pressure step creates energy
+
+I [checked the S2 derivation and reintegrated its existing traces](v1-s2.md). L1 constrains a clipped volume flux but applies the pressure jump over the full face. The work of that impulse need not equal the work obtained by multiplying the flux constraint by pressure. The first prescribed rigid translation step already gains energy in initially still water with the film disabled. This excludes film, previous transport and free-body gravity as necessary causes.
+
+V1's own nominal histories independently recover the pressure losses by removing the computed film dissipation from each projection increment and accounting for the half gravity kick. W4 water gained 1.288349 J from pressure while the wall supplied 1.174193 J. Pressure created energy in 5377 of 5871 steps beyond the scaled 10⁻⁹ tolerance. The film dissipated .002446 J. On W2 the pressure excess was .028051 J in aggregate, with 2688 gaining steps out of 3386. Net dissipation over the whole algorithm conceals this source.
+
+S2 pairs the pressure and velocity maps, bounds the impulse energy and separates volume transport. The corrected rigid histories pass the stage-work checks. At the same grid and exit definition the two releasing laws give W4 **42.744–42.749 m/s horizontally**, total speed 42.856–42.861 m/s and return at 2.794–2.795 ms. Each misses the horizontal and total speed bands. W2 is also too fast at 53.419 m/s horizontally. These are [six rechecked S2 records including the original replays](v1-s2.csv), separate from the V1 campaign.
+
+S2 also changes bulk suction, transport and release. The speed change cannot be assigned to the energy correction alone. All four corrected film laws fail the wide 4 m/s late force and the 6 m/s last fifth. These comparisons expose the original pressure defect and leave the physical braking mechanism unresolved.
 
 ## Record
 
