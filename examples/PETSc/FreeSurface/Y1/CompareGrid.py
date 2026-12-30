@@ -1,7 +1,6 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Differences at matched settings. Never fill a missing interval."""
 import csv
-import sys
 import shutil
 import numpy as np
 from Campaign import root, archive
@@ -88,49 +87,58 @@ with (out/"y1-early.md").open("w") as stream:
 shutil.copyfile(out/"y1-early.md", archive/"y1-early.md")
 print((out/"y1-early.md").read_text())
 
-sector = "--sector" in sys.argv
-prefix = "quarter-" if sector else ""
-grid = {}
-for batch in ("match" if sector else "first", prefix+"refine", prefix+"free"):
-    for name, args in commands(batch):
-        if name in rows and args[7] == 4.5:
-            grid[args[1] if batch.endswith("free") else 0, args[3], args[4], int(rows[name]["count"])] = name
-
 changes = []
 
 
 def compare(axis, name, previous, speed=0):
     delta = values(name)-values(previous)
-    record = dict(axis=axis, run=name, previous=previous)
+    complete = all(rows[k]["status"] == "complete" for k in (name, previous))
+    record = dict(axis=axis, run=name, previous=previous, complete=complete)
     for key, x in zip(metrics, delta):
         if np.isfinite(x):
             record[key] = x
     for src in (["rigid"+str(speed)] if speed else ["sphere", "rigid6"]):
         limit = np.maximum(.05, .1*refs[src][:5])
-        record[src+"_stable"] = bool(np.all(abs(delta[:5])<=limit))
-    if speed == 4:
+        if complete:
+            record[src+"_stable"] = bool(np.all(abs(delta[:5])<=limit))
+    if speed == 4 and complete:
         record["peak_stable"] = abs(delta[-2]) < .125*1.05
         record["late_stable"] = abs(delta[-1]) < .125*.26706757
     changes.append(record)
 
 
-for (speed, h, z, count), name in grid.items():
-    for axis, key, valid in [
-        ("time", (speed, h, z, 200), count==400),
-        ("horizontal", (speed, .1, z, count), h==.075),
-        ("vertical", (speed, h, z*2, count), z<.05)]:
-        if valid and key in grid:
-            compare(axis, name, grid[key], speed)
-for name, key in [(prefix+"wide", initial), (prefix+"wide-fine", finest)]:
-    if name in rows and (0, *key) in grid:
-        compare("width", name, grid[0, *key])
-if "narrow" in rows:
-    compare("width", "all", "narrow")
-if "quarter-all" in rows:
-    compare("width", "quarter-all", "quarter-narrow")
+for prefix, batches in [("", ("first", "refine", "free")), ("shape-", ("shape", "recoil"))]:
+    grid = {}
+    for batch in batches:
+        for name, args in commands(batch):
+            if name in rows and args[7] == 4.5:
+                speed = args[1] if args[12] == "drop" else 0
+                grid[speed, args[3], args[4], int(rows[name]["count"])] = name
+    for (speed, h, z, count), name in grid.items():
+        for axis, key, valid in [
+            ("time", (speed, h, z, 200), count==400),
+            ("horizontal", (speed, .1, z, count), h==.075),
+            ("vertical", (speed, h, z*2, count), z<.05)]:
+            if valid and key in grid:
+                compare(axis, name, grid[key], speed)
+    for name, key in [(prefix+"wide", initial), (prefix+"wide-fine", finest)]:
+        if name in rows and (0, *key) in grid:
+            compare("width", name, grid[0, *key])
+    for speed in (0, 4, 6):
+        for point in (finest, *neighbours, (.1, .025, 200)):
+            name = grid.get((speed, *point))
+            if name:
+                print(name, *(rows[name].get(k) for k in
+                               ("projection_gross", "mixing_gross", "transfer_gross")))
+for prefix in ("", "quarter-", "graded-", "shape-"):
+    if prefix+"narrow" in rows and prefix+"all" in rows:
+        compare("width", prefix+"all", prefix+"narrow")
+for group, previous, axis in [("quarter-", "", "sector"), ("graded-", "", "grading"),
+                              ("shape-", "graded-", "repair")]:
     for name in ("all", "narrow"):
-        compare("sector", "quarter-"+name, name)
-        print("Symmetry", changes[-1])
+        if group+name in rows and previous+name in rows:
+            compare(axis, group+name, previous+name)
+            print(axis, changes[-1])
 if changes:
     with (out/"y1-changes.csv").open("w") as stream:
         writer = csv.DictWriter(stream, list(dict.fromkeys(k for r in changes for k in r)),
@@ -138,9 +146,3 @@ if changes:
         writer.writeheader()
         writer.writerows(changes)
     shutil.copyfile(out/"y1-changes.csv", archive/"y1-changes.csv")
-for speed in (0, 4, 6):
-    for point in (finest, *neighbours, (.1, .025, 200)):
-        name = grid.get((speed, *point))
-        if name:
-            print(name, *(rows[name].get(k) for k in
-                           ("projection_gross", "mixing_gross", "transfer_gross")))

@@ -16,6 +16,8 @@ def case(name, grid=initial, side=4.5, scheme="centralMaterial", free=None, sect
     if sector:
         executable = "PETSc_Sector"
         mode = "sectorDrop" if free else "sector"
+    if scheme in ("still", "stillShape", "gradedTank", "gradedShape", "referenceShape"):
+        executable = "PETSc_Shape"
     return name, [executable, speed, 90, h, hz, 1, 240, side, step,
                   (count - .25) * step, 0, 0, mode, scheme]
 
@@ -31,6 +33,19 @@ def commands(batch):
     elif batch == "match":
         yield case("quarter-all", sector=True)
         yield case("quarter-narrow", side=3, sector=True)
+    elif batch == "geometry":
+        for side, grid in ((4.5, (.1, .0125, 200)), (6, finest), (4.5, finest)):
+            for label in ("still", "stillShape"):
+                yield case(f"{label}-{side}-{grid[0]}", grid, side=side, scheme=label)
+        yield case("graded-all", scheme="gradedTank")
+        yield case("graded-narrow", side=3, scheme="gradedTank")
+    elif batch in ("shape", "recoil"):
+        for name, args in commands("refine" if batch == "shape" else "free"):
+            args[0], args[-1] = "PETSc_Shape", "gradedShape"
+            yield "shape-" + name, args
+        if batch == "shape":
+            yield case("shape-all", scheme="gradedShape")
+            yield case("shape-narrow", side=3, scheme="gradedShape")
     elif batch in ("refine", "quarter-refine"):
         sector = batch.startswith("quarter")
         prefix = "quarter-" if sector else ""

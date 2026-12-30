@@ -162,6 +162,12 @@ namespace FreeSurface
     /// Reflect a vertical rigid test in x as well as y, constraining recoil to z.
     bool quadrant = false;
 
+    /// Grade both horizontal directions on a stationary vertical-entry tank.
+    bool gradedTank = false;
+
+    /// Account for the intended tetrahedron shape of the initial columns.
+    bool referenceShape = false;
+
     /// Optional tangential relaxation to the original surface columns.
     const Points* columns = nullptr;
     Real speedScale = 0;

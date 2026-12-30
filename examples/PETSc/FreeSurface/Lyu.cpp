@@ -26,6 +26,10 @@
  * The sector and sectorDrop modes use two mirrors and the transverse
  * grading in both horizontal directions. History contains full loads.
  * Cuts and both loss ledgers cover one sector. WaterAudit reflects y only.
+ * The gradedTank diagnostic grades x like y on the half tank. Use gradedShape
+ * to additionally scale mesh quality targets by initial shape, or referenceShape
+ * for that change alone. The still and stillShape controls apply only the
+ * mesh step with zero fields, before and after the latter change.
  * Set RODIN_ENTRY_BUDGET to record the natural water transfers and power
  * balance in the reference tests without scheduling additional remeshing.
  * Plunge allows one full frame of descent after the top crosses
@@ -410,10 +414,18 @@ namespace FreeSurface
         constexpr Real depth = 4.5; // R1 reference floor depth in radii.
         const Real limit = fixedDepth ? depth : deep ? std::max(width, depth) : width;
         const Real floor = tall ? 2 * limit : limit;
+        const bool graded = diagnostic == "gradedTank" || diagnostic == "gradedShape";
+        const bool still = diagnostic == "still" || diagnostic == "stillShape";
+        const bool shape = diagnostic == "referenceShape" || diagnostic == "gradedShape" ||
+          diagnostic == "stillShape";
+        if ((graded || shape || still) && (!benchmark || angle != 90 || quadrant))
+          Alert::Exception() << "Expected vertical half-tank test." << Alert::Raise;
         Basin pool(h, Vec(quadrant ? 0 : -side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
-          quadrant ? Basin::strip : window ? side : length, hz, layer);
+          quadrant || graded ? Basin::strip : window ? side : length, hz, layer);
         pool.quadrant = quadrant;
+        pool.gradedTank = graded;
+        pool.referenceShape = shape;
         std::ofstream contacts;
         Optional<WaterAudit> budget;
         if (benchmark)
@@ -490,10 +502,11 @@ namespace FreeSurface
           if (diagnostic == "galerkin")
             pool.flux = 0;
         }
-        else if (diagnostic == "material" || diagnostic == "centralMaterial")
+        else if (diagnostic == "material" || diagnostic == "centralMaterial" || graded ||
+          shape || still)
         {
           pool.materialSurface = true;
-          if (diagnostic == "centralMaterial")
+          if (diagnostic != "material")
             pool.flux = 0;
         }
         else if (diagnostic == "recover")
@@ -528,6 +541,22 @@ namespace FreeSurface
         }
         else if (diagnostic != "base")
           Alert::Exception() << "Unknown water diagnostic." << Alert::Raise;
+        if (still)
+        {
+          // Isolate geometric motion at tangency without a pressure solve.
+          pool.obstacle = X;
+          const Real dt = us * 1.e-6 * wave / radius;
+          const Index n = pool.x.size();
+          const Real initialMass = pool.mass.sum();
+          pool.move(dt, Vector::Zero(n), Field::Zero(3, n), 0);
+          Real change = 0;
+          for (Index i = 0; i < n; ++i)
+            change = std::max(change, (pool.x[i] - reference[i]).norm());
+          std::cout << std::setprecision(16) << "motion_R " << change << " mass_change "
+                    << pool.mass.sum() - initialMass << " speed "
+                    << pool.velocity.colwise().norm().maxCoeff() << std::endl;
+          return;
+        }
         Vec impulse = Vec::Zero(), drag = Vec::Zero();
         Real normal = 0;
         std::ofstream out("history.csv");

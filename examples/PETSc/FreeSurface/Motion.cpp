@@ -469,7 +469,15 @@ namespace FreeSurface
       const Real left = corridor == high.x() && low.x() == -high.x() ? corridor : strip;
       const Real distance =
         std::max({Real(0), p.x() - right, -left - p.x(), p.y() - strip, -strip - p.z()});
-      return h / std::min(Real(2), h + growth * distance);
+      const Real factor = h / std::min(Real(2), h + growth * distance);
+      if (!referenceShape)
+        return factor;
+      // Mean ratio relative to a chain tetrahedron in a unit cube,
+      // whose determinant is one and six squared edge lengths sum to ten.
+      const Tensor A = edges(*columns, t);
+      const Real sum = 4 * A.squaredNorm() - A.rowwise().sum().squaredNorm();
+      constexpr Real cubeEdges = 10;
+      return std::min(factor, cubeEdges * std::pow(A.determinant(), 2. / 3) / sum);
     };
     // Lift small altitudes before a local MMG repair. Change only
     // interior coordinates and wall tangents. Use the signed volume
@@ -998,7 +1006,7 @@ namespace FreeSurface
       // The window transfers whole columns. Retain the column topology
       // after relaxation and backtracking. The determinant and gap tests
       // above still gate acceptance. Log every missed MMG repair.
-      if (quadrant || (corridor == high.x() && low.x() == -high.x()))
+      if (quadrant || gradedTank || (corridor == high.x() && low.x() == -high.x()))
       {
         std::ofstream("quality.csv", std::ios::app)
           << interval << ',' << bad.size() << ',' << quality << '\n';

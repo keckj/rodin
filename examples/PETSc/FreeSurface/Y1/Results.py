@@ -110,7 +110,8 @@ with (root/"out/r1-reference.csv").open() as stream:
     refs = {r["source"]: np.array([float(x) for x in list(r.values())[1:]])
             for r in csv.DictReader(stream)}
 verified = 0
-for batch in ("first", "omit", "match", "refine", "free", "quarter-refine", "quarter-free"):
+for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "recoil",
+              "quarter-refine", "quarter-free"):
     for name, args in commands(batch):
         path = root / "runs" / name
         dest = archive / "runs" / name
@@ -122,6 +123,8 @@ for batch in ("first", "omit", "match", "refine", "free", "quarter-refine", "qua
                    h=args[3], hz=args[4], side=args[7], floor=4.5,
                    count=round(3500/(args[1]*args[8])), status="active")
         rows.append(row)
+        if args[-1].startswith("still"):
+            row.update(mode="static", count=1)
         if (dest/"code").exists():
             code = int((dest/"code").read_text())
             row.update(status="complete" if code == 0 else "failed", code=code,
