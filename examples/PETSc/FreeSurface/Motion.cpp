@@ -17,7 +17,7 @@ namespace FreeSurface
 
   // Initial strip and grading in radii. Use the same grading to judge
   // intentionally elongated far-field tetrahedra during repair.
-  constexpr Real strip = 1.2, reach = 9, growth = 0.4;
+  constexpr Real reach = 9, growth = 0.4;
   constexpr Real threshold = 0.12; // Q3b mean ratio for local repair.
 
   void limit(Sparse& weight, const std::vector<Tet>& wet, const Points& x, const Field& u)
@@ -462,7 +462,7 @@ namespace FreeSurface
     // Graded tensor-product cells in the far field are intentionally
     // anisotropic. Judge them relative to their directional pitches.
     const auto grading = [&](const Tet& t) {
-      if (low.x() == 0)
+      if (low.x() == 0 && !quadrant)
         return Real(1);
       const Vec p = (x[t[0]] + x[t[1]] + x[t[2]] + x[t[3]]) / 4;
       const Real right = corridor > 0 ? corridor : (high.x() > high.y() ? reach : strip);
@@ -998,7 +998,7 @@ namespace FreeSurface
       // The window transfers whole columns. Retain the column topology
       // after relaxation and backtracking. The determinant and gap tests
       // above still gate acceptance. Log every missed MMG repair.
-      if (corridor == high.x() && low.x() == -high.x())
+      if (quadrant || (corridor == high.x() && low.x() == -high.x()))
       {
         std::ofstream("quality.csv", std::ios::app)
           << interval << ',' << bad.size() << ',' << quality << '\n';

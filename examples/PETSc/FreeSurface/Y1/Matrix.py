@@ -7,12 +7,15 @@ finest = .075, .0125, 400
 neighbours = [(.1, .0125, 400), (.075, .025, 400), (.075, .0125, 200)]
 
 
-def case(name, grid=initial, side=4.5, scheme="centralMaterial", free=None):
+def case(name, grid=initial, side=4.5, scheme="centralMaterial", free=None, sector=False):
     h, hz, count = grid
     speed = free or 6
     step = 3500 / (speed * count)
     mode = "drop" if free else "referenceBox" if side > 4.5 else "reference"
     executable = "PETSc_Drop" if free or side > 4.5 else "PETSc_Y1"
+    if sector:
+        executable = "PETSc_Sector"
+        mode = "sectorDrop" if free else "sector"
     return name, [executable, speed, 90, h, hz, 1, 240, side, step,
                   (count - .25) * step, 0, 0, mode, scheme]
 
@@ -25,16 +28,24 @@ def commands(batch):
         yield case("equal", (.1, .1, 200))
         yield case("narrow", side=3)
         yield case("slide", scheme="central")
-    elif batch == "refine":
+    elif batch == "match":
+        yield case("quarter-all", sector=True)
+        yield case("quarter-narrow", side=3, sector=True)
+    elif batch in ("refine", "quarter-refine"):
+        sector = batch.startswith("quarter")
+        prefix = "quarter-" if sector else ""
         for grid in product((.1, .075), (.05, .025, .0125), (200, 400)):
             if grid != initial:
-                yield case("grid-%s-%s-%s" % grid, grid)
-        yield case("wide", side=6)
-        yield case("wide-fine", finest, side=6)
-    elif batch == "free":
+                yield case(prefix + "grid-%s-%s-%s" % grid, grid, sector=sector)
+        yield case(prefix + "wide", side=6, sector=sector)
+        yield case(prefix + "wide-fine", finest, side=6, sector=sector)
+    elif batch in ("free", "quarter-free"):
+        sector = batch.startswith("quarter")
+        prefix = "quarter-" if sector else ""
         for speed in [4, 6]:
-            for grid in [initial, finest, *neighbours]:
-                yield case(f"drop{speed}-" + "%s-%s-%s" % grid, grid, free=speed)
+            for grid in [initial, finest, *neighbours, (.1, .025, 200)]:
+                yield case(prefix + f"drop{speed}-" + "%s-%s-%s" % grid, grid,
+                           free=speed, sector=sector)
     else:
         raise ValueError(batch)
 

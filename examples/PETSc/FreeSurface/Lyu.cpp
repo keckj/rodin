@@ -23,6 +23,9 @@
  * Use referenceBox to vary the sides at fixed depth (4.5 radii).
  * Use drop for vertical entry with free translation, the 578 g test mass
  * and its weight at the same similarity scale. Impulses use model units.
+ * The sector and sectorDrop modes use two mirrors and the transverse
+ * grading in both horizontal directions. History contains full loads.
+ * Cuts and both loss ledgers cover one sector. WaterAudit reflects y only.
  * Set RODIN_ENTRY_BUDGET to record the natural water transfers and power
  * balance in the reference tests without scheduling additional remeshing.
  * Plunge allows one full frame of descent after the top crosses
@@ -374,23 +377,25 @@ namespace FreeSurface
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
         Vec X(0, 0, 1), U = speed / wave * Vec(std::cos(radians), 0, -std::sin(radians));
-        const bool drop = mode == "drop";
-        const bool fixedDepth = mode == "referenceBox" || drop;
+        const bool quadrant = mode == "sector" || mode == "sectorDrop";
+        const bool drop = mode == "drop" || mode == "sectorDrop";
+        const bool fixedDepth = mode == "referenceBox" || drop || quadrant;
         const bool benchmark = mode == "reference" || fixedDepth;
-        if (drop && angle != 90)
+        if ((drop || quadrant) && angle != 90)
           Alert::Exception() << "Expected a vertical drop." << Alert::Raise;
         if (benchmark && angle == 90)
           U.x() = 0;
         const Vec initial = U;
         Real omega = spin * speed / wave;
         // Antolik et al., rigid drop. Keep M/(rho R^3) unchanged and
-        // use the mass of one half in the symmetry-reduced contact solve.
+        // use the mass of the represented sector in the contact solve.
         constexpr Real noseRadius = 0.02223, dropKg = 0.578;
         constexpr Real ratio = noseRadius / radius;
         const Real modelKg = drop ? dropKg / (ratio * ratio * ratio) : kg;
-        const Real bodyMass = drop ? modelKg / (2 * density * radius * radius * radius)
-                                   : mass;
-        const Real unit = kg * wave / mass;
+        const Real sectors = quadrant ? 4 : 2;
+        const Real bodyMass =
+          drop ? modelKg / (sectors * density * radius * radius * radius) : mass;
+        const Real unit = (sectors / 2) * (kg * wave / mass);
         const bool tall = mode == "tall" || mode == "drivenTall";
         const bool driven = mode == "driven" || mode == "drivenDeep" ||
           mode == "drivenTall" || motion || (benchmark && !drop);
@@ -405,9 +410,10 @@ namespace FreeSurface
         constexpr Real depth = 4.5; // R1 reference floor depth in radii.
         const Real limit = fixedDepth ? depth : deep ? std::max(width, depth) : width;
         const Real floor = tall ? 2 * limit : limit;
-        Basin pool(h, Vec(-side, 0, -floor),
+        Basin pool(h, Vec(quadrant ? 0 : -side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
-          window ? side : length, hz, layer);
+          quadrant ? Basin::strip : window ? side : length, hz, layer);
+        pool.quadrant = quadrant;
         std::ofstream contacts;
         Optional<WaterAudit> budget;
         if (benchmark)
@@ -544,9 +550,9 @@ namespace FreeSurface
               << radius * X.z() << ',' << wave * U.x() << ',' << wave * U.z() << ','
               << omega * wave / radius << ',' << impulse.x() * unit << ','
               << impulse.z() * unit << ',' << drag.x() * unit << ',' << drag.z() * unit
-              << ',' << normal * unit << ',' << 2 * pool.contactArea * radius * radius
+              << ',' << normal * unit << ',' << sectors * pool.contactArea * radius * radius
               << ',' << pool.penetration * radius << ',' << pool.defect << ','
-              << 2 * pool.mass.sum() * volume << ',' << pool.x.size() << ','
+              << sectors * pool.mass.sum() * volume << ',' << pool.x.size() << ','
               << pool.wet.size() << ',' << pool.fits << ',' << pool.quality << ','
               << std::chrono::duration<Real>(std::chrono::steady_clock::now() - begin)
                    .count()
@@ -675,13 +681,15 @@ int main(int argc, char** argv)
           StringView(argv[12]) == "plunge" || StringView(argv[12]) == "through" ||
           StringView(argv[12]) == "tall" || StringView(argv[12]) == "drivenTall" ||
           StringView(argv[12]) == "reference" || StringView(argv[12]) == "drop" ||
-          StringView(argv[12]) == "referenceBox" ||
+          StringView(argv[12]) == "referenceBox" || StringView(argv[12]) == "sector" ||
+          StringView(argv[12]) == "sectorDrop" ||
           StringView(argv[12]) == "drivenDeep" || StringView(argv[12]) == "driven")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
                             "ratio "
                             "[dense|window|ale|guard|layers|walls|plunge|through|driven|"
-                            "drivenDeep|tall|drivenTall|reference|referenceBox|drop|replay] "
+                            "drivenDeep|tall|drivenTall|reference|referenceBox|drop|"
+                            "sector|sectorDrop|replay] "
                             "[diagnostic] [path]."
                          << Alert::Raise;
     }
@@ -693,7 +701,8 @@ int main(int argc, char** argv)
         Alert::Exception() << "Invalid steel input." << Alert::Raise;
     }
     const StringView mode = argc >= 13 ? StringView(argv[12]) : StringView("strip");
-    const bool vertical = mode == "reference" || mode == "referenceBox" || mode == "drop";
+    const bool vertical = mode == "reference" || mode == "referenceBox" ||
+      mode == "drop" || mode == "sector" || mode == "sectorDrop";
     if (a[1] > 90 || (a[1] == 90 && !vertical) ||
       a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;

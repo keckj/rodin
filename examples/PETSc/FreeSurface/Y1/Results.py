@@ -34,7 +34,8 @@ def force(path, args, row, a):
     assert all(np.isfinite(a[key]).all() for key in a.dtype.names)
     np.testing.assert_array_equal(a.step, np.arange(m+1))
     np.testing.assert_allclose(a.time, a.step*dt, atol=1e-14, rtol=0)
-    if row["mode"] == "drop":
+    quadrant = row["mode"].startswith("sector")
+    if row["mode"] in ("drop", "sectorDrop"):
         row["closure_Ns"] = max(a.closure)
         assert row["closure_Ns"] < 1e-9
     else:
@@ -72,12 +73,14 @@ def force(path, args, row, a):
     np.testing.assert_allclose(normal*nx, -ix, atol=1e-15, rtol=0)
     np.testing.assert_allclose(normal*nz, -iz, atol=1e-15, rtol=0)
     assert (normal >= 0).all()
-    residual = [2*np.bincount(k, weights=f, minlength=m+1).cumsum()-u
-                for f, u in [(ix, a.ix), (iz, a.iz)]]
+    sectors = 4 if quadrant else 2
+    sector_x = sectors*np.bincount(k, weights=ix, minlength=m+1)[1:]
+    residual = [sectors*np.bincount(k, weights=f, minlength=m+1).cumsum()-u
+                for f, u in [(ix*0 if quadrant else ix, a.ix), (iz, a.iz)]]
     row["cut_error_Ns"] = max(np.hypot(*residual))
-    row["past45_Ns"] = 2*normal[-nz < np.sqrt(.5)].sum()*(.02223/R)**3
+    row["past45_Ns"] = sectors*normal[-nz < np.sqrt(.5)].sum()*(.02223/R)**3
     assert row["cut_error_Ns"] < 1e-9 and row["volume_error_m3"] < 1e-12
-    ledger(path, a, row, steps)
+    ledger(path, a, row, steps, sector_x)
 
 
 def levels(row, source):
@@ -107,12 +110,12 @@ with (root/"out/r1-reference.csv").open() as stream:
     refs = {r["source"]: np.array([float(x) for x in list(r.values())[1:]])
             for r in csv.DictReader(stream)}
 verified = 0
-for batch in ("first", "omit", "refine", "free"):
+for batch in ("first", "omit", "match", "refine", "free", "quarter-refine", "quarter-free"):
     for name, args in commands(batch):
         path = root / "runs" / name
         dest = archive / "runs" / name
         if not path.exists():
-            if "--final" in sys.argv:
+            if "--final" in sys.argv and batch in sys.argv:
                 raise RuntimeError("Missing attempt " + name)
             continue
         row = dict(run=name, batch=batch, mode=args[12], scheme=args[13], speed=args[1],
@@ -135,7 +138,8 @@ for batch in ("first", "omit", "refine", "free"):
         if (path/"history.csv").exists() and (path/"history.csv").stat().st_size:
             force(path, args, row, history(path))
             if row["status"] == "complete":
-                for src in (["rigid"+str(args[1])] if args[12]=="drop" else ["sphere", "rigid6"]):
+                free = args[12] in ("drop", "sectorDrop")
+                for src in (["rigid"+str(args[1])] if free else ["sphere", "rigid6"]):
                     levels(row, src)
         print(name, row["status"], row.get("steps"), *(round(row[b], 6) if b in row else "-"
               for b in [*bins, "mean_L", "mean_B"]), row.get("energy_ok"), row.get("max_residual"))

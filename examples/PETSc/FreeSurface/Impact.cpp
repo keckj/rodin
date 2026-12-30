@@ -215,6 +215,10 @@ namespace FreeSurface
             load.col(a.face[k]) -= lambda[i] * a.weight[k] * a.normal;
         }
       }
+      // Opposite x sectors cancel on the body. The fluid still receives
+      // the local normal impulse, including its horizontal component.
+      if (pool.quadrant)
+        force.x() = 0;
       u = m_predictor + impulse * mass.cwiseInverse().asDiagonal();
       for (Index i = 0; i < n; ++i)
       {

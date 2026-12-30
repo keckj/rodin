@@ -29,7 +29,7 @@ namespace FreeSurface
     for (Index i = 0; i < m; ++i)
     {
       const auto& a = cuts[i];
-      axes(0, i) = a.normal.x();
+      axes(0, i) = m_pool.quadrant ? 0 : a.normal.x();
       axes(1, i) = a.normal.z();
       offset[i] = a.offset / step - a.normal.dot(velocity);
       for (Index j = 0; j < 3; ++j)

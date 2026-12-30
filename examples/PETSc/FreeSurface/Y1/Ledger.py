@@ -6,10 +6,12 @@ import numpy as np
 from Compare import R
 
 
-def ledger(path, a, row, steps):
+def ledger(path, a, row, steps, sector_x=None):
     """Compare the mass-metric kick, transpose work and complete step separately."""
     speed = row["speed"]
-    free = row["mode"] == "drop"
+    free = row["mode"] in ("drop", "sectorDrop")
+    quadrant = row["mode"].startswith("sector")
+    mirror = 2 if quadrant else 1
     mass = 1000 * R**3
     momentum = mass * speed
     energy = momentum * speed
@@ -24,6 +26,10 @@ def ledger(path, a, row, steps):
     if not n:
         return
     pr, tr = pr[:n], tr[:n]
+    for data in (pr, tr):
+        for field in data.dtype.names:
+            if field != "step":
+                data[field] *= mirror
     k = np.arange(1, n+1)
     for indices in (pr["step"], tr["step"]):
         np.testing.assert_array_equal(indices, k)
@@ -31,7 +37,7 @@ def ledger(path, a, row, steps):
     def state(label, quantity="energy"):
         rows = stages[label][:n]
         np.testing.assert_array_equal([int(r["step"]) for r in rows], k)
-        return np.array([float(r[quantity]) for r in rows])
+        return mirror * np.array([float(r[quantity]) for r in rows])
 
     def residual(key, *terms, unit=energy):
         worst = np.maximum.reduce([np.abs(x) for x in terms]) / unit
@@ -62,7 +68,9 @@ def ledger(path, a, row, steps):
     residual("adjoint_error", state("pressureEnd") - 2*pr["pressure"])
     sources = ("gravity", "explicit")
     loads = ("pressure", "ball", "floor", "walls")
-    for field, imp in [("px", ix), ("pz", iz)]:
+    # Before x reflection the sector carries a horizontal impulse that
+    # vanishes on the full body. Compare the local cut sum in that case.
+    for field, imp in [("px", sector_x[:n] if quadrant else ix), ("pz", iz)]:
         residual(field + "_error",
                  state("predicted", field)-state("start", field)
                  -sum(state(s, field) for s in sources),

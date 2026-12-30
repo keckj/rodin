@@ -1,7 +1,7 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Differences at matched settings. Never fill a missing interval."""
 import csv
-from pathlib import Path
+import sys
 import shutil
 import numpy as np
 from Campaign import root, archive
@@ -88,11 +88,13 @@ with (out/"y1-early.md").open("w") as stream:
 shutil.copyfile(out/"y1-early.md", archive/"y1-early.md")
 print((out/"y1-early.md").read_text())
 
+sector = "--sector" in sys.argv
+prefix = "quarter-" if sector else ""
 grid = {}
-for batch in ("first", "refine", "free"):
+for batch in ("match" if sector else "first", prefix+"refine", prefix+"free"):
     for name, args in commands(batch):
         if name in rows and args[7] == 4.5:
-            grid[args[1] if batch == "free" else 0, args[3], args[4], int(rows[name]["count"])] = name
+            grid[args[1] if batch.endswith("free") else 0, args[3], args[4], int(rows[name]["count"])] = name
 
 changes = []
 
@@ -119,11 +121,16 @@ for (speed, h, z, count), name in grid.items():
         ("vertical", (speed, h, z*2, count), z<.05)]:
         if valid and key in grid:
             compare(axis, name, grid[key], speed)
-for name, key in [("wide", initial), ("wide-fine", finest)]:
+for name, key in [(prefix+"wide", initial), (prefix+"wide-fine", finest)]:
     if name in rows and (0, *key) in grid:
         compare("width", name, grid[0, *key])
 if "narrow" in rows:
     compare("width", "all", "narrow")
+if "quarter-all" in rows:
+    compare("width", "quarter-all", "quarter-narrow")
+    for name in ("all", "narrow"):
+        compare("sector", "quarter-"+name, name)
+        print("Symmetry", changes[-1])
 if changes:
     with (out/"y1-changes.csv").open("w") as stream:
         writer = csv.DictWriter(stream, list(dict.fromkeys(k for r in changes for k in r)),
