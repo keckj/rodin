@@ -20,6 +20,9 @@
  * The reference mode uses the dimensionless groups of a 22.23 mm radius
  * sphere at the given speed. Lengths and times in the files and arguments
  * retain the 3.5 mm model scale. It also writes geometric contact normals.
+ * Use referenceBox to vary the sides at fixed depth (4.5 radii).
+ * Use drop for vertical entry with free translation, the 578 g test mass
+ * and its weight at the same similarity scale. Impulses use model units.
  * Set RODIN_ENTRY_BUDGET to record the natural water transfers and power
  * balance in the reference tests without scheduling additional remeshing.
  * Plunge allows one full frame of descent after the top crosses
@@ -371,24 +374,36 @@ namespace FreeSurface
         const auto begin = std::chrono::steady_clock::now();
         const Real radians = angle * std::numbers::pi_v<Real> / 180;
         Vec X(0, 0, 1), U = speed / wave * Vec(std::cos(radians), 0, -std::sin(radians));
-        const bool benchmark = mode == "reference";
+        const bool drop = mode == "drop";
+        const bool fixedDepth = mode == "referenceBox" || drop;
+        const bool benchmark = mode == "reference" || fixedDepth;
+        if (drop && angle != 90)
+          Alert::Exception() << "Expected a vertical drop." << Alert::Raise;
         if (benchmark && angle == 90)
           U.x() = 0;
         const Vec initial = U;
         Real omega = spin * speed / wave;
+        // Antolik et al., rigid drop. Keep M/(rho R^3) unchanged and
+        // use the mass of one half in the symmetry-reduced contact solve.
+        constexpr Real noseRadius = 0.02223, dropKg = 0.578;
+        constexpr Real ratio = noseRadius / radius;
+        const Real modelKg = drop ? dropKg / (ratio * ratio * ratio) : kg;
+        const Real bodyMass = drop ? modelKg / (2 * density * radius * radius * radius)
+                                   : mass;
         const Real unit = kg * wave / mass;
         const bool tall = mode == "tall" || mode == "drivenTall";
         const bool driven = mode == "driven" || mode == "drivenDeep" ||
-          mode == "drivenTall" || motion || benchmark;
+          mode == "drivenTall" || motion || (benchmark && !drop);
         Vec prescribed = initial;
-        const Real acceleration = driven ? 0 : gravity;
-        if (driven && (friction != 0 || spin != 0))
-          Alert::Exception() << "Prescribed translation requires slip." << Alert::Raise;
+        const Real acceleration = driven ? 0 : gravity * (drop ? ratio : 1);
+        if ((driven || drop) && (friction != 0 || spin != 0))
+          Alert::Exception() << "Translation test requires slip." << Alert::Raise;
         const bool window = mode != "strip" && mode != "dense";
         const Real side = window ? h * std::ceil(width / h) : width;
         const bool plunge = mode == "plunge" || mode == "drivenDeep";
         const bool deep = plunge || mode == "through" || tall || benchmark;
-        const Real limit = deep ? std::max(width, Real(4.5)) : width;
+        constexpr Real depth = 4.5; // R1 reference floor depth in radii.
+        const Real limit = fixedDepth ? depth : deep ? std::max(width, depth) : width;
         const Real floor = tall ? 2 * limit : limit;
         Basin pool(h, Vec(-side, 0, -floor),
           Vec(window ? side : length + side, width, width), 0, false,
@@ -404,8 +419,6 @@ namespace FreeSurface
           }
           // At fixed speed and density, gR, mu/R and sigma/R determine
           // Froude, Reynolds and Weber numbers in the water equation.
-          constexpr Real noseRadius = 0.02223; // Antolik et al., Fig. 3(b), m.
-          constexpr Real ratio = noseRadius / radius;
           pool.g *= ratio;
           pool.waterViscosity /= ratio;
           pool.surfaceTension /= ratio;
@@ -523,8 +536,8 @@ namespace FreeSurface
         for (Index k = 0;; ++k)
         {
           const Real time = k * us;
-          const Vec balance =
-            kg * (wave * (U - initial) + time * 1.e-6 * 9.81 * Vec::UnitZ());
+          const Vec balance = modelKg * (wave * (U - initial) +
+            time * 1.e-6 * 9.81 * (drop ? ratio : 1) * Vec::UnitZ());
           const Real closure = std::hypot(
             balance.x() - impulse.x() * unit, balance.z() - impulse.z() * unit);
           out << k << ',' << time * 1.e-6 << ',' << radius * (origin + X.x()) << ','
@@ -604,7 +617,7 @@ namespace FreeSurface
             before = pool.surface;
           Impact water(pool, dt);
           water.reactions = &loads;
-          impulse += water.solve(X, velocity, driven ? 0 : 1 / mass, false, suction);
+          impulse += water.solve(X, velocity, driven ? 0 : 1 / bodyMass, false, suction);
           if (pool.stick)
           {
             // The final momentum correction in the ALE transfer redistributes
@@ -661,13 +674,14 @@ int main(int argc, char** argv)
           StringView(argv[12]) == "layers" || StringView(argv[12]) == "walls" ||
           StringView(argv[12]) == "plunge" || StringView(argv[12]) == "through" ||
           StringView(argv[12]) == "tall" || StringView(argv[12]) == "drivenTall" ||
-          StringView(argv[12]) == "reference" ||
+          StringView(argv[12]) == "reference" || StringView(argv[12]) == "drop" ||
+          StringView(argv[12]) == "referenceBox" ||
           StringView(argv[12]) == "drivenDeep" || StringView(argv[12]) == "driven")))
     {
       Alert::Exception() << "Expected v angle h hz layer reach width dt_us end_us spin "
                             "ratio "
                             "[dense|window|ale|guard|layers|walls|plunge|through|driven|"
-                            "drivenDeep|tall|drivenTall|reference|replay] "
+                            "drivenDeep|tall|drivenTall|reference|referenceBox|drop|replay] "
                             "[diagnostic] [path]."
                          << Alert::Raise;
     }
@@ -678,14 +692,16 @@ int main(int argc, char** argv)
       if (!std::isfinite(a[i]) || (i < 9 && a[i] <= 0))
         Alert::Exception() << "Invalid steel input." << Alert::Raise;
     }
-    if (a[1] > 90 || (a[1] == 90 && (argc < 13 || StringView(argv[12]) != "reference")) ||
+    const StringView mode = argc >= 13 ? StringView(argv[12]) : StringView("strip");
+    const bool vertical = mode == "reference" || mode == "referenceBox" || mode == "drop";
+    if (a[1] > 90 || (a[1] == 90 && !vertical) ||
       a[5] <= 1 || a[6] <= 2 || a[10] < 0)
       Alert::Exception() << "Invalid incidence, box or shear." << Alert::Raise;
     std::ifstream motion;
     if (replay)
       motion.open(argv[14]);
     FreeSurface::Steel::run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9],
-      a[10], argc >= 13 ? StringView(argv[12]) : StringView("strip"),
+      a[10], mode,
       argc >= 14 ? StringView(argv[13]) : StringView("base"), replay ? &motion : nullptr);
   }
   catch (const std::exception& e)
