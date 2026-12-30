@@ -107,11 +107,12 @@ def compare(axis, name, previous, speed=0):
     changes.append(record)
 
 
-for prefix, batches in [("", ("first", "refine", "free")), ("shape-", ("shape", "recoil"))]:
+for prefix, batches in [("", ("first", "refine", "free")), ("shape-", ("shape", "recoil")),
+                         ("graded-", ("geometry", "grading"))]:
     grid = {}
     for batch in batches:
         for name, args in commands(batch):
-            if name in rows and args[7] == 4.5:
+            if name in rows and args[7] == 4.5 and rows[name]["mode"] != "static":
                 speed = args[1] if args[12] == "drop" else 0
                 grid[speed, args[3], args[4], int(rows[name]["count"])] = name
     for (speed, h, z, count), name in grid.items():
@@ -139,6 +140,10 @@ for group, previous, axis in [("quarter-", "", "sector"), ("graded-", "", "gradi
         if group+name in rows and previous+name in rows:
             compare(axis, group+name, previous+name)
             print(axis, changes[-1])
+for name, args in commands("grading"):
+    original = name[len("graded-"):]
+    if name in rows and original in rows:
+        compare("grading", name, original, args[1] if args[12] == "drop" else 0)
 if changes:
     with (out/"y1-changes.csv").open("w") as stream:
         writer = csv.DictWriter(stream, list(dict.fromkeys(k for r in changes for k in r)),

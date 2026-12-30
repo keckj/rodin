@@ -39,6 +39,14 @@ def commands(batch):
                 yield case(f"{label}-{side}-{grid[0]}", grid, side=side, scheme=label)
         yield case("graded-all", scheme="gradedTank")
         yield case("graded-narrow", side=3, scheme="gradedTank")
+    elif batch == "grading":
+        for series in ("refine", "free"):
+            for name, args in commands(series):
+                count = round(3500 / (args[1]*args[8]))
+                if args[4] == .05 or (args[3], args[4], count) == (.1, .025, 400):
+                    continue
+                args[0], args[-1] = "PETSc_Shape", "gradedTank"
+                yield "graded-" + name, args
     elif batch == "rescue":
         from Campaign import archive
         for series in ("shape", "recoil"):

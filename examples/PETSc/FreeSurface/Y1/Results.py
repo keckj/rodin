@@ -112,7 +112,7 @@ with (root/"out/r1-reference.csv").open() as stream:
 verified = 0
 affinity = archive / "logs/affinity.jsonl"
 moved = {r["run"]: r for r in map(json.loads, affinity.read_text().splitlines())} if affinity.exists() else {}
-for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "recoil", "rescue",
+for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "recoil", "rescue", "grading",
               "quarter-refine", "quarter-free"):
     for name, args in commands(batch):
         path = root / "runs" / name

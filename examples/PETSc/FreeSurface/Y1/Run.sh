@@ -21,7 +21,7 @@ source ./env.sh
 cp "$P/Y1/"*.py "$Q1/"
 cd "$Q1"
 case "$1" in
-  first|omit|match|refine|free|geometry|shape|recoil|rescue|quarter-refine|quarter-free)
+  first|omit|match|refine|free|geometry|shape|recoil|rescue|grading|quarter-refine|quarter-free)
     python3 -Bu Matrix.py "$1" 2>&1 | tee "$D1_STORE/logs/$1.txt" ;;
   *) exec ./placement.py env -u LD_LIBRARY_PATH python3 -Bu "$@" ;;
 esac
