@@ -112,7 +112,7 @@ with (root/"out/r1-reference.csv").open() as stream:
 verified = 0
 affinity = archive / "logs/affinity.jsonl"
 moved = {r["run"]: r for r in map(json.loads, affinity.read_text().splitlines())} if affinity.exists() else {}
-for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "recoil",
+for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "recoil", "rescue",
               "quarter-refine", "quarter-free"):
     for name, args in commands(batch):
         path = root / "runs" / name
@@ -150,6 +150,14 @@ for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "
                                                else change["cpu"]) for s in samples)
         if (path/"history.csv").exists() and (path/"history.csv").stat().st_size:
             force(path, args, row, history(path))
+            if batch == "rescue" and row["status"] != "active":
+                previous = history(root/"runs"/name.replace("rescue-", "shape-"))
+                current = history(path)
+                assert len(current) >= len(previous)
+                for key in previous.dtype.names:
+                    if key != "wall":
+                        np.testing.assert_array_equal(current[key][:len(previous)], previous[key])
+                row["same_prefix"] = len(previous)-1
             if row["status"] == "complete":
                 free = args[12] in ("drop", "sectorDrop")
                 for src in (["rigid"+str(args[1])] if free else ["sphere", "rigid6"]):

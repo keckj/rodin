@@ -39,6 +39,14 @@ def commands(batch):
                 yield case(f"{label}-{side}-{grid[0]}", grid, side=side, scheme=label)
         yield case("graded-all", scheme="gradedTank")
         yield case("graded-narrow", side=3, scheme="gradedTank")
+    elif batch == "rescue":
+        from Campaign import archive
+        for series in ("shape", "recoil"):
+            for name, args in commands(series):
+                path = archive/"runs"/name
+                if (path/"code").exists() and "Inverted water element" in (path/"log").read_text():
+                    args[0], args[-1] = "PETSc_Rescue", "gradedRescue"
+                    yield name.replace("shape-", "rescue-"), args
     elif batch in ("shape", "recoil"):
         for name, args in commands("refine" if batch == "shape" else "free"):
             args[0], args[-1] = "PETSc_Shape", "gradedShape"

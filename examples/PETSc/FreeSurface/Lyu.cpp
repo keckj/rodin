@@ -29,7 +29,8 @@
  * The gradedTank diagnostic grades x like y on the half tank. Use gradedShape
  * to additionally scale mesh quality targets by initial shape, or referenceShape
  * for that change alone. The still and stillShape controls apply only the
- * mesh step with zero fields, before and after the latter change.
+ * mesh step with zero fields, before and after the latter change. Use
+ * gradedRescue to try the carried retreat on a remaining inversion.
  * Set RODIN_ENTRY_BUDGET to record the natural water transfers and power
  * balance in the reference tests without scheduling additional remeshing.
  * Plunge allows one full frame of descent after the top crosses
@@ -414,10 +415,11 @@ namespace FreeSurface
         constexpr Real depth = 4.5; // R1 reference floor depth in radii.
         const Real limit = fixedDepth ? depth : deep ? std::max(width, depth) : width;
         const Real floor = tall ? 2 * limit : limit;
-        const bool graded = diagnostic == "gradedTank" || diagnostic == "gradedShape";
+        const bool rescue = diagnostic == "gradedRescue";
+        const bool graded = diagnostic == "gradedTank" || diagnostic == "gradedShape" || rescue;
         const bool still = diagnostic == "still" || diagnostic == "stillShape";
         const bool shape = diagnostic == "referenceShape" || diagnostic == "gradedShape" ||
-          diagnostic == "stillShape";
+          diagnostic == "stillShape" || rescue;
         if ((graded || shape || still) && (!benchmark || angle != 90 || quadrant))
           Alert::Exception() << "Expected vertical half-tank test." << Alert::Raise;
         Basin pool(h, Vec(quadrant ? 0 : -side, 0, -floor),
@@ -506,6 +508,9 @@ namespace FreeSurface
           shape || still)
         {
           pool.materialSurface = true;
+          // Material surface motion bypasses the meridional slide. Its
+          // inversion fallback uses the actual translation only on failure.
+          pool.meridian = rescue;
           if (diagnostic != "material")
             pool.flux = 0;
         }

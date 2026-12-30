@@ -56,3 +56,7 @@ For cost, test the full 3D half-tank with the same grading in x as in y outside 
 ## Supplemental recovery after the inversion stops
 
 The initial-shape change preserves a resting tank but some moving meshes still invert. For those supplemental attempts only, invoke R1's carried retreat if the ordinary trial has an inverted cell immediately before measurement. Material motion already bypasses the meridional slide. Keep all other treatments, including full pressure and moment checks. Expect identical accepted histories up to the first failed step. Require exact agreement except for timing and retain every failed prefix. This tests geometric continuation separately. It cannot change the primary verdict. Do not retry a pressure or surface moment failure by changing any tolerance.
+
+## Completion check with transverse grading
+
+The original 4.5 R half-tank at .075/.0125 has completed only 22/200 and 41/400 steps in roughly 6000 s. The remaining allocation may not cover both calculations. Use the already checked x grading for a supplemental comparison with the **original** repair target. At .075 R repeat .025 and .0125 R vertical spacing at both time steps, the finest 6 R box and the matching free tests. Include the .10/.0125 horizontal neighbours and the .10/.025/200 control for the energy comparison. Compare common completed bins to the original half tank. These runs separate the grading change from the initial-shape change. Neither replaces a failed or incomplete result.
