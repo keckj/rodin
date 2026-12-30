@@ -2,7 +2,7 @@
 """Score completed intervals only and verify the archived numerical records."""
 import csv
 import filecmp
-from pathlib import Path
+import json
 import shutil
 import sys
 import numpy as np
@@ -110,6 +110,8 @@ with (root/"out/r1-reference.csv").open() as stream:
     refs = {r["source"]: np.array([float(x) for x in list(r.values())[1:]])
             for r in csv.DictReader(stream)}
 verified = 0
+affinity = archive / "logs/affinity.jsonl"
+moved = {r["run"]: r for r in map(json.loads, affinity.read_text().splitlines())} if affinity.exists() else {}
 for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "recoil",
               "quarter-refine", "quarter-free"):
     for name, args in commands(batch):
@@ -138,6 +140,14 @@ for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "
         elif "--final" in sys.argv:
             raise RuntimeError("Nonterminal attempt " + name)
         placement(path, row)
+        if name in moved:
+            change = moved[name]
+            samples = [json.loads(line) for line in (path/"placement.jsonl").read_text().splitlines()]
+            assert all(s["node"] == change["node"] and s["pid"] == change["pid"] for s in samples)
+            row["initial_cpu"] = change["old"]
+            row["cpu"] = change["cpu"]
+            row["cpu_miss"] = sum(s["cpu"] != (change["old"] if s["elapsed"] <= change["sample"]
+                                               else change["cpu"]) for s in samples)
         if (path/"history.csv").exists() and (path/"history.csv").stat().st_size:
             force(path, args, row, history(path))
             if row["status"] == "complete":
