@@ -1,0 +1,42 @@
+# Y1 protocol before computation
+
+Can the four changes recover the whole rigid entry force history with a stable spatial and temporal limit? A single late value cannot answer this. R1's separate changes suggest about .28 in the last fifth under additivity. This is an estimate. I expect interaction because the moving mesh sets the relative flux and contact changes the flow. I will report the signed difference from that estimate, without using it to choose any input.
+
+## Prescribed comparison and omissions
+
+Start from skipping-ball-combine 12bc551c3. Use PETSc_Lyu, Rodin fitted tetrahedral P1 water, vertical translation from tangency at 6 m/s, no spin, shear or tension, R1 reference scaling, horizontal pitch .10 R, layer 1 R, 200 equal steps to one radius. Keep R1 stabilization, centroid transfer quadrature, crest and geometry repairs. First run centralMaterial, nominal vertical pitch .05 R and side distance 4.5 R. Then remove exactly one at a time.
+
+|Change retained in combination|Independent reason|Omission with other settings held|
+|---|---|---|
+|Central momentum transfer|The skew mass flux with the square-root mass midpoint transports kinetic energy without the symmetric donor loss. Check the actual balance and stability.|material (R1 original donor, including its time discretization)|
+|Half vertical pitch|The displaced near-surface layer may be thin in depth. Resolve depth separately at fixed surface sampling. The ratio itself is a sensitivity.|.10 R vertical|
+|Wider tank|Impermeable side walls constrain radial outflow. Increasing their distance tests confinement. No particular finite width is an open boundary.|3 R side|
+|Material surface velocity before repair|The material boundary advects with the fluid. Its tangential parametrization is not unique. Treat this choice as a sensitivity to relative mesh transport.|central (R1 redistribution)|
+
+Keep floor depth 4.5 R in the five runs. Measure changes as full minus omission. Compare with the corresponding R1 changes at the central or original donor baseline. These five tests alone cannot identify all interaction orders.
+
+## Refinement and recoil
+
+At 4.5 R cross horizontal pitches .10 and .075 R with **fixed** nominal vertical pitches .05, .025, .0125 R and 200, 400 steps. Reuse the initial run. Report all fifths and signed single-axis changes. Check a third box at 6 R side at the initial setting and finest setting, keeping floor at 4.5 R to isolate width. Report actual mesh sizes. Prefer the same 3D half-domain throughout. Use a further symmetry reduction only after a matched 3D comparison in all bins, meeting the refinement limits. Record failed prefixes, mesh or solver stops and any missing pairs. Never extrapolate missing intervals.
+
+Use the same solver with free translation for both 4 and 6 m/s, initial speed U, physical radius R = .02223 m, mass .578 kg and gravity 9.81 m/s². Use the existing half-body mobility with mass scaled by the cube of the radius ratio. At model radius r = .0035 m multiply gravity by R/r for body and liquid, divide viscosity and tension by R/r and scale time by r/R at unchanged speed. Compare at the initial setting, the finest setting and its three separate resolution neighbours. Record actual depth and check the impulse with body momentum including weight. The model sphere approximates the measured hemispherical nose up to the equator.
+
+## Frozen comparisons
+
+Use the [Antolik et al. records and corrected Shiffman–Spencer derivative](https://github.com/harrislab-brown/WaterEntrySHO/tree/2334a0effd2a035de13272a1c9b0b82a3102b862) as tabulated by R1. Integrate linearly in Ut/R, without shifting contact or adding a gravity offset to the measured specific force. Divide measured Mg times the signal in g, and computed impulse per interval time, by ρπR²U²/2 with ρ = 1000 kg/m³ in consistent units. Positive L is up and B is backward. Free motion uses initial U throughout. The measured scatter and incident speed uncertainty do not define the engineering bands.
+
+|Comparator|0–.2|.2–.4|.4–.6|.6–.8|.8–1|Mean|
+|---|---:|---:|---:|---:|---:|---:|
+|Sphere theory|.9339538|.8748300|.5530061|.2871210|.1175898|.5533001|
+|Rigid 6 m/s|.8467968|.8013230|.4779515|.3156154|.2696384|.5422650|
+|Rigid 4 m/s|.8694490|.8059064|.4708945|.2717857|.1954473|.5226966|
+
+Retain R1's separate prescribed comparisons to theory and 6 m/s measurements. Score free runs against measurements at their speed. Require absolute error ≤ max(.08, .20 times reference) in each fifth, ≤15% in radius mean and |mean B| ≤ .03. At the finest point require each last horizontal, vertical and time change ≤ max(.05, .10 times reference) in each bin. Use the same change limits for the last width check. Retain the 4 m/s V1 checks on the .05-wide rolling peak 1.05 and [.5,1] mean .26706757, levels within 25%, separate changes below 12.5% of target and loading beyond 45°. Retain R1's approximate JMSE early readings as context only.
+
+## Energy and decision
+
+For each accepted step test the transpose of the actual pressure constraint against the velocity correction in the mass metric. Compare work from the moving boundary with kinetic change at fixed masses, accounting separately for the free-body kick, gravity, other applied loads, stabilization, projection and transport. Check cut and body impulses and mass. Give signed and absolute sums and worst gains. Use S2's full-domain scales ρR³, ρR³U and ρR³U². Require each projection and transfer loss ≥ −1e−9 per step and absolute ledger residuals below 1e−7. Check decreasing gross projection and active mixing losses on joint refinement from .10/.025/200 to .075/.0125/400. Identify terms at roundoff separately. Net cancellation cannot excuse an energy source.
+
+A resolved bin miss refutes agreement for that comparison. A failed refinement or energy check, incomplete coverage or unmatched controls preclude a pass. A theory miss alone does not establish a measurement miss. Only a joint vertical pass allows 60° at unchanged settings against both R1 Miloh scales, L limits as above, B levels max(.04,30%), changes max(.025,15%), mean 25%. Only after that pass repeat frozen W1–W4 in order with R1 inputs and settings recorded before launch. No soft shot, fitting, film or author contact.
+
+Use only job 2136770 via on.sh, project splash-combine, node /tmp and a dedicated y1 archive. Enumerate permitted physical cores by usable NUMA domain and bind CPU and memory before each worker initializes. Inspect placement, load and throughput. Preserve failures and release only this allocation after archive verification.
