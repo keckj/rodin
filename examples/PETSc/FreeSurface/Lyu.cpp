@@ -20,6 +20,8 @@
  * The reference mode uses the dimensionless groups of a 22.23 mm radius
  * sphere at the given speed. Lengths and times in the files and arguments
  * retain the 3.5 mm model scale. It also writes geometric contact normals.
+ * Set RODIN_ENTRY_BUDGET to record the natural water transfers and power
+ * balance in the reference tests without scheduling additional remeshing.
  * Plunge allows one full frame of descent after the top crosses
  * still water. Use drivenDeep to check its increased floor clearance
  * and through to continue past that immersion event.
@@ -29,6 +31,7 @@
  * append a text file of step number and mean x and z speeds in m/s.
  */
 #include "Impact.h"
+#include "WaterAudit.h"
 #include <chrono>
 #include <cstdlib>
 #include <iomanip>
@@ -391,8 +394,14 @@ namespace FreeSurface
           Vec(window ? side : length + side, width, width), 0, false,
           window ? side : length, hz, layer);
         std::ofstream contacts;
+        Optional<WaterAudit> budget;
         if (benchmark)
         {
+          if (std::getenv("RODIN_ENTRY_BUDGET"))
+          {
+            budget.emplace(0, Index(std::ceil(end / us)));
+            pool.audit = &*budget;
+          }
           // At fixed speed and density, gR, mu/R and sigma/R determine
           // Froude, Reynolds and Weber numbers in the water equation.
           constexpr Real noseRadius = 0.02223; // Antolik et al., Fig. 3(b), m.

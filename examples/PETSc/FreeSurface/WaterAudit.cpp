@@ -91,6 +91,9 @@ namespace FreeSurface
     write(water, "predicted", water.x, water.mass, predictor);
     mid = (predictor + accepted) / 2;
     term("pressure", pressure, mid);
+    // Compare the applied impulse against p^T D u in projection.csv
+    // using the same final velocity, including all fixed components.
+    term("pressureEnd", pressure, accepted);
     term("ball", impulse - pressure, mid);
     Field floor = Field::Zero(3, water.x.size()), side = floor;
     for (Index i = 0; i < water.x.size(); ++i)

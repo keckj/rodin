@@ -4,6 +4,10 @@
 set -eo pipefail
 test -n "$OAR_JOB_ID" && [[ $(hostname -s) == kraken-[cf][0-9]* ]] || exit 1
 export Q1=/tmp/$USER-splash-window-$OAR_JOB_ID D1_STORE=$PWD/r1
+if [[ ${R1_CAMPAIGN:-} == y1 ]]; then
+  Q1=/tmp/$USER-splash-combine-$OAR_JOB_ID
+  D1_STORE=$PWD/y1
+fi
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 ulimit -c 0
 P=examples/PETSc/FreeSurface
