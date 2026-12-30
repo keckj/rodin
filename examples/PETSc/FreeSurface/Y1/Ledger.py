@@ -95,7 +95,12 @@ def ledger(path, a, row, steps, sector_x=None):
     supply = state("gravity") + state("explicit") + (weight if free else wall)
     residual("step_error", change - supply - 2*pr["afterTransfer"],
              change - supply + projection + transfer)
+    # The explicit viscosity and surface forces enter the kinetic identity,
+    # but a positive predictor contribution is not external driving work.
+    # Conservatively flag net kinetic gains over wall and gravity work.
+    retained = state("gravity") + (weight if free else wall) - change
     series = dict(projection=projection, transfer=transfer, mixing=2*tr["mixing"],
+                  full_loss=retained,
                   contact=-2*pr["contact"], stabilization=-2*pr["pressure"],
                   water_kick=-2*pr["projection"], recoil=-2*pr["recoil"],
                   correction=2*tr["correction"], contraction=2*tr["contraction"],
@@ -107,7 +112,7 @@ def ledger(path, a, row, steps, sector_x=None):
         row[label+"_sum"] = scaled.sum()
         row[label+"_gross"] = abs(scaled).sum()
         row[label+"_min"] = min(scaled)
-        if label in ("projection", "transfer", "stabilization", "mixing"):
+        if label in ("projection", "transfer", "stabilization", "mixing", "full_loss"):
             row[label+"_gains"] = int(np.sum(scaled < -1e-9))
             row[label+"_worst_step"] = int(k[scaled.argmin()])
         for record, value in zip(records, scaled):
@@ -115,7 +120,9 @@ def ledger(path, a, row, steps, sector_x=None):
     errors = [row[key] for key in records[0] if key.endswith("_error")]
     errors.extend(row.get(key, 0) for key in ("body_impulse", "body_work"))
     row["max_residual"] = max(errors)
-    row["energy_ok"] = (n == len(a)-1 and max(errors) < 1e-7 and
-                        min(row[key+"_min"] for key in
-                            ("projection", "transfer", "stabilization", "mixing")) >= -1e-9)
+    row["prefix_balance_ok"] = (n == len(a)-1 and max(errors) < 1e-7 and
+                                min(row[key+"_min"] for key in
+                                    ("projection", "transfer", "stabilization", "mixing")) >= -1e-9)
+    row["energy_ok"] = (row.get("status") == "complete" and row["prefix_balance_ok"]
+                        and row["full_loss_gains"] == 0)
     steps.extend(records)

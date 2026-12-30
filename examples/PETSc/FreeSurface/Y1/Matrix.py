@@ -83,5 +83,14 @@ def commands(batch):
 
 if __name__ == "__main__":
     import Campaign
-    Campaign.commands = commands
+
+    def pending(batch):
+        for name, args in commands(batch):
+            # A second recovery group may become eligible while the first
+            # is running. Leave its existing attempts with their manager.
+            if batch == "rescue" and (Campaign.root/"runs"/name).exists():
+                continue
+            yield name, args
+
+    Campaign.commands = pending
     Campaign.main()

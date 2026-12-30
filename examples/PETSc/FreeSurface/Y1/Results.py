@@ -129,8 +129,9 @@ for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "
             row.update(mode="static", count=1)
         if (dest/"code").exists():
             code = int((dest/"code").read_text())
+            log = (path/"log").read_text().strip().splitlines()
             row.update(status="complete" if code == 0 else "failed", code=code,
-                       stop=(path/"log").read_text()[-240:].strip().replace("\n", " "))
+                       stop=log[-1] if log else "")
             actual = (path/"command").read_text().split()
             assert actual[-len(args):] == [str(root/args[0]), *map(str, args[1:])]
             for file in path.iterdir():
