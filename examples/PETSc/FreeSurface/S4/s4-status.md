@@ -13,3 +13,5 @@ Plan frozen after the source check. Unchanged S2 dynamics imply zero cavity numb
 22:42. Launched A and the two outside B depths. Build and sharp SSH clients returned 255 when a shared connection closed. Confirmed the linked executable and live sharp workers directly by PID. Disabled connection sharing for --s4. First Z2 runs exceed the frozen cumulative volume tolerance before full immersion. Added the spray controls in the plan.
 
 22:44. B at .7 is running. B at 1 touches the original angular port under load. A has a dilute trace at the edge, with fill under .1 in the first coarse result. Extended the domain checks. Z2 alternate trim split the boundary at τ ≈ 5.29, after exceeding the balance limits.
+
+22:45. The original sharp .032 solution split its boundary near τ = 5.91. Smaller time steps also exceed the volume limit. In the spray tests .05 late trim folded at 1.10. Started the extra angular controls and planned a steady version of the Z2 harmonic calculation.

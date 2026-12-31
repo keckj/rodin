@@ -24,3 +24,9 @@ The first 16 R run already lost .047 R³ at τ ≈ 3.05 and the spray outlet gre
 ## Domain checks
 
 B at depth 1 has full wall supports and force on the original chart edge. Repeat its pitch (.06), step and radius checks with chart 6. Check a further increase to 10 on B at 1 and on A, and run A at .06 on chart 6. Report the edge share of the sum of absolute forces, including any trace load on the wider charts.
+
+## Independent steady check after Z2 loses its spray
+
+The time-marching runs fail the volume test or lose the outer surface. Add a separate steady calculation with Z2's original harmonic mesh, Rodin forms, wall quadrature and smooth free boundary. Solve for a tangent free streamline of unit speed leaving a translating sphere in a zero-σ liquid. Solve for angle and shape together. No spray cut, imposed angle or experimental inputs. This is a supplemental steady boundary problem. Keep the time-marching verdict separate.
+
+Check the wake speed residual, pressure sign, clearance, linear residual and the axial momentum flux at the outside boundaries. Seek peak speed error below .02, integrated force error against momentum below .01, minimum wall Cp above −.02, and require the same pitch and domain force/angle checks. Compare at least three pitches and extend the wake outlet and tank. A solution that fails these checks is diagnostic only.
