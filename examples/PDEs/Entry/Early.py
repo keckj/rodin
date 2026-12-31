@@ -30,6 +30,13 @@ def report():
         cf = np.interp(ends,np.r_[0,a['t']],np.r_[0,a['J'].cumsum()])*2/np.pi/ends
         print(path.name,len(a),*[round(v,6) for v in cf], "proj mix removed",
               *[f"{a[k].sum():.6g}" for k in ('projection','mixing','removed')])
+    for n,steps in ((320,8000),(640,4000),(640,8000)):
+        path=Path(f'runs/fine-600-{n}-{steps}-6-water-{n}-0.1/history.csv')
+        if not path.exists():
+            continue
+        a=read(path)
+        cf=np.interp(ends,np.r_[0,a['t']],np.r_[0,a['J'].cumsum()])*2/np.pi/ends
+        print('Follow-up',n,steps,*[f'{v:.6f}' for v in cf])
     logs = root/'logs'
     errors = {}
     for line in (logs/'remesh.txt').read_text().splitlines():

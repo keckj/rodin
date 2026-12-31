@@ -20,7 +20,7 @@ fi
 cd "$Q1"
 case "$1" in
   verify)
-    for task in "Audit --complete" Compare Report CheckStep; do
+    for task in "Audit --complete" Compare Resolution Report CheckStep; do
       read -r name opt <<<"$task"
       ./placement.py env -u LD_LIBRARY_PATH python3 -Bu "src/$P/$name.py" ${opt:+"$opt"} > "$Z1/logs/$name.txt" 2>&1 || { tail -20 "$Z1/logs/$name.txt"; exit 1; }
     done

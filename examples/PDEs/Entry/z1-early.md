@@ -37,3 +37,15 @@ For a layer from r=1 to 1+w(z), 0≤z≤1, exact volume is π∫(2w+w²) dz. Con
 |a(1+z²)|.0025|.000656|.00000996|−.000104|−.000117|6.04, −3.38, −.17|
 
 The direct MMG reconstruction and constant field transfer fail the energy allowance. This test leaves open a constrained remeshing algorithm. Use the fixed-connectivity method in the [plan](z1-plan.md). The first early series and diagnostic replay failed at both fine pitches at the same steps. One old support mass was 2.50e−309 before the nonfinite update. With unpressurized fills below machine epsilon/100 booked as outflow, all cases complete and total deleted volume stays below 6.5e−15 per early run.
+
+## Later check from the prescribed radius histories
+
+The original early comparison above was recorded before the full runs. Reintegrating the subsequently added released sphere histories gives the following cumulative means.
+
+|Pitch|Cap|.005|.01|.02|.05|.1|.2|
+|---:|---:|---:|---:|---:|---:|---:|---:|
+|.005|.000125|.27784|.38596|.51506|.70325|.84718|.93098|
+|.0025|.00025|.27487|.37993|.50720|.70225|.85458|.94028|
+|.0025|.000125|.28152|.38460|.50819|.70269|.85441|.94017|
+
+The last spatial increment in the first fifth is now about +.009 at both caps. The .005 time interval remains sensitive to the cap, with .28152 between .18160 for the tabulated derivative and .31188 for the leading asymptote. A resolved .2 average gives no test of a singular instantaneous value at first touch. For context the four .1-wide averages centred at .1 through .4 on the last line's full trajectory are 1.026, .969, .798 and .633. The approximate JMSE readings in the plan concern a different radius and speed.
