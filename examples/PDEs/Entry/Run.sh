@@ -39,6 +39,13 @@ case "$1" in
     cmake --build build --target "${2:-AxisEntry}" -j "$jobs" > compile.log 2>&1 || { grep -E "error:|Error|undefined reference" compile.log | head -15 | cut -c1-240 || true; tail -10 compile.log; exit 1; }
     tail -4 compile.log ;;
   unit) ./placement.py build/examples/PDEs/AxisEntry >"$Z1/logs/mass.txt"; cat "$Z1/logs/mass.txt"; for n in 40 80 160 320; do ./placement.py build/examples/PDEs/AxisEntry "$n" "$(./placement.py python3 -c "print(1.6/$n)")" 6 0 .1 4 0 rest .001 .01 >"$Z1/logs/rest$n.csv"; tail -1 "$Z1/logs/rest$n.csv"; done ;;
+  auditbuild)
+    cd build/examples/PDEs
+    flags=CMakeFiles/AxisEntry.dir
+    opts=$(sed -n "s/^CXX_.* = //p" "$flags/flags.make")
+    "$Q1/placement.py" g++ $opts -c "$Q1/src/$P/Entry.cpp" -o Diagnostic.o
+    sed -e "s|CMakeFiles/AxisEntry.dir/Entry/Entry.cpp.o|Diagnostic.o|" -e "s| -o AxisEntry | -o Diagnostic |" -e "s|CMakeFiles/AxisEntry.dir/link.d|Diagnostic.d|" "$flags/link.txt" >Diagnostic.sh
+    "$Q1/placement.py" bash Diagnostic.sh ;;
   batch) cp "src/$P/Campaign.py" .; python3 -Bu Campaign.py "$2" 2>&1 | tee "$Z1/logs/$2.txt" ;;
   remesh) ./placement.py build/examples/PDEs/AxisRemesh >"$Z1/logs/remesh.txt" 2>&1; grep -E "layer |failure |start " "$Z1/logs/remesh.txt" ;;
   *) exec ./placement.py "$@" ;;

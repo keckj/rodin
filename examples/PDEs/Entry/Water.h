@@ -7,6 +7,7 @@
 
 #include <iostream>
 #include "Projection.h"
+#include "Contact.h"
 
 namespace Entry
 {
@@ -16,7 +17,7 @@ namespace Entry
   struct State
   {
     Pair2 u = Pair2::Zero(), kick = Pair2::Zero(), momentum = Pair2::Zero();
-    Real mass = 0, after = 0, outgoing = 0;
+    Real mass = 0, after = 0, outgoing = 0, exposure = 0;
     int incident[4], degree = 0;
   };
 
@@ -46,7 +47,8 @@ namespace Entry
 
     bool vent(int i) const
     {
-      return m_mode == "vent" && i >= m_grid.equator && i < m_grid.stride;
+      return i < m_grid.stride && ((m_mode == "vent" && i >= m_grid.equator) ||
+                                  (m_mode == "release" && 2 * i >= m_grid.equator));
     }
 
     Real weight(const Face& e) const
@@ -91,6 +93,22 @@ namespace Entry
           m_water[i].mass = mode == "rest" ?
             (i % m_grid.stride <= n ? node.volume : 0) : node.wet;
         }
+        // Forward projection of the incident speed, continued over one radius.
+        if (mode == "stress")
+        {
+          Real s = 1;
+          int layer = 0;
+          for (int i = 0; i < m_grid.count; ++i)
+          {
+            if (i == layer * m_grid.stride)
+            {
+              s = m_grid.nodes[i].y;
+              ++layer;
+            }
+            const Real c = std::max(0., m_grid.nodes[i].y) / s;
+            m_water[i].exposure = c * c * std::exp(-2 * (s - 1));
+          }
+        }
         int j = 0;
         for (const auto& e : m_grid.faces)
         {
@@ -110,11 +128,13 @@ namespace Entry
         std::cout << "t,dt,V,depth,J,steep,air,removed,cutEnergy,portMass,portEnergy,"
                      "massError,momentumError,transpose,projection,projectionError,mixing,"
                      "mixError,energyError,gravityWork,wallWork,farWork,K,umax,pmax,"
-                     "contactAngle,residual,iterations,retries,wetVolume\n";
+                     "contactAngle,residual,iterations,retries,wetVolume,wetGas,slack,clipping,"
+                     "mobility,headWork,headPower,pressureNorm,capacityResidual,closure\n";
         const auto& node = m_grid.nodes;
         auto& p = m_projection.p;
         const int count = m_grid.count;
         Real time = 0;
+        Contact contactLog(m_grid);
         // Limit advective face volume and total donor expenditure separately.
         constexpr Real courant = .46, reserve = .98, minimumStep = 1.e-10;
         while (time < end - 1.e-13)
@@ -122,6 +142,7 @@ namespace Entry
           Real dt = std::min(step, end - time);
           Real V = 0, gas = 0, initialK = 0, workG = 0;
           int retries = 0;
+          Real wetGas = 0, airHead = 0;
           for (;;)
           {
             if (dt < minimumStep)
@@ -133,7 +154,18 @@ namespace Entry
                 gas += 0.5 * 1.2 / density * m_velocity * m_velocity * node[i].wall *
                        (1 - fill(i)) * dt;
             }
-            V = m_velocity + (m_inverse ? m_g * dt - gas * m_inverse : 0);
+            wetGas = 0;
+            if (m_mode == "stress")
+            {
+              airHead = 0.5 * 1.2 / density * m_velocity * m_velocity * dt;
+              for (int i = 0; i < m_grid.equator; ++i)
+              {
+                const Real load = airHead * m_water[i].exposure * node[i].wall;
+                wetGas += load * fill(i);
+                gas += load * (1 - fill(i));
+              }
+            }
+            V = m_velocity + (m_inverse ? m_g * dt - (gas + wetGas) * m_inverse : 0);
             for (int i = 0; i < count; ++i)
             {
               auto& s = m_water[i];
@@ -181,7 +213,8 @@ namespace Entry
               // Use the same hydrostatic pressure difference for the force and
               // capacity predictors. Taper twice since mobility scales as 1/fill.
               const Real wet = std::min(fill(e.a), fill(e.b));
-              const Real head = wet * wet * m_g * dt * (node[e.a].y - node[e.b].y);
+              const Real head = wet * wet * m_g * dt * (node[e.a].y - node[e.b].y) -
+                wet * wet * airHead * (m_water[e.a].exposure - m_water[e.b].exposure);
               e.flux -= e.mobility * head;
               m_water[e.a].kick -= w * head * e.area;
               m_water[e.b].kick -= (1 - w) * head * e.area;
@@ -223,19 +256,53 @@ namespace Entry
             dt *= .9 * reserve / ratio;
             ++retries;
           }
+          const Real J = m_projection.impulse, recoil = J * m_inverse;
+          Real slack = 0, clipping = 0, mobility = 0, headWork = 0, headPower = 0;
+          Real capacityResidual = 0;
           for (int i = 0; i < m_size; ++i)
           {
+            slack += p[i] * m_gap[i] / dt;
             auto& s = m_water[i];
             if (i % m_grid.stride == 0 || i % m_grid.stride == m_grid.stride - 1)
               s.kick[0] = 0;
             if (s.mass)
             {
               workG += s.u.dot(s.kick) + .5 * s.kick.squaredNorm() / s.mass;
-              s.u += s.kick / s.mass;
             }
+          }
+          // Independent expansion of pressure loss from the capacity rows.
+          for (const auto& e : m_grid.faces)
+          {
+            if (e.a >= m_size)
+              continue;
+            const auto& a = m_water[e.a];
+            const auto& b = m_water[e.b];
+            const Real z = p[e.a] - p[e.b], w = weight(e);
+            const Real wet = std::min(fill(e.a), fill(e.b));
+            const Real h = wet * wet * (m_g * dt * (node[e.a].y - node[e.b].y) -
+                                         airHead * (a.exposure - b.exposure));
+            const Real f = (e.b < m_size ? e.area.dot(w * a.u + (1 - w) * b.u) : 0) -
+                           e.area[1] * (V - recoil);
+            if (e.b < m_size)
+            {
+              if (a.mass)
+                headPower += z * w * e.area.dot(a.kick) / a.mass;
+              if (b.mass)
+                headPower += z * (1 - w) * e.area.dot(b.kick) / b.mass;
+            }
+            clipping += z * (1 - e.fraction) * f;
+            mobility += e.mobility * z * z;
+            headWork += e.mobility * z * h;
+            capacityResidual += z * e.flux;
+          }
+          capacityResidual += slack;
+          for (int i = 0; i < m_size; ++i)
+          {
+            auto& s = m_water[i];
+            if (s.mass)
+              s.u += s.kick / s.mass;
             s.kick.setZero();
           }
-          const Real J = m_projection.impulse, recoil = J * m_inverse;
           Real steep = 0, contact = 0, peak = 0;
           for (int i = 0; i < m_grid.stride; ++i)
           {
@@ -311,6 +378,7 @@ namespace Entry
               portP -= dm * u[1];
             }
           }
+          contactLog.observe(m_water, p, time, dt);
           Real variance = 0, finalK = 0, umax = 0, volume = 0, cut = 0, cutK = 0;
           for (int i = 0; i < m_size; ++i)
           {
@@ -381,16 +449,21 @@ namespace Entry
           m_velocity = V - recoil;
           m_depth += m_velocity * dt;
           time += dt;
+          const Real closure = loss - (slack + mobility - norm + J * recoil / 2 -
+            clipping - headWork - headPower - capacityResidual);
           std::cout << time << ',' << dt << ',' << m_velocity << ',' << m_depth << ','
-                    << J << ',' << steep << ',' << gas << ',' << cut << ',' << cutK << ','
+                    << J + wetGas << ',' << steep << ',' << gas << ',' << cut << ',' << cutK << ','
                     << port << ',' << portK << ',' << deltaMass - port + cut << ','
                     << momentum - portP << ',' << transpose << ',' << loss << ','
                     << loss - projected << ',' << mixing << ',' << mixing - variance << ','
                     << residual << ',' << workG << ',' << wall << ',' << 0 << ','
                     << finalK << ',' << umax << ',' << peak << ',' << contact << ','
                     << m_projection.error << ',' << m_projection.iterations << ','
-                    << retries << ',' << volume << std::endl;
+                    << retries << ',' << volume << ',' << wetGas << ',' << slack << ','
+                    << clipping << ',' << mobility << ',' << headWork << ',' << headPower
+                    << ',' << norm << ',' << capacityResidual << ',' << closure << std::endl;
         }
+        contactLog.save();
       }
   };
 }

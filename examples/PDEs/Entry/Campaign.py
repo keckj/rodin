@@ -24,7 +24,22 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
     cases.append((name, args))
 
 
-if phase.startswith("early"):
+if phase in ("diagnose", "profile", "wider", "model", "grade"):
+    binary = "build/examples/PDEs/Diagnostic"
+    for speed, free in ((6, 0), (6, 1), (4, 1)):
+        for cylinder in (0,1):
+            if phase == "diagnose":
+                add(160, 2000, speed, free, cylinder)
+            elif phase == "profile":
+                add(320,4000,speed,free,cylinder)
+            elif phase == "grade":
+                add(320,4000,speed,free,cylinder,growth=.025)
+            elif phase == "wider":
+                add(320,4000,speed,free,cylinder,outer=12)
+            else:
+                for mode in ("release","stress"):
+                    add(320,4000,speed,free,cylinder,mode=mode)
+elif phase.startswith("early"):
     for n in (320, 160, 80, 40):
         for steps in (4000, 2000, 1000):
             add(n, steps)
@@ -64,6 +79,10 @@ if phase == "controls":
     pool = pool[int(os.environ.get("ENTRY_OFFSET", "0")):]
 if not pool:
     raise ValueError("No available physical core")
+if "ENTRY_CPUS" in os.environ:
+    allowed = set(map(int, os.environ["ENTRY_CPUS"].split(',')))
+    pool = [(node,cpu) for node,cpu in pool if cpu in allowed]
+    assert len(pool)==len(allowed)>0
 print(pool, flush=True)
 if phase == "fine":
     print("Next offset",len(pool),flush=True)
@@ -79,9 +98,10 @@ while active or cases:
         dest.mkdir(exist_ok=False)
         (dest/'args').write_text(' '.join(args))
         with (dest/'history.csv').open('w') as out, (dest/'log').open('w') as log:
-            proc = subprocess.Popen(bind(node, cpu) + [binary, *args], stdout=out, stderr=log)
+            proc = subprocess.Popen(bind(node, cpu) + [binary, *args], stdout=out, stderr=log,
+                                    env=dict(os.environ, ENTRY_CONTACT=str(dest)))
         active[cpu] = node, dest, proc, time.monotonic()
-    time.sleep(3 if phase in ("fine","controls") else .6)
+    time.sleep(.6 if phase.startswith("early") else 3)
     for cpu, (node, dest, proc, start) in list(active.items()):
         code = proc.poll()
         elapsed = time.monotonic() - start
