@@ -78,7 +78,7 @@ First compute the full translating-sphere potential in the same Rodin space, wit
 |160|.000130|−1.249870|3.43e−14|.000457|
 |320|.0000325|−1.249968|2.48e−14|.000116|
 
-Pressure orders are 1.96, 1.98, 1.99 and 1.99. Forebody suction contributes −.34720 to drag at 320. This verifies the direct potential calculation. It does not show that the transient donor scheme preserves that steady state. The repeated added masses give the same errors as in [the early report](z1-early.md). In wetrest a negative warm start persisted within the volume tolerance on a newly unilateral row, causing a dry outflow of 1.26e−15 at 80. Projecting such guesses back to the admissible sign before the convergence check resolved the failure. Mean hydrostatic force errors at 40…320 are −1.835e−6, −4.594e−7, −1.147e−7 and −2.866e−8, order two. Maximum scaled speed decreases from 5.62e−10 to 8.11e−11, with zero stationary wall work.
+Pressure orders are 1.96, 1.98, 1.99 and 1.99. Forebody suction contributes −.34720 to drag at 320. This verifies the direct potential calculation. It does not show that the transient donor scheme preserves that steady state. The repeated added masses give the same errors as in [the early report](z1-early.md). In wetrest a dry outflow of 1.26e−15 occurred at 80. A newly unilateral row could accept a negative warm start within the volume tolerance. Projecting such guesses back to the admissible sign before the convergence check resolved the failure. Mean hydrostatic force errors at 40…320 are −1.835e−6, −4.594e−7, −1.147e−7 and −2.866e−8, order two. Maximum scaled speed decreases from 5.62e−10 to 8.11e−11, with zero stationary wall work.
 
 ## Transport and work comparison
 

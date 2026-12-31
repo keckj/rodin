@@ -97,7 +97,8 @@ for z in (0,15,30,40,45,50,55,60,65,70,75,80,85,90,95,100):
     profiles=[]
     for tag in ('profile-611-320-4000-6','signedfine-611-640-8000-6','wetsurface-611-160-4000-6',
                 'wetsurface-611-320-4000-6','wetfine-611-640-8000-6'):
-        p,=[r for r in wall if r['id'].startswith(tag) and r['bin']=='5' and int(r['startDeg'])==z]
+        p,=[r for r in wall if r['id'].startswith(tag+'-') and r['bin']=='5'
+             and r['id'].split('-')[2]==r['id'].split('-')[6] and int(r['startDeg'])==z]
         profiles.append(p)
     row(f'{z}–{z+5}°',*(fmt(r['pressure'],5) for r in profiles),
         fmt(profiles[0]['fill']),fmt(profiles[-1]['fill']))
