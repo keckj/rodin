@@ -27,7 +27,9 @@ def peak(x):
 def reduce(path):
     code, elapsed, *_ = (path / "result").read_text().split()
     batch = path.parent.name
-    chart = "tall" if batch.startswith("tall") else "vertical" if batch != "drops" else "pilot"
+    chart = {"tall": "tall", "tallTransfer": "tall", "outer": "outer", "drops": "pilot"}.get(
+        batch, "vertical"
+    )
     tag, law, u = path.name.split("-")
     u = int(u)
     case = f"{batch}/{path.name}"
@@ -43,7 +45,7 @@ def reduce(path):
         float(L),
         scheme,
         skin,
-    ) == (r, u, 90, m, 2 * h, 4, "35", "0")
+    ) == (r, u, 90, m, 2 * h, 8 if chart == "outer" else 4, "35", "0")
     row = dict(
         case=case,
         chart=chart,
@@ -51,6 +53,7 @@ def reduce(path):
         law=law,
         U=u,
         h=h,
+        extent=float(L),
         dt=dt,
         us=dt * r / u * 1.0e6,
         end=end,
@@ -201,6 +204,17 @@ def reduce(path):
         )
 
 
+def attach():
+    """Add the nominal shot, halved and transfer histories to the main table."""
+    entries = list(csv.DictReader(open("out/z4-table.csv")))
+    bykey = {(int(v["U"]), int(v["bin"])): v for v in entries}
+    for v in bins:
+        if v["chart"] == "vertical":
+            target = bykey[v["U"], v["bin"]]
+            target["S2_" + v["tag"] + "_" + v["law"]] = v["computed"]
+    save("table", entries)
+
+
 def compare():
     controls = {
         "h0.125us25": ["h0.125us50"],
@@ -214,7 +228,7 @@ def compare():
     }
     for (chart, tag, law, u), x in results.items():
         others = [(chart, k) for k in controls.get(tag, [])]
-        if chart == "tall":
+        if chart in ("tall", "outer"):
             others.append(("vertical", tag))
         for outer, key in others:
             if (outer, key, law, u) not in results:
@@ -243,10 +257,11 @@ if __name__ == "__main__":
     for p in sorted(Path("water").glob("*/*/result")):
         reduce(p.parent)
     compare()
+    attach()
     for name, output in (("water", rows), ("water-fifths", bins), ("water-changes", pairs)):
         save(name, output)
         print(name, len(output))
-    for chart in ("vertical", "tall"):
+    for chart in ("vertical", "tall", "outer"):
         s = [p for p in rows if p["chart"] == chart and p["exit"] == 0]
         if s:
             print(

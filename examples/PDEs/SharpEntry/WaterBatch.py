@@ -39,8 +39,9 @@ for law in ("off", "vent", "bound", "on"):
             if labels and tag not in labels:
                 continue
             end = 1.8 if u == 4 else 2.6
+            extent = 8 if name == "outer" else 4
             label = f"{tag}-{law}-{u}"
-            line = f"{law} {u} drop 0.02964 {u} 90 0.537 {h} {2 * h} 4 {end} {dt} 35 0\n"
+            line = f"{law} {u} drop 0.02964 {u} 90 0.537 {h} {2 * h} {extent} {end} {dt} 35 0\n"
             jobs.append(
                 (label, [str(root / ("tall" if name.startswith("tall") else "CapWater"))], line)
             )

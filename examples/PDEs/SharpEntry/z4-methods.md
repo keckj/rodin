@@ -68,6 +68,7 @@ Use S2 dual pressure, donor transport, both projection stages, scheme 35, skin 0
 |separate, finerSpace and finerTime|1/30 and .04|.010 and .005 in τ respectively|2.4|
 |tall|.125, .10, .0625, .05|25 µs|9.2|
 |tallTransfer|.04|.010 in τ|9.2|
+|outer|.10, .05|25 µs|2.4, outer radius ≥8 R|
 
 Shorten only the terminal step. [WaterReport.py](WaterReport.py) integrates lift and drag, which are already full step impulses including the reflected half. Interpolate cumulative impulse at each fifth boundary. Apply the same bands and means twice, first against the data then using Part A as reference. Require horizontal mean magnitude ≤.03. Report step and pitch differences separately against max(.05,.10 measured). Compare changes on matched pairs only.
 
@@ -85,6 +86,7 @@ For a complete reconstruction of the PowerEntry build see Z4Water.sh. Extract th
     batch tall h0.125us25 h0.1us25 half softFine
     batch separate finerSpace finerTime
     batch tallTransfer steel
+    batch outer h0.1us25 softFine
 
 Run CapRecords.py, Ringing.py, CapReport.py, ConfirmCap.py and WaterReport.py from code in that order with the scratch root as working directory. Then run `bash code/PlotCap.sh` with Z4 pointing to the archive. Keep the archived style files and wheels beside the inputs for a reproducible SVG. Compare out with the archived tables and figure. The original [on.sh copy](Z4-on.sh) and [Z4.sh](Z4.sh) are guarded for this campaign. Use new paths and the replacement allocation for a new campaign.
 

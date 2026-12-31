@@ -110,8 +110,9 @@ def verify_water():
     s = read("water-fifths")
     assert len(rows) == len(list(Path("water").glob("*/*/result")))
     assert Counter(r["case"].split("/")[0] for r in rows) == dict(
-        drops=64, vertical=64, tall=32, separate=16, tallTransfer=8
+        drops=64, vertical=64, tall=32, separate=16, tallTransfer=8, outer=16
     )
+    axis = {(r["U"], r["bin"]): r for r in read("table")}
     for r in rows:
         series = [f for f in s if f["case"] == r["case"]]
         if r["chart"] == "pilot":
@@ -121,6 +122,12 @@ def verify_water():
         assert float(r["ledger"]) < 1e-7
         assert int(r["live"]) > 0 and int(r["miss"]) == 0
         assert len(series) == (9 if r["U"] == "4" else 13)
+        for f in series:
+            entry = axis[r["U"], f["bin"]]
+            close(f["axis"], entry["computed"])
+            close(f["measured"], entry["measured"])
+            if r["chart"] == "vertical":
+                close(f["computed"], entry["S2_" + r["tag"] + "_" + r["law"]])
         close(r["full"], mean(float(f["computed"]) for f in series))
         close(r["first"], mean(float(f["computed"]) for f in series[:5]))
         close(r["lateral"], mean(float(f["lateral"]) for f in series))

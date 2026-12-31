@@ -13,7 +13,7 @@ cmp "src/$P/S2/PowerEntry.cpp" "$STORE/src/CapWater.cpp"
 python3 - <<'PY'
 from pathlib import Path
 import os
-for group, expected in (("vertical",64),("drops",64),("tall",32),("separate",16),("tallTransfer",8)):
+for group, expected in (("vertical",64),("drops",64),("tall",32),("separate",16),("tallTransfer",8),("outer",16)):
     items=sorted(Path("runs",group).glob("*/result"))
     assert len(items)==expected
     for file in items:
