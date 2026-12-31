@@ -44,7 +44,9 @@ namespace Entry
     Field m_guess, m_previous, m_last, m_residuals, m_updates;
     Real m_dt, m_change, m_absolute, m_minimum, m_filmResidual;
     Index m_iterations, m_multiple, m_oldMultiple;
-    bool m_recover, m_search;
+    bool m_recover, m_search, m_audit;
+    Index m_endpointHits;
+    Real m_endpointSpread;
     Real m_separation, m_oldSeparation;
 
     /// @param x Positions relative to the translating centre.
@@ -138,7 +140,8 @@ namespace Entry
           m_study(study),
           m_residuals(m_ball.x.size(), depth),
           m_updates(m_ball.x.size(), depth),
-          m_recover(std::getenv("S1_CONTINUE") != nullptr)
+          m_recover(std::getenv("S1_CONTINUE") != nullptr),
+          m_audit(std::getenv("S3_RAYS") != nullptr)
       {
         for (const auto& face : m_ball.faces)
         {
@@ -227,6 +230,37 @@ namespace Entry
           if (m_study)
             m_study->pressureCorrection = -load.cwiseProduct(residual).sum();
           m_ball.accept(load, m_dt);
+          if (m_audit)
+          {
+            // Probe the accepted geometry without changing the map's cached labels.
+            const Index trialHits = m_multiple;
+            const Real trialSpread = m_separation;
+            m_multiple = 0;
+            m_separation = 0;
+            prepare(m_ball.x);
+            if (m_search)
+            {
+              Sample probe{};
+              for (const Vec& ray : m_shell->directions)
+                locate(probe, ray);
+              for (const Vec& ray : m_shell->rays)
+                locate(probe, ray);
+              // A reversed triangle can lie between the water rays.
+              for (Index i = 0; i < m_inverse.size(); ++i)
+              {
+                if (m_inverse[i].determinant() * m_reference[i].determinant() >= 0)
+                  continue;
+                Vec centre = Vec::Zero();
+                for (Index j = 0; j < 3; ++j)
+                  centre += m_ball.x.col(m_ball.faces[i][j]);
+                locate(probe, centre.normalized());
+              }
+            }
+            m_endpointHits = m_multiple;
+            m_endpointSpread = m_separation;
+            m_multiple = trialHits;
+            m_separation = trialSpread;
+          }
           m_shell->commit();
           return true;
         }
@@ -399,6 +433,13 @@ namespace Entry
           out << ',' << m_iterations << ',' << m_change << ',' << 2 * m_absolute << ','
               << m_minimum << ',' << m_filmResidual << ',' << m_multiple << ','
               << m_separation << ',' << m_shell->repairs();
+        }
+        if (m_audit)
+        {
+          if (header)
+            out << ",endpointHits,endpointSpread";
+          else
+            out << ',' << m_endpointHits << ',' << m_endpointSpread;
         }
         if (m_study)
         {

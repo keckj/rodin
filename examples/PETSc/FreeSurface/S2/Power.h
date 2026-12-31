@@ -368,7 +368,7 @@ namespace Entry
         return count;
       }
 
-      void record(std::ostream& out, Water& s, Vec start, Vec end, Real fluid,
+      Real record(std::ostream& out, Water& s, Vec start, Vec end, Real fluid,
         Real mixing) const override
       {
         Real wall = filmTransfer, norm = filmMotion, load = 0, pull = 0;
@@ -399,6 +399,7 @@ namespace Entry
                w.geometry, defect, w.light, load, pull, norm, wall - fluid - norm,
                (accepted + wall) / s.m_dt, (w.fluid + fluid) / s.m_dt})
           out << ',' << 2 * x;
+        return 2 * load;
       }
   };
 }

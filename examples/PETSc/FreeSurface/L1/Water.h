@@ -199,8 +199,17 @@ namespace Entry
     /// @returns The solver sweep count after advancing pressure and recoil.
     virtual Index project(Water& water, Vec& v, Real z) = 0;
 
-    /// Record the post-transport velocity constraint and the step energy split.
-    virtual void record(std::ostream& out, Water& water, Vec start, Vec end, Real fluid,
+    /**
+     * @brief Record the velocity constraint and energy split.
+     * @param out Step history.
+     * @param water Final water state.
+     * @param start Centre velocity before film.
+     * @param end Centre velocity after film.
+     * @param fluid Film work on the water.
+     * @param mixing Transport energy loss.
+     * @returns Sum of wall impulse magnitudes, including reflection.
+     */
+    virtual Real record(std::ostream& out, Water& water, Vec start, Vec end, Real fluid,
       Real mixing) const = 0;
   };
 
@@ -710,6 +719,8 @@ namespace Entry
         if (body)
           body->record(true, output);
         output << std::endl;
+        Optional<Real> plane;
+        Real lastLoad = 0;
         const Real step = m_dt;
         while (time < duration - step * 1.e-8)
         {
@@ -1102,8 +1113,11 @@ namespace Entry
                    << 2 * suction << ',' << 2 * filmArea << ',' << 2 * filmLift;
             if (study)
             {
-              study->record(output, *this, pressureV, v, pressureWork - afterPressure,
-                mixing - oldMixing);
+              const Real load = study->record(output, *this, pressureV, v,
+                pressureWork - afterPressure, mixing - oldMixing);
+              constexpr Real threshold = 1.e-10; // S2 release test in units of rho R^3 U.
+              if (load > threshold)
+                lastLoad = time;
             }
             if (body)
               body->record(false, output);
@@ -1114,6 +1128,16 @@ namespace Entry
           }
           if (mode == "soft" && z <= -.25)
             Alert::Exception() << "Centre below chart limit." << Alert::Raise;
+          if (mode == "tail")
+          {
+            // S3 steel observation window in R/U after the first rising return.
+            constexpr Real quiet = 2, limit = 12;
+            if (!plane && z >= 1 && v.z() > 0)
+              plane = time;
+            if (z <= -.25 ||
+              (plane && (time - *plane >= limit || (z >= 1 && time - lastLoad >= quiet))))
+              break;
+          }
           if (mode == "shot" && (z >= 1 || z <= -.25))
             break;
         }
