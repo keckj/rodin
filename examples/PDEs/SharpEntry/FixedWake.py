@@ -3,10 +3,12 @@
 
 import csv
 import sys
+
 import numpy as np
 from scipy.interpolate import CubicSpline
-from Flow import grid, curve, bisect
-from Meridian import polygon, line, N, D
+
+from Flow import bisect, curve, grid
+from Meridian import D, N, line, polygon
 
 pi = np.pi
 h, radius, length, sigma, initial = map(float, sys.argv[1:6])
@@ -58,22 +60,27 @@ def evaluate(x):
     # The potential gain on the wake equals its arc times the prescribed speed.
     q = a.slope(u)
     e = q - target
-    stats = dict(
-        drag=drag.sum(),
-        angle=np.rad2deg(x[0]),
-        residual=water.residual,
-        momentum=momentum,
-        peak=abs(e).max(),
-        rms=np.sqrt(np.mean(e**2)),
-        minCp=cp.min(),
-        minGap=(np.hypot(a.r, a.z) - 1).min(),
-        dofs=water.size,
-        outlet=f[-1, 0],
-    )
+    stats = {
+        "drag": drag.sum(),
+        "angle": np.rad2deg(x[0]),
+        "residual": water.residual,
+        "momentum": momentum,
+        "peak": abs(e).max(),
+        "rms": np.sqrt(np.mean(e**2)),
+        "minCp": cp.min(),
+        "minGap": (np.hypot(a.r, a.z) - 1).min(),
+        "dofs": water.size,
+        "outlet": f[-1, 0],
+    }
     angle = np.degrees(np.arctan2(b.r, -b.z))
-    stats.update(atMin=angle.ravel()[cp.argmin()], q0=q[0, 0], suction=drag[cp<0].sum())
-    np.savetxt("wall.csv", np.column_stack([v.ravel() for v in (angle, cp, drag, b.slope(u))]),
-               delimiter=",", header="angle,Cp,drag,q", comments="")
+    stats.update(atMin=angle.ravel()[cp.argmin()], q0=q[0, 0], suction=drag[cp < 0].sum())
+    np.savetxt(
+        "wall.csv",
+        np.column_stack([v.ravel() for v in (angle, cp, drag, b.slope(u))]),
+        delimiter=",",
+        header="angle,Cp,drag,q",
+        comments="",
+    )
     bins = np.floor(np.arctan2(b.r, -b.z) * 36 / pi).astype(int)
     rings = np.bincount(bins.ravel(), weights=drag.ravel(), minlength=36)
     # Shape derivative for slip. For prescribed speed the variation of the
