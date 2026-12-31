@@ -1,5 +1,6 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Seal the job-specific archive after comparing every run to node-local scratch."""
+
 from hashlib import file_digest
 import os
 from pathlib import Path
@@ -49,13 +50,19 @@ if __name__ == "__main__":
             shutil.copy2(path, root / "out" / path.name)
         elif digest(path) != digest(root / "out" / path.name):
             raise OSError(path)
-    for name in ("Link.sh", "placement.py", "Element.txt", "unit-again.txt", "Reference.txt"):
+    for name in (
+        "Link.sh",
+        "placement.py",
+        "Element.txt",
+        "unit-again.txt",
+        "Reference.txt",
+    ):
         shutil.copy2(name, inputs)
     for path in Path("r1-ref").glob("*.csv"):
         shutil.copy2(path, inputs)
     for name in ("flags.make", "link.txt"):
         shutil.copy2(q1 / "build/examples/PDEs/CMakeFiles/AxisEntry.dir" / name, inputs)
-    for path in Path(".").glob("*-0.*"):
+    for path in list(Path(".").glob("*-0.*")) + list(Path(".").glob("*-end")):
         if path.is_file():
             (inputs / "pilots").mkdir(exist_ok=True)
             shutil.copy2(path, inputs / "pilots")
@@ -65,10 +72,8 @@ if __name__ == "__main__":
         + subprocess.check_output(["g++", "--version"], text=True)
     )
     manifest = root / "SHA256SUMS"
-    paths = [root / name for name in ("out", "inputs", "logs", "deps", "runs")] + [example]
     with manifest.open("w") as stream:
-        for directory in paths:
-            for path in sorted(directory.rglob("*")):
-                if path.is_file():
-                    print(f"{digest(path)}  {path.relative_to(root)}", file=stream)
+        for path in sorted(root.rglob("*")):
+            if path != manifest and path.is_file() and not path.is_symlink():
+                print(f"{digest(path)}  {path.relative_to(root)}", file=stream)
     verify()

@@ -29,5 +29,6 @@ case $1 in
     ./placement.py ./AxisPotential >Element.txt
     head -6 Element.txt ;;
   batch) shift; python3 -Bu code/Batch.py "$@" ;;
+  trace) python3 -Bu code/Trace.py ;;
   *) exec ./placement.py "$@" ;;
 esac

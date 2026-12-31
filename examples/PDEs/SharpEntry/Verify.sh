@@ -5,11 +5,11 @@ set -euo pipefail
 cmp Reference.txt Element.txt
 python3 -Bu code/Check.py >unit-again.txt
 cmp "$Z2/logs/unit5.txt" unit-again.txt
-for task in Reduce Score Diagnostics Audit Figures; do
+for task in Reduce Score Diagnostics Audit Figures Published; do
   python3 -Bu code/"$task".py >"$Z2/logs/check-$task.txt"
 done
-for csv in "$Z2"/out/*.csv; do
-  diff --strip-trailing-cr "${csv##*/}" "$csv"
+for csv in "$Z2"/out/*.csv "$Z2"/out/*.svg; do
+  diff --strip-trailing-cr "code/${csv##*/}" "$csv"
 done
 for id in radiusA-61-0.025-cylinder retryA-61-0.025-released radiusA-60-0.025-sphere; do
   run=runs/${id%%-*}/$id

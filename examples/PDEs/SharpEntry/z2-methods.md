@@ -13,7 +13,7 @@ For a prescribed surface trace solve
 
 The boundary runs from the pole up the body and back to the far field on the surface. Its tangent is T and the normal out of the liquid is n=(−T_z,T_r). The wall data enforce slip. Use r≥0 and no swirl. Triangle refills the polygon with unstructured triangles at each stage. The surface and body supply quadratic midside points. Check the Jacobian at the six interpolation points. This test can detect folding but is not a positivity certificate over a curved cell.
 
-[Element.cpp](Element.cpp) assembles the Rodin quadratic reference forms with Integral(metric * Grad(phi), Grad(v)). Six shape components times three symmetric metric components suffice. Interpolating each quadratic polynomial into Rodin gives the change of basis. [Meridian.py](Meridian.py) contracts the resulting matrices with the six nodal metrics per cell and assembles the harmonic matrix. This approximation integrates the interpolated metric exactly. A curved metric itself is generally rational. Solve by sparse direct factorization after Dirichlet elimination. Check the residual on the free rows relative to the larger of one and the norm of the reduced load. For acceleration the cut changes to Dirichlet, and both right sides use the same new factorization. See the [static, impulse and wave checks](z2-checks.md).
+[Element.cpp](https://github.com/keckj/rodin/blob/skipping-ball-axis/examples/PDEs/SharpEntry/Element.cpp) assembles the Rodin quadratic reference forms with Integral(metric * Grad(phi), Grad(v)). Six shape components times three symmetric metric components suffice. Interpolating each quadratic polynomial into Rodin gives the change of basis. [Meridian.py](https://github.com/keckj/rodin/blob/skipping-ball-axis/examples/PDEs/SharpEntry/Meridian.py) contracts the resulting matrices with the six nodal metrics per cell and assembles the harmonic matrix. This approximation integrates the interpolated metric exactly. A curved metric itself is generally rational. Solve by sparse direct factorization after Dirichlet elimination. Check the residual on the free rows relative to the larger of one and the norm of the reduced load. For acceleration the cut changes to Dirichlet, and both right sides use the same new factorization. See the [static, impulse and wave checks](z2-checks.md).
 
 ## Initial condition and time evolution
 
@@ -42,7 +42,7 @@ Write Φ=ψ+V′χ with χ solving the zero-trace problem loaded by −n_z on th
 
     V′ = (MG−F₀)/(M+A),    F = F₀+A V′,    L = 2F/π.
 
-The recorded wall load uses the pressure after this substitution, with four Gauss points on each quadratic panel. Use V′=0 in prescribed motion. No time difference enters the pressure estimate. Minimum pressures refer to stored full-step wall samples in kPa gauge. Negative values are retained.
+The recorded wall load uses the pressure after this substitution, with four Gauss points on each quadratic panel. Use V′=0 in prescribed motion. No time difference enters the pressure estimate. Minima in z2-table.csv refer to stored full-step wall samples in kPa gauge. The [stage replay](z2-stages.csv) also checks midpoints and the state just before each change of contact. Negative values are retained.
 
 ## What the artificial outlet removes
 
@@ -58,7 +58,7 @@ The attached solution has a single connected wetted arc up to the moving section
 
 Move the contact with wall slip, convert further panels when the terminal pressure mean becomes negative and absorb recontact into the wetted arc. Both free faces obey the same transport equations. The upper exit connects their ends. Interpolate the estimated longitudinal derivatives across the exit and advect both ends. Trim .30 of the estimated outgoing relative travel (.33 alternate), adjusting the two lengths by opposite half-skew corrections to keep the cut transverse. Count the swept quadrilateral using its mean radius and end velocities. Include the flux relative to the moving exit, using the interpolated end motion. This treatment requires a resolved inner face. It fails if the contact catches the exit. Those runs are excluded.
 
-The dry-side spline can overshoot after contact removal. The largest saved intrusion was 4.80e−6 R or less. Projecting the post-redistribution and quadratic trace points to the wall in a separate control changed the primary fifths by at most .000142. None of the released wet arcs reaches the equator, so the two upper geometries have a single released calculation. For the attached branch, the rear sphere and cylinder are distinct.
+The dry-side spline can overshoot after contact removal. The largest saved intrusion at curve nodes was 4.80e−6 R or less. Examining all stages and quadratic interpolation points raised this to 5.94e−5 R. Projecting the post-redistribution and quadratic trace points to the wall in a separate control changed the primary fifths by at most .000142. None of the released wet arcs reaches the equator, so the two upper geometries have a single released calculation. For the attached branch, the rear sphere and cylinder are distinct.
 
 ## Control volume and work
 
