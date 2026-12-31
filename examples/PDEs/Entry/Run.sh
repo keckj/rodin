@@ -21,7 +21,7 @@ cd "$Q1"
 case "$1" in
   init|make)
     jobs=$(./placement.py)
-    ./placement.py python3 -c 'from placement import slots; print(slots())'
+    python3 -c "from placement import slots; print(slots())"
     touch configure.log compile.log
     trap 'cp configure.log compile.log "$Z1/logs/"' EXIT
     if [[ $1 == init ]]; then
@@ -35,7 +35,9 @@ case "$1" in
         -DCMAKE_CXX_COMPILER_LAUNCHER="$Q1/placement.py" \
         -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
     fi
-    cmake --build build --target "${2:-AxisEntry}" -j "$jobs" > compile.log 2>&1 || { grep -E "error:|Error|undefined reference" compile.log | head -15 | cut -c1-240; tail -10 compile.log; exit 1; }
+    if [[ $1 == make ]]; then ./placement.py cmake -S src -B build >configure.log 2>&1 || { tail -30 configure.log; exit 1; }; fi
+    cmake --build build --target "${2:-AxisEntry}" -j "$jobs" > compile.log 2>&1 || { grep -E "error:|Error|undefined reference" compile.log | head -15 | cut -c1-240 || true; tail -10 compile.log; exit 1; }
     tail -4 compile.log ;;
+  remesh) ./placement.py build/examples/PDEs/AxisRemesh >"$Z1/logs/remesh.txt" 2>&1; grep -E "layer |failure |start " "$Z1/logs/remesh.txt" ;;
   *) exec ./placement.py "$@" ;;
 esac

@@ -58,3 +58,9 @@ target_link_libraries(NavierStokes PUBLIC Rodin::Solver Rodin::Geometry Rodin::A
 
 add_executable(MixedBoundary MixedBoundary.cpp)
 target_link_libraries(MixedBoundary PUBLIC Rodin::Solver Rodin::Geometry Rodin::Assembly Rodin::Variational Rodin::IO)
+
+add_executable(AxisRemesh Entry/Remesh.cpp)
+target_link_libraries(AxisRemesh PUBLIC Rodin::MMG Rodin::Variational)
+
+add_executable(AxisEntry Entry/Entry.cpp Entry/Grid.cpp)
+target_link_libraries(AxisEntry PUBLIC Rodin::Variational Rodin::Assembly)
