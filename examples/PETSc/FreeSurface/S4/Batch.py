@@ -19,6 +19,9 @@ def matrix():
             ('time', .04, 16, .001, .29, .30), ('wide', .04, 24, .002, .58, .30),
             ('cut', .04, 16, .002, .58, .33), ('joint', .032, 24, .001, .29, .30)]:
         yield 'sharp', 'Z', 'release', tag, h, dt, outer, cfl, jet, 10
+    for tag, jet in [('retain', .05), ('light', .12),
+                            ('moderate', .20), ('grading', .12)]:
+        yield 'spray', 'Z', 'release', tag, .04, .002, 16, .58, jet, 10
     for case in ('A', 'B4', 'B7', 'B10'):
         for law in ('off', 'vent', 'bound', 'on'):
             for tag, h, dt, outer, edge in [
@@ -67,6 +70,8 @@ def launch(name):
         tokens = []
         if case == 'Z':
             env.pop('LD_LIBRARY_PATH', None)
+            if name == 'spray':
+                env['LATE'] = '1' if tag == 'grading' else '0.5'
             os.symlink(root/'Element.txt', folder/'Element.txt')
             args += ['python3', '-Bu', str(root/'Sharp.py'), *map(str, (h, outer, step, edge, jet, end))]
         else:

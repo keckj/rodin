@@ -13,6 +13,9 @@ if [[ $1 == --s3 || $1 == --s4 ]]; then
   W=$(dirname "$(readlink -f "$0")")
   D=/hoyt/keckj/splash-soft/$phase
   export RSYNC_RSH="ssh -T -o BatchMode=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ControlMaster=auto -o ControlPath=$W/.$phase-%h -o ControlPersist=15"
+  if [[ $phase == s4 ]]; then
+    export RSYNC_RSH="ssh -T -o BatchMode=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ControlPath=none"
+  fi
   info=$($RSYNC_RSH "$H" "oarstat -fj $JOB" </dev/null)
   grep -Eq 'state *= *Running' <<<"$info" && grep -E "network_adresses *=" <<<"$info" | grep -qw "$NODE" || {
     echo "Missing running allocation $JOB on $NODE" >&2

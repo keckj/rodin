@@ -9,3 +9,5 @@ Read [the sources](s4-sources.md) before any simulation. No free shot or film re
 Plan frozen after the source check. Unchanged S2 dynamics imply zero cavity number. The measured comparison is a small-positive-σ screen. Neither the solver nor the measurements can identify an exact zero-σ force by themselves.
 
 22:41. Launched six Z2 cases in /tmp using copied Z2 source, tensor and Triangle wheel. Gravity set to zero for the same prescribed water as S2. Repeated the dipole, hydrostatic and wave checks. At the finest settings max Cp error .0001995, dipole drag 9.77e−10, wave frequency relative error 3.02e−7. Added a guarded --s4 route and a scratch-only observer for S2. No changes to the earlier solver files in Git.
+
+22:42. Launched A and the two outside B depths. Build and sharp SSH clients returned 255 when a shared connection closed. Confirmed the linked executable and live sharp workers directly by PID. Disabled connection sharing for --s4. First Z2 runs exceed the frozen cumulative volume tolerance before full immersion. Added the spray controls in the plan.
