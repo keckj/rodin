@@ -15,7 +15,17 @@ rim = 0.04445 / (2 * radius)
 edge = np.arcsin(rim)
 
 
-controls.update(short=dict(seed=0.15), long=dict(seed=0.6), wall=dict(wall=True))
+controls.update(
+    seed=dict(seed=0.3),
+    interior=dict(interior=True),
+    first=dict(seed=0.0),
+    firstCoarse=dict(seed=0.0, pitch=0.04),
+    slope=dict(wall=False),
+    wallCoarse=dict(pitch=0.04, wall=True),
+    short=dict(seed=0.15),
+    long=dict(seed=0.6),
+    wall=dict(wall=True),
+)
 
 
 class Cap(Entry):
@@ -57,6 +67,11 @@ class Cap(Entry):
 
     def endpoint(self, a, V, q, da):
         # The edge moves with the body. Convect phi at that speed.
+        if self.a.interior:
+            # Extrapolate from the two panels behind the terminal one.
+            s, t = self.panelCenters[-3:-1]
+            p, v = self.slip[-3:-1]
+            q = v + (edge - t) * (v - p) / (t - s)
         if not self.a.wall:
             q = CubicSpline(arc(a), a[:, 2] + V * a[:, 1])(0, 1)
         da[0] = (0, -V, (V * V - q * q) / 2 - self.G * a[0, 1])
@@ -98,8 +113,9 @@ if __name__ == "__main__":
     u, tag, law, end, resume = sys.argv[1:]
     a = SimpleNamespace(
         speed=float(u),
-        seed=0.30,
-        wall=False,
+        seed=0.0,
+        wall=True,
+        interior=False,
         pitch=0.025,
         start=0.005,
         width=6.0,

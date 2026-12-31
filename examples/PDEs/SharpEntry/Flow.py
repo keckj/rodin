@@ -282,6 +282,8 @@ class Entry:
             ar[0], az[0] = q * np.cos(alpha), q * np.sin(alpha) - V
             da = np.column_stack((ar, az, 0.5 * (ar * ar + az * az) - G * a[:, 1]))
             innerBC = CubicSpline(arc(a), -0.5 * (ar * ar + az * az) - G * a[:, 1])(bisect(arc(a)))
+            self.slip = qwall.mean(axis=1)
+            self.panelCenters = (theta[2::2] + theta[:-1:2]) / 2
             self.endpoint(a, V, q, da)
             cutBC = np.linspace(innerBC[-1], bc[0], len(c.ids))
             psi = w.solve(np.r_[innerBC[:-1], cutBC[:-1], bc], rhs)
