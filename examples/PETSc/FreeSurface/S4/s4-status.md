@@ -31,3 +31,7 @@ The first refinement launcher read the previous batch file while transfer was in
 23:03. Two quarter-growth sharp runs retain enough history to check an earlier three-unit interval. Added two short controls for this interval only. The six sharp runs reaching 10 still fail the cumulative budgets there.
 
 23:07. Z2 at .032 gives .3341 on 2.38–5.38. The S2 .06 mean on the same interval is .3795 and still drifting beyond the limit. Added an impulse reduction of the existing S3 plane crossings. Rechecked Shlien at source and excluded the paired coefficients fitted to paths. Staged the archived stack, launch copies, build flags, probe headers and version record.
+
+23:11. The two short controls exited normally. Both crossed the momentum threshold before 5.38. The last valid times are 5.154 and 5.158. All 96 S2 rows pass the ledger and time span checks. The final table has 129 rows including 15 moving Z2 runs and 18 steady calculations. The original-driver histories match exactly. All four probe repeats also match both the original force histories and the ring files byte for byte.
+
+Checked 877 batch, 198 steady, 10 replay and 11 reduced files against their node-local SHA-256 sums. A request to copy duplicate prefix and tow console logs found no scratch copies. Both complete logs are already in logs/batch-prefix and logs/batch-tow. Verified them and the final reduction script. No earlier archive was written.

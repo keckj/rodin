@@ -1,0 +1,22 @@
+auxiliary 6 11 workers
+{'samples': 91, 'misses': 0, 'local': 586421, 'remote': 2380}
+auxiliary 7 9 workers
+{'samples': 50, 'misses': 0, 'local': 547199, 'remote': 3831}
+domain, sharp (6, False) 44 workers
+{'samples': 3232, 'misses': 0, 'local': 39104880, 'remote': 3232}
+{'usage': 0.9980230344674293, 'rate': 4.536597735526133}
+domain, sharp (6, True) 8 workers
+{'samples': 1238, 'misses': 0, 'local': 15320717, 'remote': 101155}
+{'usage': 0.9993857880755512, 'rate': 23.242004658057834}
+domain, sharp (7, False) 52 workers
+{'samples': 3506, 'misses': 0, 'local': 45151660, 'remote': 3506}
+{'usage': 0.9976426486794367, 'rate': 5.893142479533502}
+domain, sharp (7, True) 7 workers
+{'samples': 829, 'misses': 0, 'local': 10315794, 'remote': 68864}
+{'usage': 0.9993522255787952, 'rate': 26.81405310275087}
+129 cases 96 water, failed checks []
+max {'residual': 2.26634710998042e-10, 'workSteps': 2.3301458664667864e-13, 'rings': 6.795120022218271e-13, 'motion': 6.128431095930864e-14, 'over': 4.31210622764411e-13}
+smallest loss 4.54235977571867e-07
+max work split error 1.6653345369377348e-16
+unsteady []
+matched ['Z-release-quarter', 'Z-release-quarterFine']
