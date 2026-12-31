@@ -64,3 +64,6 @@ target_link_libraries(AxisRemesh PUBLIC Rodin::MMG Rodin::Variational)
 
 add_executable(AxisEntry Entry/Entry.cpp Entry/Grid.cpp)
 target_link_libraries(AxisEntry PUBLIC Rodin::Variational Rodin::Assembly)
+
+add_executable(AxisPotential SharpEntry/Element.cpp)
+target_link_libraries(AxisPotential PUBLIC Rodin::Variational Rodin::Assembly)

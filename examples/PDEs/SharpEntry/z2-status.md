@@ -12,3 +12,5 @@ The Z1 interpretation is supported, with one qualification. In the 70–75° rin
 |640|.000125|.82613|.0010329|58.058°|−.001115|
 
 The partial volumes have zero volume multiplier. Their signed wall impulse by itself cannot pull on the exterior liquid. A layer of fixed positive thickness is unsupported by these data. Ring averages cannot establish the precise topology of separation. Sources are z1-wall.csv, z1-angles.csv and Grid.cpp in ../Entry.
+
+10:42. Quadratic Rodin forms built on the node. Boundary refinement alone gave irregular dipole errors because Triangle left a coarse interior. Added concentric interior seeds. The impulse diagnostic initially used the pressure sign for the force on the outer tank instead of on the water. Correcting the sign left a coarse error of 3.61e−6, above the diagnostic's initial 1e−8 target. A quadratic interpolation of the curved metric is inexact. Check this diagnostic against 1e−5(10/n)² and retain the entry tolerances. The four values decrease through 1.83e−9. See [checks](z2-checks.md).
