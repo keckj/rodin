@@ -7,3 +7,5 @@
 13:12. Pushed plan 8ec41a9dc before launching any shot. Building an accepted geometry check and the post-crossing steel output. Water equations, film laws and material unchanged.
 
 13:15–13:17. Style and changed-line formatting passed. The first incremental build reused a soft object newer than the changed file. A binary string check caught the missing diagnostics before any soft shot. Forced the instrumented build and checked for both fields. Steel binary identical on repeat build. The steel refinement batch (16) and first soft batch (16) run on c10. On c48 main (16 steel), mesh (12 N6), fine (24 soft) and rest (32 soft) started. Batch logs list PIDs. The login limit rejected wide before it reached the node. Retry on the next available connection. No parameter change.
+
+13:24. All 128 planned histories launched, including wide on c48 after a login became available. First complete A pair at 50 μs reported in s3-early.md. First snapshot had 29 complete runs, all passed ledger checks and independent event review. All eight .10 R V2 cases folded. Shell and energy checks continue.

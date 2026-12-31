@@ -74,5 +74,34 @@ PY
     shift
     cp "$STORE/src/$P/S3/Batch.py" "Batch-$1.py"
     python3 -Bu "Batch-$1.py" "$@" | tee "$STORE/logs/batch-$1" ;;
+  compare|seal)
+    cp "$STORE/src/$P/S3/Verify.sh" .
+    if [[ $1 == compare ]]; then
+      ./placement.py bash Verify.sh "$@" | tee "$STORE/logs/compared-$OAR_JOB_ID"
+    else
+      exec ./placement.py bash Verify.sh seal
+    fi ;;
+  progress)
+    cp "$STORE/src/$P/S3/Progress.py" .
+    shift
+    exec ./placement.py python3 Progress.py "$@" ;;
+  reduce)
+    mkdir -p analysis/runs
+    cp "$STORE/src/$P/S3/"*.py analysis/
+    cp placement.py analysis/
+    cd analysis
+    rsync -a "$STORE/runs/" runs/
+    ../placement.py env -u LD_LIBRARY_PATH python3 -u Reduce.py "$2" > reduction.txt || { tail -12 reduction.txt; exit 1; }
+    ../placement.py env -u LD_LIBRARY_PATH python3 -u Score.py
+    mkdir -p prior
+    for law in off vent; do
+      for shot in W2 W4; do
+        cp "$STORE/../s2/runs/W$law/$shot-$law"-both-dual-*/trace.csv "prior/$shot-$law.csv"
+      done
+    done
+    ../placement.py env -u LD_LIBRARY_PATH python3 -u Audit.py "$2" | tee report/s3-audit.txt
+    cp report/s3-audit.txt "$STORE/report/"
+    cp report/*.csv "$STORE/report/"
+    cp reduction.txt "$STORE/logs/" ;;
   *) exec ./placement.py "$@" ;;
 esac

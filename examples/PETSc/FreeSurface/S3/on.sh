@@ -11,7 +11,7 @@ if [[ $1 == --s3 ]]; then
   H=kraken-cpu.ciment
   W=$(dirname "$(readlink -f "$0")")
   D=/hoyt/keckj/splash-soft/s3
-  export RSYNC_RSH="ssh -T -o BatchMode=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ControlMaster=auto -o ControlPath=$W/.s3-%C -o ControlPersist=15"
+  export RSYNC_RSH="ssh -T -o BatchMode=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ControlMaster=auto -o ControlPath=$W/.s3-%h -o ControlPersist=15"
   info=$($RSYNC_RSH "$H" "oarstat -fj $JOB" </dev/null)
   grep -Eq 'state *= *Running' <<<"$info" && grep -E "network_adresses *=" <<<"$info" | grep -qw "$NODE" || {
     echo "Missing running allocation $JOB on $NODE" >&2
