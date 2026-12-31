@@ -1,0 +1,119 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""Run independent tests on the allocated physical cores, preserving every trace."""
+from collections import Counter
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+from placement import slots, bind
+
+root = Path(os.environ["Q1"])
+phase = sys.argv[1]
+folder = root / "runs" / phase
+folder.mkdir()
+source = folder / "src"
+shutil.copytree(root / "code", source)
+pool = slots()
+
+
+def jobs():
+    if phase == "steady":
+        for i, (sigma, angle) in enumerate(
+            [(.042, 77.7), (.049, 78), (.050, 76.2), (.060, 77), (.083, 80), (.126, 81.3)]
+        ):
+            for pitch, radius, length in [
+                (.04, 24, 10), (.02, 24, 10), (.01, 24, 10), (.02, 48, 10), (.02, 24, 16)
+            ]:
+                yield f"H{i}-{pitch}-{radius}-{length}", "FixedWake.py", [pitch, radius, length, sigma, angle]
+        for sigma in [0, .04, .05]:
+            yield f"free-{sigma}", "FixedWake.py", [.02, 24, 16, sigma, 60, "free"]
+    elif phase == "pitch":
+        tokens = (root / "s4-input").read_text().split()
+        assert tokens[2] == "off" and float(tokens[11]) == .06
+        for h, dt in [(.045, .0125), (.05, .0125), (.05, .00625), (.06, .0125)]:
+            tokens[11:13] = [str(h), str(2 * h)]
+            tokens[15] = str(dt)
+            yield f"h{h}-{dt}", "Loads", tokens.copy()
+    elif phase in ("entry", "controls", "layer", "band"):
+        for u in range(2, 7):
+            checks = "base mid fine slow step wide cut start coarse".split()
+            if phase == "layer":
+                for tag in checks:
+                    yield f"T{u}-{tag}", "Angle.py", [u, tag, "T", 0]
+            else:
+                for offset in range(-3, 4):
+                    tags = ["base"] if phase == "entry" else (
+                        checks[1:] if phase == "controls" and offset == 0 else
+                        ["fine", "wide", "slow"] if phase == "band" and abs(offset) == 3 else []
+                    )
+                    for tag in tags:
+                        yield f"M{u}-{tag}-{offset}", "Angle.py", [u, tag, "M", offset]
+    else:
+        raise ValueError(phase)
+
+
+def sample(proc, run, elapsed, node, cpu):
+    base = Path("/proc") / str(proc.pid)
+    pages = Counter()
+    for line in (base / "numa_maps").read_text().splitlines():
+        if "anon=" in line:
+            for word in line.split():
+                if word.startswith("N") and "=" in word:
+                    pages[int(word[1:].split("=")[0])] += int(word.split("=")[1])
+    stat = (base / "stat").read_text().split()
+    load = (int(stat[13]) + int(stat[14])) / os.sysconf("SC_CLK_TCK") / elapsed
+    with (run / "placement").open("a") as out:
+        print(elapsed, node, cpu, stat[38], pages[node], sum(pages.values())-pages[node],
+              load, (run / "history.csv").stat().st_size / elapsed, file=out)
+
+
+queue = list(jobs())
+active = {}
+print(phase, len(queue), os.getpid(), pool)
+while active or queue:
+    for node, cpu in pool[2:] or pool:
+        if not queue or cpu in active:
+            continue
+        lock = (root / f"slot-{cpu}").open("a")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lock.close()
+            continue
+        name, script, args = queue.pop(0)
+        run = folder / name
+        run.mkdir()
+        shutil.copyfile(root / "Element.txt", run / "Element.txt")
+        (run / "args").write_text(" ".join(map(str, args)) + "\n")
+        command = bind(node, cpu)
+        env = dict(os.environ, PYTHONPATH=f"{source}:{root}")
+        if script == "Loads":
+            env["LD_LIBRARY_PATH"] = ":".join(str(p) for p in (root / "stack").glob("*-install/lib"))
+            env["OMP_PROC_BIND"] = "true"
+            command += [str(root / script)]
+        else:
+            command += ["python3", "-Bu", str(source / script), *map(str, args)]
+        with (run / "args").open() as inp, (run / "history.csv").open("w") as out, (run / "log").open("w") as err:
+            proc = subprocess.Popen(command, cwd=run, stdin=inp, stdout=out, stderr=err, env=env)
+        (run / "meta.json").write_text(json.dumps(dict(command=command, pid=proc.pid, cpu=cpu, node=node)))
+        active[cpu] = node, run, proc, time.monotonic(), lock
+        print("start", name, proc.pid, node, cpu)
+    time.sleep(.4 if phase == "steady" else 2)
+    for cpu, (node, run, proc, start, lock) in list(active.items()):
+        rc = proc.poll()
+        elapsed = time.monotonic() - start
+        if rc is None:
+            try:
+                sample(proc, run, elapsed, node, cpu)
+            except (OSError, ValueError, IndexError):
+                pass
+            continue
+        (run / "code").write_text(str(rc))
+        (run / "seconds").write_text(str(elapsed))
+        print("end", run.name, rc, round(elapsed, 2), (run / "log").read_text()[-160:])
+        lock.close()
+        del active[cpu]

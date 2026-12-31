@@ -1,0 +1,7 @@
+# Numerical tests
+
+## Established cavity
+
+[FixedWake.py](FixedWake.py) uses the S4 steady code. Measure z downstream in the body frame and distances in radii. Use the same [harmonic elements](z2-methods.md), unit axial far speed, potential z on inlet and side, unit axial derivative on the outlet and slip on sphere and wake. Join at (sin θ,−cos θ) with slope cot θ in r(z). Use the same cubic spline and natural outlet. Minimize the discrepancy in tangential wake speed from √(1+σ) at four Gauss points per panel by the S4 shape derivative, dropping the angle column and holding θ fixed. Keep the 40 evaluation limit and 10⁻⁵ step test. Free controls retain the angle column. Use the last evaluated state. The angular panel count remains ceil(π/(3h)) at pitch h.
+
+Compute Cp = (p−p_cavity)/q = 1+σ−uₜ², q = ρU²/2. Integrate with projected wall areas divided by π. [WakeReport.py](WakeReport.py) checks ring sums, integrates Cp sin(2θ) separately by trapezoids over sampled angles, and checks speed against the saved surface. Compare to σ r_out² plus the sum of outlet radial speed squared and inlet axial speed defect squared, each integrated over area and divided by π. This comes from axial momentum after subtracting the unit-speed mass flux. See [all checks](z5-steady.csv), including linear residual, clearance and last-five span. Keep S4 requirements on peak wake error (<.02), mismatch (<.01), positive clearance, minimum Cp (>−.02) and linear residual (<10⁻⁷). The imposed-angle problem deliberately allows a pressure undershoot for diagnosis.
