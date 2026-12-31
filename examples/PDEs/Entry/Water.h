@@ -152,8 +152,10 @@ namespace Entry
             if (m_mode == "air")
             {
               for (int i = 0; i < m_grid.equator; ++i)
+              {
                 gas += 0.5 * 1.2 / density * m_velocity * m_velocity * node[i].wall *
                        (1 - fill(i)) * dt;
+              }
             }
             wetGas = 0;
             if (m_mode == "stress")

@@ -19,6 +19,16 @@ else
 fi
 cd "$Q1"
 case "$1" in
+  tables)
+    for task in Early Reduce Score Contact; do
+      ./placement.py env -u LD_LIBRARY_PATH python3 -Bu "src/$P/$task.py" > "$Z1/logs/$task.txt" 2>&1 || { tail -15 "$Z1/logs/$task.txt"; exit 1; }
+    done
+    tail -3 "$Z1/logs/Reduce.txt"
+    tail -25 "$Z1/logs/Score.txt" ;;
+  lint)
+    ./placement.py python3 src/dev/style_lint.py --no-color "src/$P"
+    ./placement.py python3 -m py_compile src/$P/*.py
+    ./placement.py bash -n "src/$P/Run.sh" ;;
   init|make)
     jobs=$(./placement.py)
     python3 -c "from placement import slots; print(slots())"

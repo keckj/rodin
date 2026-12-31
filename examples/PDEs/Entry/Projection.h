@@ -106,7 +106,7 @@ namespace Entry
           m_z(m_inv), m_d(m_inv), m_q(m_size), p(grid.count)
       {}
 
-      /// Solve in pressure impulse units. Far Dirichlet values are supplied in p.
+      /// Solve in impulse units with prescribed reservoir throughflow.
       void solve(const std::vector<Real>& gap, Real dt, Real inverseMass,
                  const std::vector<unsigned char>& signedRow)
       {
