@@ -1,0 +1,41 @@
+#!/bin/bash
+# Distributed under the Boost Software License, Version 1.0.
+set -eo pipefail
+[[ $OAR_JOB_ID == 2137241 && $(hostname -s) == kraken-c* && $PWD == /hoyt/keckj/splash-axis ]] || exit 1
+export Q1=/tmp/$USER-splash-axis-$OAR_JOB_ID Z1=$PWD/z1
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+ulimit -c 0
+P=examples/PDEs/Entry
+mkdir -p "$Q1"/{src,build,runs,out} "$Z1"/{logs,runs}
+cp src/examples/PETSc/FreeSurface/D1/placement.py "$Q1/"
+chmod +x "$Q1/placement.py"
+source ./env.sh
+if [[ $1 == init ]]; then
+  rsync -a --exclude third-party src/ "$Q1/src/"
+  rsync -a --exclude .git /hoyt/keckj/splash-contact/src/third-party/ "$Q1/src/third-party/"
+  cp -r r1-ref "$Q1/"
+else
+  rsync -a src/examples/PDEs/ "$Q1/src/examples/PDEs/"
+fi
+cd "$Q1"
+case "$1" in
+  init|make)
+    jobs=$(./placement.py)
+    ./placement.py python3 -c 'from placement import slots; print(slots())'
+    touch configure.log compile.log
+    trap 'cp configure.log compile.log "$Z1/logs/"' EXIT
+    if [[ $1 == init ]]; then
+      ./placement.py cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
+        -DCMAKE_CXX_FLAGS=-march=native -DRODIN_INSTALL_RESOURCES=OFF \
+        -DRODIN_USE_PETSC=OFF -DRODIN_BUILD_EXAMPLES=ON -DRODIN_BUILD_UNIT_TESTS=OFF \
+        -DRODIN_BUILD_CONVERGENCE_TESTS=OFF -DRODIN_BUILD_MANUFACTURED_TESTS=OFF \
+        -DRODIN_WITH_PY=OFF \
+        -DCMAKE_PREFIX_PATH="$S/hdf5-install;$S/boost-install;$S/eigen-install" \
+        -DBoost_ROOT="$S/boost-install" -DHDF5_ROOT="$S/hdf5-install" \
+        -DCMAKE_CXX_COMPILER_LAUNCHER="$Q1/placement.py" \
+        -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
+    fi
+    cmake --build build --target "${2:-AxisEntry}" -j "$jobs" > compile.log 2>&1 || { grep -E "error:|Error|undefined reference" compile.log | head -15 | cut -c1-240; tail -10 compile.log; exit 1; }
+    tail -4 compile.log ;;
+  *) exec ./placement.py "$@" ;;
+esac
