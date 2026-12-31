@@ -20,3 +20,7 @@ Use the same time interval and law across grids. Express mixing both as fraction
 ## Supplemental Z2 tests after the early balance failures
 
 The first 16 R run already lost .047 R³ at τ ≈ 3.05 and the spray outlet grew to .27 R. Increasing trim worsened energy balance. Keep the original runs. Test retaining more of the spray from τ = 1 onward, with trim fractions .05, .12 and .20, and independently halve grading growth on the outer face of the released solution. A fourth control keeps normal grading at .12. Check the original cumulative limits on all of them. These are attempts to resolve the mass and work fluxes. No change to release or force scoring.
+
+## Domain checks
+
+B at depth 1 has full wall supports and force on the original chart edge. Repeat its pitch (.06), step and radius checks with chart 6. Check a further increase to 10 on B at 1 and on A, and run A at .06 on chart 6. Report the edge share of the sum of absolute forces, including any trace load on the wider charts.

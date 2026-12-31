@@ -22,6 +22,14 @@ def matrix():
     for tag, jet in [('retain', .05), ('light', .12),
                             ('moderate', .20), ('grading', .12)]:
         yield 'spray', 'Z', 'release', tag, .04, .002, 16, .58, jet, 10
+    for law in ('off','vent'):
+        yield 'extend', 'A', law, 'edgeFine', .06, .0125, 5, 6, 0, 10
+        yield 'extend', 'B10', law, 'edgeFine', .06, .0125, 5, 6, 0, 10
+        for tag,h,step,outer,chart in [('edgeTime',.075,.00625,5,6),
+                                       ('edgeWide',.075,.0125,9,6),
+                                       ('far',.075,.0125,5,10)]:
+            yield 'rim', 'B10', law, tag, h, step, outer, chart, 0, 10
+        yield 'rim','A',law,'far',.075,.0125,5,10,0,10
     for case in ('A', 'B4', 'B7', 'B10'):
         for law in ('off', 'vent', 'bound', 'on'):
             for tag, h, dt, outer, edge in [
