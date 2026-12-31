@@ -72,16 +72,19 @@ class State:
 
 
 class Entry:
+    mass = M
+    radius = 0.02223
+
     def __init__(self, a):
         self.a = a
-        self.G = 9.81 * 0.02223 / a.speed**2
+        self.G = 9.81 * self.radius / a.speed**2
         self.cyl = a.cylinder
         self.h = a.pitch
         self.width = a.width
         self.growth = 0.105 * np.sqrt(self.h / 0.04)
         self.t = d = a.start
         self.j0 = 4 * (3 * d) ** 1.5 / 3
-        v = 1 + self.G * d - self.j0 / M if a.free else 1.0
+        v = 1 + self.G * d - self.j0 / self.mass if a.free else 1.0
         self.state = State(d, v, self.turnover(d))
         self.out = np.zeros(3)
         self.impulse = self.work = self.tank = 0.0
@@ -141,11 +144,10 @@ class Entry:
             x.inner = np.vstack((new[:-1], x.inner))
         return True
 
-    def freejet(self, x, rate):
+    def contact(self, x, side):
         d = x.d
         # The material endpoint travels with wall slip until tension recurs.
         # A forced late release may expose part of the cylindrical side.
-        side = self.cyl and getattr(self.a, "forced", False)
         theta, gap = project(x.inner, d, side)
         keep = np.flatnonzero(gap[1:] <= 0)
         if len(keep):
@@ -154,6 +156,11 @@ class Entry:
         x.inner[0, :2] = curve(angle, d, side)
         if len(x.inner) < 2:
             raise ArithmeticError("lost detached face")
+
+    def freejet(self, x, rate):
+        d = x.d
+        side = self.cyl and getattr(self.a, "forced", False)
+        self.contact(x, side)
         # Trim both sides at a nearly normal section of the outgoing sheet.
         a, b = x.inner, x.f
         ta, tb = a[-1, :2] - a[-2, :2], b[0, :2] - b[1, :2]
@@ -229,6 +236,9 @@ class Entry:
             water, traces = polygon(wall, cut, fs[:, :2], side, floor, axis)
         return water, traces, fs, theta, gap, angles
 
+    def endpoint(self, a, V, q, da):
+        pass
+
     def compute(self, state):
         d, V, f = state.d, state.v, state.f
         G = self.G
@@ -272,6 +282,7 @@ class Entry:
             ar[0], az[0] = q * np.cos(alpha), q * np.sin(alpha) - V
             da = np.column_stack((ar, az, 0.5 * (ar * ar + az * az) - G * a[:, 1]))
             innerBC = CubicSpline(arc(a), -0.5 * (ar * ar + az * az) - G * a[:, 1])(bisect(arc(a)))
+            self.endpoint(a, V, q, da)
             cutBC = np.linspace(innerBC[-1], bc[0], len(c.ids))
             psi = w.solve(np.r_[innerBC[:-1], cutBC[:-1], bc], rhs)
         else:
@@ -281,9 +292,10 @@ class Entry:
         p = -psi[b.i] @ N - 0.5 * wall2 - G * b.z
         f0 = np.sum(p * b.tr * b.area)
         added = -chi @ load
-        acc = (M * G - f0) / (M + added) if self.a.free else 0.0
+        acc = (self.mass * G - f0) / (self.mass + added) if self.a.free else 0.0
         p -= acc * (chi[b.i] @ N)
         force = np.sum(p * b.area * b.tr)
+        self.lastPanel = np.sum(p[-1] * b.area[-1] * b.tr[-1]) * 2 / pi
         self.profile = np.column_stack(
             (theta[:-1:2], theta[2::2], p.mean(axis=1), qwall.mean(axis=1))
         )

@@ -25,7 +25,13 @@ def enqueue(name, u, tag, law, end, resume="-", *extra):
     cases.append((name, list(map(str, [u, tag, law, end, resume, *extra]))))
 
 
-if phase == "prefix":
+driver = "Series.py"
+if phase.startswith("cap"):
+    driver = "Cap.py"
+    for spec in options:
+        u, tag, end, *prior = spec.split(",")
+        enqueue(f"{u}-{tag}", u, tag, "edge", end, *prior)
+elif phase == "prefix":
     for tag in tags:
         for u in speeds:
             enqueue(f"{u}-{tag}", u, tag, "P", 0.2)
@@ -146,11 +152,13 @@ while active or cases:
         (run / "args").write_text(" ".join(args))
         with (run / "history.csv").open("w") as out, (run / "log").open("w") as log:
             proc = subprocess.Popen(
-                bind(node, cpu) + ["python3", "-Bu", str(src / "Series.py"), *args],
+                bind(node, cpu) + ["python3", "-Bu", str(src / driver), *args],
                 stdout=out,
                 stderr=log,
                 env=dict(env, SNAP=str(run / "state")),
             )
+        if driver == "Cap.py":
+            (run / "pid").write_text(str(proc.pid))
         active[cpu] = node, run, proc, time.monotonic(), lock
     time.sleep(2)
     for cpu, (node, run, proc, start, lock) in list(active.items()):

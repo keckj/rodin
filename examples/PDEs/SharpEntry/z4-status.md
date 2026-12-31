@@ -1,3 +1,6 @@
 # Z4 log, 31 December 2026 UTC
 
 - 11:57–11:59. Read Z3 and the project instructions. Checked oarstat -u and job 2137241, running on kraken-c10. Retain the allocation. Read the paper and inspected Fig. 3. Exported the three cap and fifteen small-nose rigid and stiff records from 2334a0e. The 44.45 mm dimension is explicitly for the flexible body. A sharp join on the rigid one remains an assumption. Freeze geometry, conditions and tests before computing.
+- 11:59. Plan 382894c8c pushed. Added --z4 with a separate destination, leaving the release guard intact. Job 2137241 grants CPUs 144–191 and memory nodes 6–7, 24 physical cores each. Copied and compared the two Z2 element tables. Dipole, rest, impulse and standing wave checks passed in node-local scratch.
+- 12:00. Started 27 independent prefixes to .2. Use Z2 pressure testing on the same states as the advancing cut. Bind workers on discovered core and memory pairs. The run log samples pages, CPU, load and step count. Retain the lead's allocation.
+- 12:01. Pilot a strip .30 pitch along a virtual continuation past the lip, with .15 and .60 controls. Pin the new inner trace at the lip and differentiate its potential from the free side, checking against wall slip. Pilot tests are for geometry and balances.
