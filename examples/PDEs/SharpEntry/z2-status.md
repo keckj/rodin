@@ -1,0 +1,14 @@
+# Sharp entry log, 31 December 2026 UTC
+
+10:36. OAR 2137241 running on kraken-c10, 144–167 on domain 6 and 168–191 on domain 7. Original release guard retained. Added isolated sync, command and download paths to on.sh for Z2. Use the existing node-local Rodin build and R1 CSVs. Source branch skipping-ball-axis starts at 85efbffff.
+
+The Z1 interpretation is supported, with one qualification. In the 70–75° ring the wetted calculation holds about 83% of the wall dual volume. That volume itself is only half the normal pitch. In units of R the equivalent uniform thickness is [1+f((1+.8/n)³−1)]^(1/3)−1, from the spherical volume per solid angle. Use last-fifth free 6 on the cylinder at width 6. The wall file has only the finer cap for the finest matched pitch. Full angles and signed turning contributions use the common .00025 cap from the angle file.
+
+|n|Profile cap|Mean fill|Thickness/R|Last full angle|Turning L|
+|---:|---:|---:|---:|---:|---:|
+|80|.00025|.84068|.0084201|57.375°|−.009190|
+|160|.00025|.83425|.0041747|57.836°|−.004586|
+|320|.00025|.83063|.0020774|57.938°|−.002245|
+|640|.000125|.82613|.0010329|58.058°|−.001115|
+
+The partial volumes have zero volume multiplier. Their signed wall impulse by itself cannot pull on the exterior liquid. A layer of fixed positive thickness is unsupported by these data. Ring averages cannot establish the precise topology of separation. Sources are z1-wall.csv, z1-angles.csv and Grid.cpp in ../Entry.
