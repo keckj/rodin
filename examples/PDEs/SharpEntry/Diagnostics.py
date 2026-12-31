@@ -16,16 +16,20 @@ class Replay(Entry):
         if x is self.state:
             assert abs(self.t - self.source["t"][self.step]) < 1.0e-11
             assert abs(b["pmin"] - self.source["pmin"][self.step]) < 1.0e-6
+        if x is self.state or b["pmin"] < -99:
             p = self.profile[:, 2]
             j = len(p) - 1
             while j > 0 and p[j - 1] < 0:
                 j -= 1
             span = (self.profile[-2, 1] - self.profile[j, 0]) / b["gap"]
             if p[-2] < 0 or b["pmin"] < -99:
-                spikes.append(
+                record = spikes if x is self.state else midpoints
+                record.append(
                     dict(
                         id=self.label,
-                        t=self.t,
+                        t=self.t
+                        if x is self.state
+                        else 0.5 * (self.t + self.source["t"][self.step + 1]),
                         step=self.step,
                         pmin=b["pmin"],
                         lengthInGaps=span,
@@ -77,7 +81,9 @@ def snapshot(run, path):
         if a[0] < k:
             continue
         crossings = np.flatnonzero((a[:-1] - k) * (a[1:] - k) <= 0)
-        depths = [d[i] + (d[i + 1] - d[i]) * (k - a[i]) / (a[i + 1] - a[i]) for i in crossings]
+        depths = [
+            d[i] + (d[i + 1] - d[i]) * (k - a[i]) / (a[i + 1] - a[i]) for i in crossings
+        ]
         item[f"gap{deg}"] = min(depths) if depths else "tank"
     if flow.state.inner is not None:
         p = flow.state.inner
@@ -90,13 +96,16 @@ def snapshot(run, path):
 
 
 if __name__ == "__main__":
-    spikes, thick = [], []
+    spikes, thick, midpoints = [], [], []
     for group in ("prefix", "extra"):
         for run in sorted(Path("runs", group).glob(group + "-*")):
             if (run / "code").exists():
                 replay(run)
     if spikes:
         write("z2-warnings.csv", spikes)
+        if midpoints:
+            write("z2-midpoints.csv", midpoints)
+            print("midpoint", min(midpoints, key=lambda s: s["pmin"]))
         print(
             "max span",
             max(s["lengthInGaps"] for s in spikes),
@@ -111,7 +120,14 @@ if __name__ == "__main__":
         for path in sorted(run.glob("state-*")):
             thick.append(snapshot(run, path))
     write("z2-layer.csv", thick)
-    print("minDryGap", min((r["minDryGap"], r["id"], r["t"]) for r in thick if "minDryGap" in r))
+    print(
+        "minDryGap",
+        min((r["minDryGap"], r["id"], r["t"]) for r in thick if "minDryGap" in r),
+    )
     for r in thick:
-        if r["t"] == 1 and r["id"].startswith("radiusA-61") and r["id"].endswith("cylinder"):
+        if (
+            r["t"] == 1
+            and r["id"].startswith("radiusA-61")
+            and r["id"].endswith("cylinder")
+        ):
             print(r)
