@@ -27,3 +27,5 @@ The first refinement launcher read the previous batch file while transfer was in
 22:59. All 84 S2 histories and 13 Z2 entries have ended. The original executable gave identical coarse histories for off and vent. The two missing trace warnings came from the sampler before the first file was created. All three sharp grading refinements reached 10 but exceeded the conservation limits. Reducing the shell and load checks and retaining 18 separate steady calculations including pilots.
 
 23:01. The first complete reduction gave 115 cases. All water ledgers passed. The larger probe finds a dilute core where the chart covers it. At .8 R the original edge carries a small load. Added twelve runs including controls and separate step and size checks for the two extra depths.
+
+23:03. Two quarter-growth sharp runs retain enough history to check an earlier three-unit interval. Added two short controls for this interval only. The six sharp runs reaching 10 still fail the cumulative budgets there.

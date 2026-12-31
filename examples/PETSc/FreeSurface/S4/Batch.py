@@ -28,6 +28,8 @@ def matrix():
         yield "spray", "Z", "release", tag, 0.04, 0.002, 16, 0.58, jet, 10
     for tag, h in [("quarter", 0.04), ("eighth", 0.04), ("quarterFine", 0.032)]:
         yield "refine", "Z", "release", tag, h, 0.002, 16, 0.58, 0.12, 10
+    yield "prefix", "Z", "release", "quarterTime", 0.04, 0.001, 16, 0.29, 0.12, 5.5
+    yield "prefix", "Z", "release", "quarterWide", 0.04, 0.002, 24, 0.58, 0.12, 5.5
     for law in ("bound", "on"):
         yield "tow", "B10", law, "edge", 0.075, 0.0125, 5, 6, 0, 10
     for law in ("off", "vent"):
@@ -110,7 +112,7 @@ def launch(name):
         tokens = []
         if case == "Z":
             env.pop("LD_LIBRARY_PATH", None)
-            if name == "refine":
+            if name in ("refine", "prefix"):
                 env["LATE"] = ".125" if tag == "eighth" else ".25"
             if name == "spray":
                 env["LATE"] = "1" if tag == "grading" else "0.5"

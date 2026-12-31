@@ -42,3 +42,7 @@ S3 depths are closer to .38, .59 and .81 R for W2–4. Retain the three planned 
 ## Last tow checks
 
 B at .8 has a small edge load (.0000375 absolute at .06). Repeat at .06 on chart 6. Complete the step and radius checks there at .075 and on the default chart at .6. Repeat the two B controls at 1 on chart 6. No change to the original comparisons or tolerances.
+
+## Short matched comparison
+
+Two quarter-growth sharp runs give just over three valid units after immersion, ending at 5.392 and 5.403. Their last valid three-unit means are about .334 with spans about .009. Compare on 2.38–5.38, fixed after seeing these two histories. Run the same .04 setting to 5.5 with time cap and displacement limit halved together, and separately with tank radius and depth 24. Keep the same gates. Retain the original 7–10 test even if this secondary interval works.
