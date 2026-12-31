@@ -34,3 +34,7 @@ Check the wake speed residual, pressure sign, clearance, linear residual and the
 ## Supplemental refinement and finite σ
 
 Halving outer grading growth with .12 late trim reached full immersion within the volume limit, then drifted. Try factors .25 and .125 and refine pitch at .25. Keep the same gates. For the steady independent check, vary the initial angle, pitch and downstream length. Add σ = .04 by changing the free speed to √(1+σ) and referencing all pressures to the cavity. Check the change against the zero case and test outlet sensitivity. This ideal auxiliary comparison cannot correct S2.
+
+## Depth and cavity diagnostics
+
+S3 depths are closer to .38, .59 and .81 R for W2–4. Retain the three planned immersions and add .6 and .8 on the same .075, .06 and extended .075 settings. These give more direct fixed-depth context for W3 and W4. Check the void away from the wall by saving occupancy in the rear on A chart 6 and 10. Repeat the .075 histories for this diagnostic. Compare histories byte for byte. No changes to the main scores.

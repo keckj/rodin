@@ -12,6 +12,18 @@ cp "$STORE"/src/examples/PETSc/FreeSurface/S4/Steady.py .
 cp "$Q1/Element.txt" .
 export PYTHONPATH=$Q1
 echo "$@" > args
+export COMPILE_OFFSET=$(python3 -B - <<'PY'
+from placement import slots
+from pathlib import Path
+import json
+busy = set()
+for path in Path('../../runs/sharp').glob('*/meta.json'):
+    meta = json.loads(path.read_text())
+    if (Path('/proc')/str(meta['pid'])/'cwd').resolve() == path.resolve().parent:
+        busy.add(meta['cpu'])
+print(max([0]+[i+1 for i,(_,cpu) in enumerate(slots()) if cpu in busy]))
+PY
+)
 set +e
 "$Q1/placement.py" python3 -Bu Steady.py "${@:2}" >trace.csv 2>log &
 pid=$!
@@ -23,7 +35,7 @@ while [[ -r /proc/$pid/status ]]; do
     grep 'anon=' /proc/$pid/numa_maps >> samples
     wc -l trace.csv >> samples
   fi
-  sleep .5
+  sleep .2
 done
 wait "$pid"
 echo $? > result

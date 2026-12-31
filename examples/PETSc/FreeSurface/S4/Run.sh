@@ -64,6 +64,11 @@ PY
     cp "$STORE/src/$P/S4/Batch.py" "Batch-$1.py"
     cp "$STORE/src/$P/S4/Sharp.py" .
     python3 -Bu "Batch-$1.py" "$@" | tee "$STORE/logs/batch-$1" ;;
+  reduce)
+    mkdir -p report
+    cp "$STORE/src/$P/S4/Reduce.py" .
+    ./placement.py env -u LD_LIBRARY_PATH python3 -Bu Reduce.py | tee report/s4-audit.txt
+    cp report/* "$STORE/report/" ;;
   check)
     ./placement.py env -u LD_LIBRARY_PATH python3 -B Check.py | tee "$STORE/logs/unit" ;;
   *) exec ./placement.py "$@" ;;

@@ -25,6 +25,11 @@ def matrix():
     for tag, h in [('quarter', .04),('eighth', .04),('quarterFine', .032)]:
         yield 'refine', 'Z', 'release', tag, h, .002, 16, .58, .12, 10
     for law in ('off','vent'):
+        for case in ('B6', 'B8'):
+            for tag, h, chart in [('base',.075,2.4), ('fine',.06,2.4), ('edge',.075,6)]:
+                yield 'depth',case,law,tag,h,.0125,5,chart,0,10
+        for tag, edge in [('wake6',6), ('wake10',10)]:
+            yield 'wake','A',law,tag,.075,.0125,5,edge,0,10
         yield 'extend', 'A', law, 'edgeFine', .06, .0125, 5, 6, 0, 10
         yield 'extend', 'B10', law, 'edgeFine', .06, .0125, 5, 6, 0, 10
         for tag,h,step,outer,chart in [('edgeTime',.075,.00625,5,6),
@@ -98,7 +103,7 @@ def launch(name):
             angle, depth = (90, 0) if case == 'A' else (0, int(case[1:])/10)
             tokens = (depth, edge, law, 'both', 'dual', 57, 'tow', .0035, 57, angle,
                       0, h, 2*h, outer, end, step, 35, 0)
-            args += [str(root/'Loads')]
+            args += [str(root/('Probe' if name == 'wake' else 'Loads'))]
         (folder/'input').write_text(' '.join(map(str, tokens))+'\n')
         (folder/'command').write_text(' '.join(args)+'\n')
         with (folder/'input').open() as stdin, (folder/'log').open('w') as log, \

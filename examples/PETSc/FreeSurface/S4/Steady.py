@@ -1,5 +1,5 @@
 # Distributed under the Boost Software License, Version 1.0.
-"""Zero-cavitation-number wake using the Z2 harmonic solver and wall rule."""
+"""Steady open wake using the Z2 harmonic solver and wall rule."""
 import csv
 import sys
 import numpy as np
@@ -8,7 +8,8 @@ from Flow import grid, curve, bisect
 from Meridian import polygon, line, N, D
 
 pi = np.pi
-h, radius, length = map(float, sys.argv[1:])
+h, radius, length, sigma, initial = map(float, sys.argv[1:])
+target = np.sqrt(1+sigma)
 # Keep the half-step wall and wake nodes on the curved boundary.
 growth = .5 * np.sqrt(h)
 s = grid(length, h, growth, radius/10)/length
@@ -35,7 +36,7 @@ def evaluate(x):
     water, (b, a, up, far, bottom, _) = polygon(wall, f, top, side, floor, axis)
     water.constrain(np.r_[far.ids[:-1], bottom.ids])
     u = water.solve(water.x[water.fixed, 1], up.load(1., water.size))
-    cp = 1-b.slope(u)**2
+    cp = 1+sigma-b.slope(u)**2
     drag = cp*b.area*b.tr/pi
     # Momentum flux using independent derivatives on the open tank.
     # Subtract mass flux from axial momentum flux. The vertical side
@@ -48,17 +49,17 @@ def evaluate(x):
     vz = np.ones(len(bottom.ids))
     vz[1:] = np.linalg.solve(m[1:,1:], -reaction[bottom.ids[1:]]-m[1:,0])
     bottom_flux = -.5*np.sum(bottom.area*((vz.reshape(-1)[np.arange(0,len(vz)-1,2)[:,None]+np.arange(3)]@N)-1)**2)
-    momentum = -2*(top_flux+bottom_flux)/pi
-    # On a surface of speed one the gain in potential equals the arc.
+    momentum = -2*(top_flux+bottom_flux)/pi + sigma*f[-1,0]**2
+    # The potential gain on the wake equals its arc times the prescribed speed.
     q = a.slope(u)
-    e = q-1
+    e = q-target
     stats = dict(drag=drag.sum(), angle=np.rad2deg(x[0]), residual=water.residual,
                  momentum=momentum, peak=abs(e).max(), rms=np.sqrt(np.mean(e**2)),
                  minCp=cp.min(), minGap=(np.hypot(a.r,a.z)-1).min(),
                  dofs=water.size, outlet=f[-1,0])
     bins = np.floor(np.arctan2(b.r,-b.z)*36/pi).astype(int)
     rings = np.bincount(bins.ravel(), weights=drag.ravel(), minlength=36)
-    # Shape derivative for slip. At unit speed the variation of the
+    # Shape derivative for slip. For prescribed speed the variation of the
     # normal Neumann data is the surface divergence of normal motion
     # times the tangent. Solve all directions with one factorization.
     delta = 1.e-6
@@ -79,16 +80,16 @@ def evaluate(x):
     t = np.linspace(0, 1, len(f))
     tangent = CubicSpline(t, f)(t, 1)
     tangent /= np.linalg.norm(tangent, axis=1)[:,None]
-    dphi = du[a.ids].T + (change*tangent).sum(axis=2)
+    dphi = du[a.ids].T + target*(change*tangent).sum(axis=2)
     dU = dphi[:, np.arange(0,len(f)-1,2)[:,None]+np.arange(3)] @ D
-    derivative = (dU - (dr@D)*a.tr - (dz@D)*a.tz)/a.ds
+    derivative = (dU - q*((dr@D)*a.tr + (dz@D)*a.tz))/a.ds
     return stats, e, derivative.reshape(len(x),-1).T, rings, f, q
 
 
 # Initial surface tangent to the sphere. The reference does not enter the solve.
-theta = pi/3
+theta = np.deg2rad(initial)
 x = np.r_[theta, np.sin(theta)+np.log1p(s[1:]*(length+np.cos(theta)))/np.tan(theta)]
-for k in range(24):
+for k in range(40):
     stats, err, jac, rings, f, speed = evaluate(x)
     if k == 0:
         writer = csv.DictWriter(sys.stdout, fieldnames=['iteration',*stats])
@@ -97,7 +98,7 @@ for k in range(24):
     dx = np.linalg.lstsq(jac,-err.ravel(),rcond=1e-8)[0]
     if np.max(np.abs(dx)) < .00001:
         break
-    x += min(.7,.04/max(abs(dx[0]), 1.e-10)) * dx
+    x += min(.65,.035/max(abs(dx[0]), 1.e-10)) * dx
 np.savetxt("rings.csv", rings)
 np.savetxt("surface.csv", f)
 np.savetxt("speed.csv", speed)
