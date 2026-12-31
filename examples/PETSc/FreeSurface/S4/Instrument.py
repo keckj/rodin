@@ -21,3 +21,10 @@ edit("S2/Power.h", "return 2 * load;", """observe(s.m_nodes, s.m_skin, s.m_rows,
           s.m_ports, s.m_pressure, s.m_dt, start);
         return 2 * load;""")
 (directory/"S2/PowerEntry.cpp").write_text((directory/"S4/Loads.cpp").read_text())
+if os.getenv("WAKE"):
+    edit("L1/Water.h", '#include "Line.h"', '#include "Line.h"\n#include "../S4/Wake.h"')
+    edit("L1/Water.h", "m_nodes.resize(count);", """m_nodes.resize(count);
+      distanceToAxis.resize(count);""")
+    edit("L1/Water.h", "const Real volume = w.prod()", """distanceToAxis[i] = std::hypot(q.x(), q.y()) * f;
+        const Real volume = w.prod()""")
+    edit("S2/PowerEntry.cpp", "time += dt;", "time += dt;\n    wake(time, nodes);")

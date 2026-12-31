@@ -21,3 +21,5 @@ Plan frozen after the source check. Unchanged S2 dynamics imply zero cavity numb
 The first refinement launcher read the previous batch file while transfer was in flight. No workers started. Relaunched after sync with an additional check of live sharp PIDs before slot selection.
 
 22:53. All 56 original S2 cases completed. On the first 66 completed histories, force sums and work reconstruct to within 7e−13. Fixed an initial missing reducer directory and a column-order error before generating the tables. A at .06 gives .3680 for off and vent. The deepest tow on the larger chart gives .2666 drag and .0813 lift. Adding intermediate depths and checking the rear away from the wall. The independent steady harmonic calculation gave .3090 at .01. Two supplementary starts, one at 50° and one with σ = .04 and a short outlet, penetrated the sphere. Retain both as failures.
+
+22:55. Started the rear-volume replays and a direct comparison with the unmodified PowerEntry executable. The smaller Z2 trim with finer surface grading keeps 2–4 usable on some controls. The .5 growth case eventually loses .096 R³. The archive retains all failures.

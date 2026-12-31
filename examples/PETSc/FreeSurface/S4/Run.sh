@@ -51,14 +51,19 @@ PY
       -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
     cmake --build build --target PowerEntry -j "$SLOT_LIMIT" > compile.log 2>&1 || { tail -30 compile.log; exit 1; }
     tail -4 compile.log ;;
-  loads)
+  probe|loads)
+    binary=Loads
+    if [[ $1 == probe ]]; then
+      binary=Probe
+      export WAKE=1
+    fi
     rsync -a "$STORE/src/$P/" "src/$P/"
     ./placement.py python3 "src/$P/S4/Instrument.py"
-    cmake --build build --target PowerEntry -j 1 > loads.log 2>&1 || { tail -30 loads.log; exit 1; }
-    cp "build/$P/PowerEntry" Loads
-    ldd Loads > ldd.txt
-    cp Loads ldd.txt "$STORE/"
-    cp loads.log "$STORE/logs/" ;;
+    cmake --build build --target PowerEntry -j 1 > "$1".log 2>&1 || { tail -30 "$1".log; exit 1; }
+    cp "build/$P/PowerEntry" "$binary"
+    ldd "$binary" > ldd.txt
+    cp "$binary" ldd.txt "$STORE/"
+    cp "$1".log "$STORE/logs/" ;;
   batch)
     shift
     cp "$STORE/src/$P/S4/Batch.py" "Batch-$1.py"
