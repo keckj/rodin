@@ -5,6 +5,7 @@ import csv
 from pathlib import Path
 import numpy as np
 from CapRecords import save
+from CapFaces import areas
 
 r, m = 0.02964, 0.537
 M = m / (1000 * r**3)
@@ -85,6 +86,14 @@ def reduce(path):
             map(float, geom[1:]),
         )
     )
+    surface = areas(h, 9.2 if chart == "tall" else 2.4)
+    for k, j in (
+        ("projectedRatio", "projection"),
+        ("upArea", "absoluteUp"),
+        ("maxHeight", "sideMaxHeight"),
+    ):
+        assert abs(row[k] - surface[j]) < 1e-10, (k, row[k], surface[j])
+    row.update(surface)
     a = np.genfromtxt(path / "trace.csv", delimiter=",", names=True).view(np.recarray)
     assert all(np.isfinite(a[k]).all() for k in a.dtype.names)
     t = np.r_[0, a.t]
@@ -104,6 +113,12 @@ def reduce(path):
         maxIter=max(a.iter),
         pull=sum(a.pull),
         filmArea=a.film[-1],
+        filmBeyond=max(0.0, a.film[-1] - surface["capOrMixed"]),
+        peakBeyond=max(0.0, max(a.film) - surface["capOrMixed"]),
+        firstBeyond=next(
+            (v for v, area in zip(a.t, a.film) if area > surface["capOrMixed"] + 1e-10), None
+        ),
+        peakLoadBeyond=max(0.0, max(a.loaded) - surface["capOrMixed"]),
         fluid=peak(np.cumsum(a.fluidP + a.fluidF) - a.work + a.projection),
         mix=peak(np.cumsum(a.mixStep) - a.mixing),
         wall=peak(np.cumsum(a.wallP + a.wallF - g * d * a.lift / 2) - a.work),

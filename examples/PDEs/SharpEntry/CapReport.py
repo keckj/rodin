@@ -182,6 +182,12 @@ def analyze(path):
             lastPanel=mean(x["lastPanel"]),
             slip=np.interp(b, t, x["q"]),
             minKPa=min(x["pmin"][(t >= a) & (t <= b + 1e-10)]),
+            peakDm=max(abs(x["dm"][t <= b + 1e-10])),
+            peakDp=max(abs(x["dp"][t <= b + 1e-10])),
+            peakDe=max(abs(x["de"][t <= b + 1e-10])),
+            endDm=np.interp(b, t, D) - D[0],
+            endDp=np.interp(b, t, P + J - C) - P[0] - J[0],
+            endDe=np.interp(b, t, E - W) - E[0],
         )
         assert abs(budget["byBody"] - j) < 1e-9
         assert (u, tag, i) not in data
@@ -196,8 +202,8 @@ def table():
     for u in (2, 4, 6):
         refs = [r for r in records if r["record"] == f"V{u}_rigid_R2964"]
         # Base through its last valid fifth. Other pitches extend the record.
-        order = ("base", "finer", "fine", "ultra")
-        for i in range(1, 1 + max(j for v, k, j in data if v == u and k in order)):
+        order = ("base", "finer", "fine", "ultra", *sorted({k for v, k, j in data if v == u}))
+        for i in range(1, 1 + max(j for v, k, j in data if v == u)):
             ref = refs[i - 1] if i <= len(refs) else None
             preferred = next(k for k in order if (u, k, i) in data)
             value = data[u, preferred, i]
