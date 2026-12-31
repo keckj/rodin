@@ -54,7 +54,7 @@ rows = {r['id']:r for r in csv.DictReader((root/'z1-table.csv').open())}
 scores = []
 controls = []
 for case,law in ((case,law) for case in ('600','601','610','611','410','411')
-                 for law in ('released','attached')):
+                 for law in ('released','attached','wetted')):
     def get(stage='fine', n=640, steps=8000, radial=640, box=6, mode='water', growth=.1):
         if law == "attached":
             if stage == "radius":
@@ -64,10 +64,18 @@ for case,law in ((case,law) for case in ('600','601','610','611','410','411')
             elif stage == "controls":
                 stage = "signedgrade"
             mode = "attached"
+        if law == "wetted":
+            if stage == "fine":
+                stage = "wetfine"
+            elif stage == "radius" and box==6:
+                stage = "wetsurface"
+            else:
+                stage = "wetwide"
+            mode = "wetted"
         key = f'{stage}-{case}-{n}-{steps}-{box}-{mode}-{radial}-{growth}'
         return rows.get(key, {})
     def complete(r):
-        return r.get('code')=='0' and float(r['end'])>=1-1.e-11 and r['ledgerPass']=='1'
+        return r.get('accepted')=='1' and float(r['end'])>=1-1.e-11
     def vals(row):
         return np.array([float(row[k]) for k in features])
     def base(n,steps=4000):
@@ -94,6 +102,14 @@ for case,law in ((case,law) for case in ('600','601','610','611','410','411')
             controls.append(dict(case=case,law=law,control=mode, **dict(zip(features,diff)),
                                  lost=float(alt['removed']),cutEnergy=float(alt['cutEnergy']),
                                  airImpulse=float(alt['air'])))
+    for tag in ('minmod','tall','wetdry'):
+        if (tag=='minmod' and law=='released') or (tag!='minmod' and law=='wetted'):
+            alt=rows.get(f'wetextra-{case}-320-4000-6-{tag}-320-0.1',{})
+            if complete(alt):
+                controls.append(dict(case=case,law=law,control=tag,
+                                     **dict(zip(features,vals(alt)-vals(coarse))),
+                                     lost=float(alt['removed']),cutEnergy=float(alt['cutEnergy']),
+                                     airImpulse=float(alt['air'])))
     if not all(complete(r) for r in (base(80),base(160),base(160,2000),
                                      base(320,2000),get('radius',320,4000,320,8))):
         continue

@@ -24,7 +24,11 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
     cases.append((name, args))
 
 
-if phase.startswith("wet"):
+if phase == "match":
+    for speed, free in ((6,0),(6,1),(4,1)):
+        for cylinder in (0,1):
+            add(80,2000,speed,free,cylinder)
+elif phase.startswith("wet"):
     binary = "build/examples/PDEs/Extended"
     if phase.startswith("wetcheck"):
         for n in (80,160,320):
@@ -183,7 +187,7 @@ if phase == "fine":
 active = {}
 previous = {}
 waiting = {}
-if phase in ("remaining","wetextra","wetsurface","wetbase","wetfine","wetwide"):
+if phase in ("remaining","match","wetextra","wetsurface","wetbase","wetfine","wetwide"):
     # Only use slots of this job whose previous monitored runs have returned.
     for log in (archive/'logs').glob('*.jsonl'):
         for line in log.read_text().splitlines():

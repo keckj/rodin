@@ -71,9 +71,31 @@ def reduce(path):
             row[k] = np.sum(a[k])
             row[k+'Gross'] = np.sum(abs(a[k]))
         row['closureMax'] = max(abs(a['closure']))
+    if 'turnGap' in a.dtype.names:
+        row['gapMax']=max(abs(a['turnGap']))
+        for k in ('turnJ','turnLoss','turnWork','restore','surfaceRows'):
+            row[k]=np.sum(a[k])
+        row['wallMinKPa']=min(a['wallMin'])*speed**2
+    for j in (4,5):
+        if t[-1]<j/5-1e-10:
+            continue
+        overlap = np.maximum(0,np.minimum(t[1:],j/5)-np.maximum(t[:-1],(j-1)/5))
+        def mean(x):
+            return 5*np.dot(overlap,x)
+        row[f'positive{j}Deg']=mean(np.rad2deg(a['contactAngle']))
+        row[f'level{j}Deg']=mean(np.rad2deg(np.arccos(1-a['depth'])))
+        if 'turnGap' in a.dtype.names and mode in ('wetted','wetdry','tall'):
+            row[f'continuous{j}Deg']=mean(np.rad2deg(a['wetArc']))
+            row[f'half{j}Deg']=mean(np.rad2deg(a['halfArc']))
+            row[f'turnL{j}']=mean(2/np.pi*a['turnJ']/a['dt'])
+            row[f'wallMin{j}KPa']=min(a['wallMin'][overlap>0])*speed**2
+    row['workL']=np.sum(a['J']*(a['V']+.5*a['J']/mass*int(case[1])))*2/np.pi
     row['ledgerPass'] = int(min(row['projectionMin'],row['mixingMin'])>=-1.e-9 and
                             max(v for k,v in row.items() if k.endswith(('Max','AbsSum','Residual'))
                                 or k in ('reconstructedEnergy','volumeDrift'))<1.e-7)
+    row['accepted']=int(row['ledgerPass'] and row['code']==0 and
+                        phase not in ('wetcheck','wetbase','wetdiff') and
+                        abs(t[-1]-(.2 if phase.startswith('early') else 1))<1e-10)
     return row
 
 
