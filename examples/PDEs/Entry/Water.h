@@ -141,7 +141,6 @@ namespace Entry
         Contact contactLog(m_grid);
         const bool wetted = m_mode == "wetted" || m_mode == "wetrest" || m_mode == "wetdry";
         std::vector<Real> extra(m_grid.stride);
-        std::vector<Real> debit(m_size);
         std::vector<unsigned char> signedRow(m_size);
         // Limit advective face volume and total donor expenditure separately.
         constexpr Real courant = .46, reserve = .98, minimumStep = 1.e-10;
@@ -256,7 +255,19 @@ namespace Entry
             if (wetted)
             {
               for (int i = 0; i < m_size; ++i)
+              {
+                const auto& s = m_water[i];
                 signedRow[i] = m_gap[i] == 0;
+                for (int j = 0; j < s.degree && signedRow[i]; ++j)
+                {
+                  const auto& e = m_grid.faces[s.incident[j]];
+                  if (m_gap[e.a == i ? e.b : e.a] > 0)
+                  {
+                    signedRow[i] = 0;
+                    ++surfaceRows;
+                  }
+                }
+              }
             }
             // Re-evaluate the carrier when recoil reverses flow onto a dry donor.
             // Each pass can only disable faces, leaving the full pressure pair intact.
@@ -285,35 +296,6 @@ namespace Entry
                   e.fraction = 0;
                   e.flux = 0;
                   rebuild = true;
-                }
-              }
-              if (wetted && !rebuild)
-              {
-                // A free surface may retreat. Do not feed a signed row from
-                // liquid that is absent or would overdraw a partial support.
-                const auto rate = [&](const Face& e) {
-                  return e.flux + e.mobility * (p[e.a] - p[e.b]) +
-                         e.fraction * e.area[1] * m_inverse * m_projection.impulse;
-                };
-                std::fill(debit.begin(), debit.end(), 0);
-                for (const auto& e : m_grid.faces)
-                {
-                  const Real q = rate(e);
-                  const int donor = q > 0 ? e.a : e.b;
-                  if (donor < m_size)
-                    debit[donor] += dt * std::abs(q);
-                }
-                for (const auto& e : m_grid.faces)
-                {
-                  const Real q = rate(e);
-                  const int donor = q > 0 ? e.a : e.b, to = q > 0 ? e.b : e.a;
-                  if (q && to < m_size && donor < m_size && signedRow[to] && p[to] < 0 &&
-                      m_gap[donor] && debit[donor] > reserve * m_water[donor].mass)
-                  {
-                    signedRow[to] = 0;
-                    ++surfaceRows;
-                    rebuild = true;
-                  }
                 }
               }
               if (!rebuild)

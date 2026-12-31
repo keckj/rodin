@@ -25,7 +25,7 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
 
 
 if phase.startswith("wet"):
-    binary = "build/examples/PDEs/OpenEnd"
+    binary = "build/examples/PDEs/Surface"
     if phase.startswith("wetcheck"):
         for n in (80,160,320):
             add(n,4000,6,1,1,mode="wetted")
@@ -33,7 +33,7 @@ if phase.startswith("wet"):
         for n in (80,160,320):
             for cylinder in (1,0):
                 add(n,4000,6,1,cylinder,mode="wetted")
-    elif phase == "wetdiff":
+    elif phase in ("wetdiff","wettest"):
         add(320,4000,6,1,1,mode="centred")
         add(320,4000,6,1,1,mode="wetdry")
         add(320,4000,6,1,0,mode="centred")
@@ -42,7 +42,7 @@ if phase.startswith("wet"):
             for cylinder in (0,1):
                 def wet(n,steps,**kw):
                     add(n,steps,speed,free,cylinder,mode="wetted",**kw)
-                if phase == "wetbase":
+                if phase in ("wetbase","wetsurface"):
                     for n in (80,160,320):
                         for steps in (2000,4000):
                             wet(n,steps)
@@ -177,7 +177,7 @@ if phase == "fine":
 active = {}
 previous = {}
 waiting = {}
-if phase in ("remaining","wetbase","wetfine","wetwide"):
+if phase in ("remaining","wetsurface","wetbase","wetfine","wetwide"):
     # Only use slots of this job whose previous monitored runs have returned.
     for log in (archive/'logs').glob('*.jsonl'):
         for line in log.read_text().splitlines():
