@@ -144,12 +144,14 @@ class Entry:
     def freejet(self, x, rate):
         d = x.d
         # The material endpoint travels with wall slip until tension recurs.
-        theta, gap = project(x.inner, d, False)
+        # A forced late release may expose part of the cylindrical side.
+        side = self.cyl and getattr(self.a, "forced", False)
+        theta, gap = project(x.inner, d, side)
         keep = np.flatnonzero(gap[1:] <= 0)
         if len(keep):
             x.inner = x.inner[keep[-1] + 1 :]
-        angle = project(x.inner[0], d, False)[0]
-        x.inner[0, :2] = curve(angle, d, False)
+        angle = project(x.inner[0], d, side)[0]
+        x.inner[0, :2] = curve(angle, d, side)
         if len(x.inner) < 2:
             raise ArithmeticError("lost detached face")
         # Trim both sides at a nearly normal section of the outgoing sheet.
@@ -177,8 +179,8 @@ class Entry:
         for y in [x.inner, x.f]:
             y[3:-3] += (self.a.filter / 64) * np.diff(y, n=6, axis=0)
         if getattr(self.a, "guard", False):
-            bearing, depth = project(x.inner, d, False)
-            x.inner[depth < 0, :2] = curve(bearing[depth < 0], d, False)
+            bearing, depth = project(x.inner, d, side)
+            x.inner[depth < 0, :2] = curve(bearing[depth < 0], d, side)
         x.f[-1, 0] = self.width
 
     def velocity(self, f, s, w, flux):
@@ -197,7 +199,7 @@ class Entry:
         size = np.linalg.norm(f[0, :2] - f[1, :2])
         theta, gap = project(f[0], d, self.cyl)
         if state.inner is not None:
-            theta = project(state.inner[0], d, False)[0]
+            theta = project(state.inner[0], d, self.cyl and getattr(self.a, "forced", False))[0]
             gap = np.linalg.norm(state.inner[-1, :2] - f[0, :2])
             size = min(size, self.h * 0.36)
         dist = grid(theta, size, self.growth, self.h)
@@ -216,8 +218,9 @@ class Entry:
             a = state.inner
             tab = CubicSpline(arc(a), a)(bisect(arc(a)))
             if getattr(self.a, "guard", False):
-                bearing, depth = project(tab, d, False)
-                tab[depth < 0, :2] = curve(bearing[depth < 0], d, False)
+                cyl = self.cyl and getattr(self.a, "forced", False)
+                bearing, depth = project(tab, d, cyl)
+                tab[depth < 0, :2] = curve(bearing[depth < 0], d, cyl)
             cut = line(a[-1, :2], f[0, :2], max(1, round(gap / size)))
             water, traces = polygon(wall, tab[:, :2], cut, fs[:, :2], side, floor, axis)
             self.inner = traces.pop(1)
@@ -266,7 +269,7 @@ class Entry:
         da = None
         if free:
             ar, az = self.velocity(a, self.inner, w, flux)
-            ar[0], az[0] = q * np.cos(angle), q * np.sin(angle) - V
+            ar[0], az[0] = q * np.cos(alpha), q * np.sin(alpha) - V
             da = np.column_stack((ar, az, 0.5 * (ar * ar + az * az) - G * a[:, 1]))
             innerBC = CubicSpline(arc(a), -0.5 * (ar * ar + az * az) - G * a[:, 1])(bisect(arc(a)))
             cutBC = np.linspace(innerBC[-1], bc[0], len(c.ids))

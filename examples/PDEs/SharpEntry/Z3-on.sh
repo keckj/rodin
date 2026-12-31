@@ -26,6 +26,10 @@ if [[ $1 == --z3* ]]; then
       ;&
     --z3-code)
       rsync -a --exclude __pycache__ "$HOME/Documents/rodin-splash-axis/examples/PDEs/SharpEntry/" "$H:$D/code/" </dev/null || exit 1 ;;
+    --z3-format)
+      mkdir -p "$W/cluster/z3-formatted"
+      rsync -a --include '*.py' --exclude '*' "$H:$D/formatted/" "$W/cluster/z3-formatted/" </dev/null
+      exit $? ;;
     --z3-get)
       rsync -a --include 'z3-*' --exclude '*' "$H:$D/out/" "$W/astra/" </dev/null
       exit $? ;;
