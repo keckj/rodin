@@ -16,6 +16,16 @@ edge = np.arcsin(rim)
 
 
 controls.update(
+    finer=dict(pitch=0.016),
+    ultra=dict(pitch=0.014),
+    fineWide=dict(pitch=0.016, width=9.0),
+    fineStep=dict(pitch=0.016, cap=0.001),
+    fineStart=dict(pitch=0.016, start=0.0025),
+    fineCut=dict(pitch=0.016, cut=1.15, drain=0.25, jet=0.33),
+    fineSlow=dict(pitch=0.016, cap=0.001, cfl=0.29),
+    fineAlt=dict(pitch=0.018),
+    earlySeed=dict(transition=0.20, seed=0.15),
+    insideSeed=dict(interior=True, seed=0.15),
     seed=dict(seed=0.3),
     interior=dict(interior=True),
     first=dict(seed=0.0),
