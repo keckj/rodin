@@ -34,7 +34,7 @@ At frame 273 (τ=.999, measured depth .997 R), compare **horizontal** half-width
 |80°|661|−.12|.0309|2.94|
 |85°|653|−.63|.0505|4.69|
 
-At frame 266 the 70° residual is −.05 px (−.0006 R) at .933 R. At 90° the predicted large gap lies in the optical band near first-radius immersion. The deep tests at later times cannot establish its earlier absence. A cavity can appear dark near tangency because [water to air reflection becomes total beyond 48.6°](https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection). At frame 1200 the trailing cavity has median gray values 27 and 28 at columns 160 and 320 against 132 outside and 128 in the centre over rows 700–829. This demonstrates edge contrast for a large cavity. A thin, smooth gap next to a dark solid has no such calibration. The film disfavors a dark pocket the size of R. It cannot certify wet contact or a universal .003 R detection limit.
+At frame 266 the 70° residual is −.05 px (−.0006 R) at .933 R. At τ=1 the computed depth is .9960 R and the normal gaps are .00706 R at 70° and .07511 R at 90°. The equator lies just .004 R above level, inside the optical band. The deep tests at later times cannot establish its earlier absence. A cavity can appear dark near tangency because [water to air reflection becomes total beyond 48.6°](https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection). At frame 1200 the trailing cavity has median gray values 27 and 28 at columns 160 and 320 against 132 outside and 128 in the centre over rows 700–829. This demonstrates edge contrast for a large cavity. A thin, smooth gap next to a dark solid has no such calibration. The film disfavors a dark pocket the size of R. It cannot certify wet contact or a universal .003 R detection limit.
 
 ## Above the waterline
 
@@ -122,7 +122,7 @@ An asterisk marks incomplete control coverage, including the two rightmost colum
 
 ## Resolution and conservation
 
-[All forward segments](z3-runs.csv) include 55 starts, 181 continuations to 1 and 107 extensions. Of the 181, 170 reached 1. The 2 joint cut, 2 and 3 early-length-only A controls and the 2 early-transition A folded. All six early-transition R cases lost the inner face. The zero-gravity length-only R case exceeded the intrusion check. No failed continuation to 1 contributes scores.
+[All forward segments](z3-runs.csv) include 55 starts, 181 continuations to 1 and 107 extensions. Of the 181, 170 reached 1. A folded for the joint cut at 2 m/s, the length change alone at 2 and 3, and the early transition at 2. All six early-transition R cases lost the inner face. The zero-gravity length-only R case exceeded the intrusion check. No failed continuation to 1 contributes scores.
 
 The [signed controls](z3-table.csv) show maximum first-radius fifth changes of .000960 (.032), .000597 (.020), .000103 (cap), .000410 (cap and displacement), .007902 (tank), .001480 (start), .004494 (joint cut), .005582 (late trim), .013645 (transition), .000142 (projection) and .002100 (patch). Six of 50 fifth comparisons reverse direction from .040→.032 to .032→.025. All available last-change tests pass. No asymptotic order is assumed.
 
