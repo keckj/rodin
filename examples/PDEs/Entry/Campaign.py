@@ -1,0 +1,83 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""Run independent serial meridians, never sharing a physical core."""
+import csv
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+from placement import slots, bind
+
+archive = Path(os.environ["Z1"])
+binary = "build/examples/PDEs/AxisEntry"
+phase = sys.argv[1]
+cases = []
+
+
+def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
+        radial=None, growth=.1):
+    h = 1.6/(radial or n)
+    name = f"{phase}-{speed}{free}{cylinder}-{n}-{steps}-{outer}-{mode}-{radial or n}-{growth}"
+    end = .2 if phase.startswith('early') else 1
+    args = list(map(str, (n, h, outer, cylinder, growth, speed, free, mode, 1/steps, end)))
+    cases.append((name, args))
+
+
+if phase.startswith("early"):
+    for n in (320, 160, 80, 40):
+        for steps in (2000, 1000):
+            add(n, steps)
+else:
+    raise ValueError(phase)
+
+pool = slots()
+print(pool, flush=True)
+active = {}
+path = archive/'logs'/f'{phase}.jsonl'
+shutil.copy2(binary, archive/phase)
+while active or cases:
+    for node, cpu in pool:
+        if not cases or cpu in active:
+            continue
+        name, args = cases.pop(0)
+        dest = Path('runs')/name
+        dest.mkdir(exist_ok=False)
+        (dest/'args').write_text(' '.join(args))
+        with (dest/'history.csv').open('w') as out, (dest/'log').open('w') as log:
+            proc = subprocess.Popen(bind(node, cpu) + [binary, *args], stdout=out, stderr=log)
+        active[cpu] = node, dest, proc, time.monotonic()
+    time.sleep(2)
+    for cpu, (node, dest, proc, start) in list(active.items()):
+        code = proc.poll()
+        elapsed = time.monotonic() - start
+        hist = dest/'history.csv'
+        lines = hist.read_text().splitlines()
+        last = lines[-1].split(',')[0] if len(lines) > 1 else '0'
+        if code is None:
+            try:
+                root = Path('/proc')/str(proc.pid)
+                stat = (root/'stat').read_text().split()
+                pages = {}
+                for line in (root/'numa_maps').read_text().splitlines():
+                    if 'anon=' in line:
+                        for token in line.split():
+                            if token.startswith('N') and '=' in token:
+                                k, v = token.split('=')
+                                pages[k] = pages.get(k, 0) + int(v)
+                sample = dict(case=dest.name, pid=proc.pid, cpu=cpu, node=node,
+                              observed=int(stat[38]), pages=pages, elapsed=elapsed,
+                              load=(int(stat[13])+int(stat[14]))/os.sysconf('SC_CLK_TCK')/elapsed,
+                              rate=(len(lines)-1)/elapsed, t=last)
+                with path.open('a') as stream:
+                    print(json.dumps(sample), file=stream)
+            except (OSError, IndexError):
+                pass
+        else:
+            (dest/'code').write_text(str(code))
+            (dest/'seconds').write_text(str(elapsed))
+            shutil.copytree(dest, archive/dest)
+            print(dest.name, code, len(lines)-1, last, round(elapsed, 2),
+                  (dest/'log').read_text()[-300:], flush=True)
+            del active[cpu]

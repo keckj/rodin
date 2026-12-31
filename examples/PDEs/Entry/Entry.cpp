@@ -5,7 +5,7 @@
 #include <iomanip>
 #include <Eigen/SparseCholesky>
 #include <Rodin/Alert.h>
-#include "Grid.h"
+#include "Water.h"
 
 namespace Entry
 {
@@ -52,9 +52,19 @@ namespace Entry
   }
 }
 
-int main()
+int main(int argc, char** argv)
 {
   std::cout << std::setprecision(16);
+  if (argc == 11)
+  {
+    Entry::Water water(std::stoi(argv[1]), std::stod(argv[2]), std::stod(argv[3]),
+                       std::stoi(argv[4]), std::stod(argv[5]), std::stod(argv[6]),
+                       std::stoi(argv[7]), argv[8]);
+    water.run(std::stod(argv[9]), std::stod(argv[10]));
+    return 0;
+  }
+  if (argc != 1)
+    return 1;
   for (int n : { 20, 40, 80, 160, 320 })
   {
     Entry::impulse(n, false);

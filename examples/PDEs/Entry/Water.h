@@ -1,0 +1,408 @@
+/*
+ * Distributed under the Boost Software License, Version 1.0.
+ * (See accompanying file LICENSE or copy at https://www.boost.org/LICENSE_1_0.txt)
+ */
+#ifndef RODIN_ENTRY_WATER_H
+#define RODIN_ENTRY_WATER_H
+
+#include <iostream>
+#include "Projection.h"
+
+namespace Entry
+{
+  constexpr Real radius = .02223, density = 1000, gravity = 9.81;
+  constexpr Real body = .578 / (density * radius * radius * radius);
+
+  struct State
+  {
+    Pair2 u = Pair2::Zero(), kick = Pair2::Zero(), momentum = Pair2::Zero();
+    Real mass = 0, after = 0, outgoing = 0;
+    int incident[4], degree = 0;
+  };
+
+  /**
+   * @brief Translated liquid with unilateral pressure and conservative remap.
+   *
+   * ## Architecture
+   *
+   * Predict gravity, assemble face velocity and pressure mobility, constrain
+   * volume with recoil, kick through the transpose, then mix donor momenta.
+   * Check the open-system balances before accepting the next state.
+   */
+  class Water
+  {
+    Grid m_grid;
+    Projection m_projection;
+    std::vector<State> m_water;
+    std::vector<Real> m_gap;
+    Real m_g, m_inverse, m_velocity, m_depth, m_previous;
+    int m_size;
+    std::string m_mode;
+
+    Real fill(int i) const
+    {
+      return m_water[i].mass / m_grid.nodes[i].volume;
+    }
+
+    bool vent(int i) const
+    {
+      return m_mode == "vent" && i >= m_grid.equator && i < m_grid.stride;
+    }
+
+    Real weight(const Face& e) const
+    {
+      const Real a = fill(e.a), b = fill(e.b);
+      return a + b > 0 ? a / (a + b) : 0.5;
+    }
+
+    // Weighted Young inequality for the Gram matrix at this support.
+    Real bound(int i, const Face& e, Real w) const
+    {
+      const auto& s = m_water[i];
+      if (!s.mass)
+        return 0;
+      Real sum = 0;
+      for (int j = 0; j < s.degree; ++j)
+      {
+        const auto& f = m_grid.faces[s.incident[j]];
+        const Real b = f.a == i ? weight(f) : 1 - weight(f);
+        sum += b * std::abs(e.area.dot(f.area)) * f.length;
+      }
+      return w * sum / (e.length * s.mass);
+    }
+
+    static Real kinetic(const State& s)
+    {
+      return 0.5 * s.mass * s.u.squaredNorm();
+    }
+
+    public:
+      Water(int n, Real h, Real outer, bool cylinder, Real growth, Real speed,
+            bool free, const std::string& mode)
+        : m_grid(n, h, outer, cylinder, growth), m_projection(m_grid),
+          m_water(m_grid.count), m_gap(m_grid.count), m_g(gravity * radius / (speed * speed)),
+          m_inverse(free ? 1 / body : 0), m_velocity(mode == "rest" ? 0 : 1),
+          m_depth(mode == "rest" ? 1 : 0), m_previous(1), m_size(m_grid.count - m_grid.stride),
+          m_mode(mode)
+      {
+        for (int i = 0; i < m_grid.count; ++i)
+        {
+          const auto& node = m_grid.nodes[i];
+          m_water[i].mass = mode == "rest" ?
+            (i % m_grid.stride <= n ? node.volume : 0) : node.wet;
+        }
+        int j = 0;
+        for (const auto& e : m_grid.faces)
+        {
+          for (int i : { e.a, e.b })
+          {
+            auto& s = m_water[i];
+            s.incident[s.degree++] = j;
+          }
+          ++j;
+        }
+        std::cerr << "nodes " << m_grid.count << " radial " << m_grid.layers << " angle "
+                  << m_grid.angle << " h " << h << std::endl;
+      }
+
+      void run(Real step, Real end)
+      {
+        std::cout << "t,dt,V,depth,J,steep,air,removed,cutEnergy,portMass,portEnergy,"
+                     "massError,momentumError,transpose,projection,projectionError,mixing,"
+                     "mixError,energyError,gravityWork,wallWork,farWork,K,umax,pmax,"
+                     "contactAngle,residual,iterations,retries,wetVolume\n";
+        const auto& node = m_grid.nodes;
+        auto& p = m_projection.p;
+        const int count = m_grid.count;
+        Real time = 0;
+        // Limit advective face volume and total donor expenditure separately.
+        constexpr Real courant = .46, reserve = .98, minimumStep = 1.e-10;
+        while (time < end - 1.e-13)
+        {
+          Real dt = std::min(step, end - time);
+          Real V = 0, gas = 0, initialK = 0, workG = 0;
+          int retries = 0;
+          for (;;)
+          {
+            if (dt < minimumStep)
+              Alert::Exception() << "Time step exhausted at " << time << Alert::Raise;
+            initialK = workG = gas = 0;
+            if (m_mode == "air")
+            {
+              for (int i = 0; i < m_grid.equator; ++i)
+                gas += 0.5 * 1.2 / density * m_velocity * m_velocity * node[i].wall *
+                       (1 - fill(i)) * dt;
+            }
+            V = m_velocity + (m_inverse ? m_g * dt - gas * m_inverse : 0);
+            for (int i = 0; i < count; ++i)
+            {
+              auto& s = m_water[i];
+              s.outgoing = 0;
+              s.kick.setZero();
+              if (i >= m_size)
+              {
+                // Reservoir data at the outer shell in the laboratory frame.
+                const Real head = std::max(0., node[i].y - 1 + m_depth);
+                s.mass = head > 0 ? node[i].volume : 0;
+                p[i] = 0;
+              }
+              else
+              {
+                initialK += kinetic(s);
+
+                p[i] *= dt / m_previous;
+              }
+              m_gap[i] = vent(i) ? node[i].volume : node[i].volume - s.mass;
+            }
+            m_previous = dt;
+            Real cfl = 0;
+            for (auto& e : m_grid.faces)
+            {
+              if (e.a >= m_size || (!m_water[e.a].mass && !m_water[e.b].mass))
+              {
+                e.flux = e.fraction = 0;
+                e.mobility = e.b >= m_size ? 0 : e.stiffness;
+                continue;
+              }
+              const Real w = weight(e);
+              const Pair2 u = w * m_water[e.a].u + (1 - w) * m_water[e.b].u;
+              const bool port = e.b >= m_size;
+              const Real f = (port ? 0 : e.area.dot(u)) - e.area[1] * V;
+              const int donor = f > 0 ? e.a : e.b;
+              e.fraction = fill(donor);
+              e.flux = f * e.fraction;
+              m_water[donor].outgoing += std::abs(f);
+              if (port)
+              {
+                e.mobility = 0;
+                continue;
+              }
+              e.mobility = std::max(e.stiffness, bound(e.a, e, w) + bound(e.b, e, 1 - w));
+              // Use the same hydrostatic pressure difference for the force and
+              // capacity predictors. Taper twice since mobility scales as 1/fill.
+              const Real wet = std::min(fill(e.a), fill(e.b));
+              const Real head = wet * wet * m_g * dt * (node[e.a].y - node[e.b].y);
+              e.flux -= e.mobility * head;
+              m_water[e.a].kick -= w * head * e.area;
+              m_water[e.b].kick -= (1 - w) * head * e.area;
+            }
+            for (int i = 0; i < m_size; ++i)
+            {
+              auto& s = m_water[i];
+              if (s.mass)
+                cfl = std::max(cfl, dt * s.outgoing / node[i].volume);
+              s.outgoing = 0;
+            }
+            if (cfl > courant)
+            {
+              dt *= .9 * courant / cfl;
+              ++retries;
+              continue;
+            }
+            m_projection.solve(m_gap, dt, m_inverse);
+            Real ratio = 0;
+            for (auto& e : m_grid.faces)
+            {
+              if (e.a >= m_size)
+                continue;
+              e.flux += e.mobility * (p[e.a] - p[e.b]) +
+                        e.fraction * e.area[1] * m_inverse * m_projection.impulse;
+              const int donor = e.flux > 0 ? e.a : e.b;
+              m_water[donor].outgoing += std::abs(e.flux) * dt;
+            }
+            for (int i = 0; i < m_size; ++i)
+            {
+              const auto& s = m_water[i];
+              if (s.mass)
+                ratio = std::max(ratio, s.outgoing / s.mass);
+              else if (s.outgoing > 0)
+                Alert::Exception() << "Dry donor " << i << " " << s.outgoing << Alert::Raise;
+            }
+            if (ratio <= reserve)
+              break;
+            dt *= .9 * reserve / ratio;
+            ++retries;
+          }
+          for (int i = 0; i < m_size; ++i)
+          {
+            auto& s = m_water[i];
+            if (i % m_grid.stride == 0 || i % m_grid.stride == m_grid.stride - 1)
+              s.kick[0] = 0;
+            if (s.mass)
+            {
+              workG += s.u.dot(s.kick) + .5 * s.kick.squaredNorm() / s.mass;
+              s.u += s.kick / s.mass;
+            }
+            s.kick.setZero();
+          }
+          const Real J = m_projection.impulse, recoil = J * m_inverse;
+          Real steep = 0, contact = 0, peak = 0;
+          for (int i = 0; i < m_grid.stride; ++i)
+          {
+            if (i * 2 > m_grid.equator)
+              steep += p[i] * node[i].normal;
+            if (p[i] > 0)
+              contact = m_grid.angle * i;
+            peak = std::max(peak, p[i] / dt);
+          }
+          const Real wall = J * (V - recoil / 2);
+          Real far = 0, dual = 0, norm = 0, power = 0, kickK = 0;
+          for (const auto& e : m_grid.faces)
+          {
+            if (e.a >= m_size)
+              continue;
+            const Real w = weight(e);
+            auto& a = m_water[e.a];
+            auto& b = m_water[e.b];
+            if (e.b >= m_size)
+            {
+              dual -= p[e.a] * V * e.area[1];
+              continue;
+            }
+            const Pair2 load = (p[e.a] - p[e.b]) * e.area;
+            a.kick += w * load;
+            b.kick += (1 - w) * load;
+            Pair2 u = w * a.u + (1 - w) * b.u;
+            u[1] -= V;
+            dual += p[e.a] * e.area.dot(u);
+            if (e.b < m_size)
+              dual -= p[e.b] * e.area.dot(u);
+            else
+              far -= p[e.b] * (e.area.dot(u) + e.area[1] * V);
+          }
+          Real momentum = 0, deltaMass = 0, axis = 0;
+          for (int i = 0; i < count; ++i)
+          {
+            auto& s = m_water[i];
+
+            if (i < m_size)
+              momentum -= s.mass * s.u[1];
+            if (s.mass)
+            {
+              if (i % m_grid.stride == 0 || i % m_grid.stride == m_grid.stride - 1)
+                s.kick[0] = 0;
+              power += s.u.dot(s.kick);
+              norm += .5 * s.kick.squaredNorm() / s.mass;
+              if (i < m_size)
+              {
+                momentum -= s.kick[1];
+                s.u += s.kick / s.mass;
+                kickK += kinetic(s);
+              }
+              else
+              {
+                // The reservoir absorbs its assigned share at prescribed velocity.
+                axis += s.u.dot(s.kick);
+              }
+            }
+            if (i >= m_size)
+              s.u.setZero();
+            s.after = s.mass;
+            s.momentum = s.mass * s.u;
+          }
+          const Real transpose = power - J * V - dual - far;
+          const Real loss = wall + far - axis - (kickK - initialK - workG);
+          Real reservoirNorm = 0;
+          for (int i = m_size; i < count; ++i)
+          {
+            if (m_water[i].mass)
+              reservoirNorm += .5 * m_water[i].kick.squaredNorm() / m_water[i].mass;
+          }
+          const Real projected = -dual - J * recoil / 2 - norm + reservoirNorm;
+          Real port = 0, portK = 0, portP = 0;
+          for (const auto& e : m_grid.faces)
+          {
+            if (e.a >= m_size)
+              continue;
+            auto& a = m_water[e.a];
+            auto& b = m_water[e.b];
+            const Real dm = e.flux * dt;
+            const Pair2 u = dm > 0 ? a.u : b.u;
+            a.after -= dm;
+            b.after += dm;
+            a.momentum -= dm * u;
+            b.momentum += dm * u;
+            if (e.b >= m_size)
+            {
+              port -= dm;
+              portK -= .5 * dm * u.squaredNorm();
+              portP -= dm * u[1];
+            }
+          }
+          Real variance = 0, finalK = 0, umax = 0, volume = 0, cut = 0, cutK = 0;
+          for (int i = 0; i < m_size; ++i)
+          {
+            auto& s = m_water[i];
+            if (!s.after)
+              continue;
+            const Pair2 updated = s.momentum / s.after;
+            variance += .5 * (s.mass - s.outgoing) * (s.u - updated).squaredNorm();
+            for (int j = 0; j < s.degree; ++j)
+            {
+              const auto& e = m_grid.faces[s.incident[j]];
+              const Real dm = (i == e.a ? -1 : 1) * dt * e.flux;
+              if (dm > 0)
+              {
+                const Pair2& from = m_water[i == e.a ? e.b : e.a].u;
+                variance += .5 * dm * (from - updated).squaredNorm();
+              }
+            }
+          }
+          for (int i = 0; i < m_size; ++i)
+          {
+            auto& s = m_water[i];
+            const Real old = s.mass;
+            s.mass = s.after;
+            if (!s.mass)
+            {
+              s.u.setZero();
+              deltaMass -= old;
+              continue;
+            }
+            s.u = s.momentum / s.mass;
+            if (i % m_grid.stride == 0 || i % m_grid.stride == m_grid.stride - 1)
+            {
+              variance += .5 * s.mass * s.u[0] * s.u[0];
+              s.u[0] = 0;
+            }
+            if (vent(i) || (m_mode == "jet" && i < m_grid.stride &&
+                            2 * i > m_grid.equator && fill(i) < .1 && !p[i] &&
+                            s.u[1] < V))
+            {
+              cut += s.mass;
+              cutK += kinetic(s);
+              momentum += s.mass * s.u[1];
+              s.u.setZero();
+              s.mass = 0;
+            }
+            if (s.mass < 0 || fill(i) > 1 + 1.e-9 || !s.u.allFinite())
+              Alert::Exception() << "Invalid mass or velocity at " << i << Alert::Raise;
+            // Keep the solved saturation, removing only the algebraic residual.
+            if (p[i] > 0 || s.mass > node[i].volume)
+              s.mass = node[i].volume;
+            deltaMass += s.mass - old;
+            momentum += s.mass * s.u[1];
+            volume += s.mass;
+            finalK += kinetic(s);
+            umax = std::max(umax, s.u.norm());
+          }
+          const Real mixing = kickK + portK - cutK - finalK;
+          const Real residual = initialK + workG + wall + far - axis + portK - cutK -
+                                finalK - projected - variance;
+          m_velocity = V - recoil;
+          m_depth += m_velocity * dt;
+          time += dt;
+          std::cout << time << ',' << dt << ',' << m_velocity << ',' << m_depth << ','
+                    << J << ',' << steep << ',' << gas << ',' << cut << ',' << cutK << ','
+                    << port << ',' << portK << ',' << deltaMass - port + cut << ','
+                    << momentum - portP << ',' << transpose << ',' << loss << ','
+                    << loss - projected << ',' << mixing << ',' << mixing - variance << ','
+                    << residual << ',' << workG << ',' << wall << ',' << far - axis << ','
+                    << finalK << ',' << umax << ',' << peak << ',' << contact << ','
+                    << m_projection.error << ',' << m_projection.iterations << ','
+                    << retries << ',' << volume << std::endl;
+        }
+      }
+  };
+}
+#endif
