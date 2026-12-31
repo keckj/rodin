@@ -62,6 +62,10 @@ elif phase.startswith('radius') or phase.startswith('retry'):
                 params = args.copy()
                 if law != 'sphere':
                     params += ['--release' if law=='released' else '--cylinder']
+                if phase=="retryC":
+                    params += ["--guard"]
+                if phase=="radiusE":
+                    params += ["--drain",".25","--jet",".33"]
                 if phase=="retryB":
                     params += ["--patch","3"]
                 if tag == 'cut':

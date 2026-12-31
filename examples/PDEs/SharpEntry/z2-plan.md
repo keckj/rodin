@@ -37,3 +37,7 @@ The three-panel rule releases progressively shorter arcs under refinement. The a
 ## Supplemental refinement
 
 One smaller Courant step trial at coarse pitch folded a curved boundary element near the end. Include matched displacement and cap halving at .025 as well and run an additional .02 pitch to check the direction of the spatial trend. Use the original .025 comparison with its matched controls as primary. Include the .02 change in numerical uncertainty when larger. Vary only the patch length to three thicknesses at .025.
+
+## Geometric check
+
+At saved times the spline following dry-side contact removal occasionally overshoots the solid by a few millionths of a radius (up to 4.57e−6 R in the current samples). Repeat release with post-redistribution and quadratic trace points projected out of the solid when needed. Also change just the late cut limits on the common primary trajectory to distinguish early cut effects from later truncation.

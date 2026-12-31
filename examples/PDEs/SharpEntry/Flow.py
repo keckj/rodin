@@ -165,6 +165,9 @@ class Entry:
         x.f = ub(lb+grid(sb[-1]-lb,h,self.growth,self.width*self.h*2))
         for y in [x.inner,x.f]:
             y[3:-3] += (self.a.filter/64)*np.diff(y,n=6,axis=0)
+        if self.a.guard:
+            bearing, depth = project(x.inner,d,False)
+            x.inner[depth<0,:2] = curve(bearing[depth<0],d,False)
         x.f[-1,0] = self.width
 
     def velocity(self, f, s, w, flux):
@@ -200,6 +203,9 @@ class Entry:
         if state.inner is not None:
             a = state.inner
             tab = CubicSpline(arc(a), a)(bisect(arc(a)))
+            if self.a.guard:
+                bearing, depth = project(tab,d,False)
+                tab[depth<0,:2] = curve(bearing[depth<0],d,False)
             cut = line(a[-1,:2],f[0,:2],max(1, round(gap/size)))
             water,traces = polygon(wall,tab[:,:2],cut,fs[:,:2],side,floor,axis)
             self.inner = traces.pop(1)
@@ -400,7 +406,7 @@ if __name__ == '__main__':
                              end=1., cfl=.58, filter=.55, transition=.25, drain=.2,jet=.30, patch=2.).items():
         parser.add_argument('--'+arg, default=default, type=float)
     parser.add_argument('--limit', type=int, default=100000)
-    for arg in ('free', 'cylinder', 'release', 'debug'):
+    for arg in ('free', 'cylinder', 'release', 'debug', 'guard'):
         parser.add_argument('--'+arg, action='store_true')
     args = parser.parse_args()
     if os.getenv("RESUME"):
