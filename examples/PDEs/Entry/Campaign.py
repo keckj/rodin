@@ -25,10 +25,14 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
 
 
 if phase.startswith("wet"):
-    binary = "build/examples/PDEs/Wetted"
+    binary = "build/examples/PDEs/OpenEnd"
     if phase.startswith("wetcheck"):
         for n in (80,160,320):
             add(n,4000,6,1,1,mode="wetted")
+    elif phase.startswith("wetpilot"):
+        for n in (80,160,320):
+            for cylinder in (1,0):
+                add(n,4000,6,1,cylinder,mode="wetted")
     elif phase == "wetdiff":
         add(320,4000,6,1,1,mode="centred")
         add(320,4000,6,1,1,mode="wetdry")

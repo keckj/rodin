@@ -48,6 +48,9 @@ namespace Entry
 
     bool vent(int i) const
     {
+      // The cylinder ends at an open edge. The upper sphere pole is closed.
+      if ((i + 1) % m_grid.stride == 0 && m_grid.nodes[m_grid.stride - 1].y < -1)
+        return true;
       return i < m_grid.stride && ((m_mode == "vent" && i >= m_grid.equator) ||
                                   (m_mode == "release" && 2 * i >= m_grid.equator));
     }
