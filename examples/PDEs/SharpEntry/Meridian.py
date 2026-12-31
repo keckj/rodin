@@ -70,6 +70,8 @@ class Tank:
         rx, ry, zx, zy = r@dx, r@dy, z@dx, z@dy
         det = rx*zy-ry*zx
         if not det.min() > 0:
+            import sys
+            print('folded',self.x[cell[np.argmin(det.min(axis=1))]],file=sys.stderr)
             raise ValueError(f'folded mapping {det.min()}')
         metric = np.stack((ry*ry+zy*zy, -rx*ry-zx*zy, rx*rx+zx*zx), axis=2)
         metric *= (2*np.pi*r/det)[:, :, None]
