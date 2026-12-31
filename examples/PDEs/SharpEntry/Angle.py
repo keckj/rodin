@@ -66,6 +66,19 @@ class Prediction(Test):
             )
         return rate, info
 
+    def contact(self, x, side):
+        if self.a.contacts and self.count and not hasattr(self, "sampled"):
+            self.sampled = True
+            arc, gap = project(x.inner, x.d, side)
+            np.savetxt(
+                "opening.csv",
+                np.column_stack((arc, gap)),
+                delimiter=",",
+                header="arc,gap",
+                comments="",
+            )
+        return super().contact(x, side)
+
     def depart(self):
         if self.state.inner is not None:
             return super().depart()
@@ -134,7 +147,17 @@ if __name__ == "__main__":
         rule=rule,
         offset=float(offset),
         trace=bool(extra),
+        contacts=tag in ("intermediate", "diagnose"),
         end=ends[int(speed)],
     )
-    vars(a).update({"pitch": 0.016} if tag == "finer" else controls[tag])
+    if tag in ("intermediate", "diagnose"):
+        a.pitch = 0.018 if tag == "intermediate" else 0.016
+    elif tag in ("bath", "bathFine"):
+        a.width = 0.5 / Prediction.radius
+        a.tankDepth = 1 / Prediction.radius
+        a.pitch = 0.020 if tag == "bath" else 0.016
+    elif tag == "tank":
+        vars(a).update(controls["fine"], **controls["wide"])
+    else:
+        vars(a).update({"pitch": 0.016} if tag == "finer" else controls[tag])
     Prediction(a).run()

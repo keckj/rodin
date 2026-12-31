@@ -1,0 +1,162 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""Independent checks on placement, replays, fifths and decisions."""
+
+import csv
+import filecmp
+import json
+import os
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+os.environ["Z2"] = "."
+from Reduce import write
+
+
+def rows(name):
+    with open(name) as f:
+        return list(csv.DictReader(f))
+
+
+def monitor():
+    expected = {
+        "pitch": 4,
+        "steady": 33,
+        "reading": 30,
+        "entry": 35,
+        "controls": 40,
+        "layer": 45,
+        "band": 38,
+        "gap": 10,
+        "bath": 18,
+        "tank": 3,
+        "finer": 5,
+        "replay": 7,
+    }
+    groups = defaultdict(list)
+    pids = set()
+    for phase, count in expected.items():
+        found = sorted(Path("runs", phase).glob("*/code"))
+        if len(found) != count:
+            raise ValueError((phase, len(found)))
+        for code in found:
+            run = code.parent
+            m = json.loads((run / "meta.json").read_text())
+            pid = m["pid"]
+            pids.add(pid)
+            obs = np.loadtxt(run / "placement", ndmin=2)
+            assert np.all(obs[:, 1] == m["node"]) and np.all(obs[:, 2] == m["cpu"])
+            samples = obs[obs[:, 4] > 0]
+            assert len(samples)
+            with (run / "history.csv").open() as f:
+                next(f)
+                n = sum(1 for _ in f)
+            rate = n / float((run / "seconds").read_text())
+            groups[phase, m["node"]].append((samples, rate))
+    for pid in pids:
+        path = Path(f"/proc/{pid}/cwd")
+        assert not path.resolve().is_relative_to(Path.cwd())
+    for (phase, node), tasks in sorted(groups.items()):
+        s = np.vstack([v[0] for v in tasks])
+        yield {
+            "phase": phase,
+            "node": node,
+            "workers": len(tasks),
+            "cores": len(set(s[:, 2])),
+            "samples": len(s),
+            "wrong": int(sum(s[:, 2] != s[:, 3])),
+            "local": int(sum(s[:, 4])),
+            "remote": int(sum(s[:, 5])),
+            "medianCPU": np.median(s[:, 6]),
+            "medianRowsPerSec": np.median([v[1] for v in tasks]),
+        }
+
+
+def replay():
+    gates = []
+    for path in sorted(Path("runs/replay").glob("*/code")):
+        run = path.parent
+        source = {"H": "steady", "M": "entry", "T": "layer"}[run.name[0]]
+        for name in ["history.csv", "code"] + (
+            ["wall.csv", "speed.csv"] if source == "steady" else []
+        ):
+            assert filecmp.cmp(run / name, Path("runs", source, run.name, name), shallow=False)
+        if source == "layer":
+            x = np.loadtxt(run / "test.csv", delimiter=",", ndmin=2)
+            gates.append(
+                {
+                    "case": run.name,
+                    "t": x[0, 0],
+                    "angle": x[0, 1],
+                    "panels": x[0, 2],
+                    "maxPressure": x[0, 3],
+                    "minPressure": x[0, 4],
+                    "nonnegative": x[0, 5],
+                    "cut": x[0, 6],
+                    "lambdaFirst": x[0, 7],
+                    "states": len(x),
+                    "pressureBlocks": int(sum(x[:, 5] > 0)),
+                    "short": int(sum(x[:, 2] < 3)),
+                    "leastPeak": np.nanmin(x[:, 3]),
+                }
+            )
+    assert len(gates) == 5
+    write("z5-layer.csv", gates)
+    print("replay", gates)
+
+
+def scores():
+    records = rows("out/z5-runs.csv")
+    scored = rows("out/z5-table.csv")
+    measured = rows("code/z3-records.csv")
+    ref = {(r["U"], r["bin"]): float(r["L"]) for r in measured}
+    assert len(records) == 194 and len(scored) == 102
+    controls = {
+        (r["U"], r["bin"]): float(r["computed"])
+        for r in rows("code/z3-table.csv")
+        if r["law"] == "A" and r["computed"]
+    }
+    for law in ("M", "T"):
+        subset = [r for r in scored if r["law"] == law and r["bin"].isdigit()]
+        assert len(subset) == 44
+        for r in subset:
+            if not r["computed"]:
+                assert r["point"] == "missing"
+                continue
+            key = r["U"], r["bin"]
+            v, y = float(r["computed"]), ref[key]
+            assert (abs(v - y) <= max(0.08, 0.2 * y)) == (r["point"] == "pass")
+            if law == "T" and key in controls:
+                assert abs(v - controls[key]) < 1e-10
+            if law == "M":
+                vals = [float(r[f"L{o:+}"]) for o in range(-3, 4)]
+                assert min(vals) == float(r["minimum"]) and max(vals) == float(r["maximum"])
+        print(
+            law,
+            [(p, sum(r["point"] == p for r in subset)) for p in ["pass", "low", "high", "missing"]],
+        )
+    for r in records:
+        if r["tag"] != "base":
+            continue
+        path = Path("runs", "layer" if r["law"] == "T" else "entry", r["case"], "history.csv")
+        with path.open() as f:
+            names = next(f).strip().split(",")
+            t, j = np.loadtxt(f, delimiter=",", usecols=[names.index("t"), names.index("J")]).T
+        # Integrate step forces by overlap rather than differencing at the fifth endpoints.
+        for k in range(1, int(r["bins"]) + 1):
+            dt = np.maximum(0, np.minimum(k / 5, t[1:]) - np.maximum((k - 1) / 5, t[:-1]))
+            impulse = dt @ (np.diff(j) / np.diff(t)) + (j[0] if k == 1 else 0)
+            assert abs(10 * impulse / np.pi - float(r[str(k)])) < 1e-9
+    print("all base impulse windows agree")
+
+
+if __name__ == "__main__":
+    replay()
+    scores()
+    placement = list(monitor())
+    write("z5-placement.csv", placement)
+    print(
+        "samples,wrong,local,remote",
+        *[sum(r[k] for r in placement) for k in ("samples", "wrong", "local", "remote")],
+    )

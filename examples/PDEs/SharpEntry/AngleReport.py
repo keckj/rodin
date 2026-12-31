@@ -130,6 +130,9 @@ def reduce(run):
             postMin=min(x["pmin"][i:]),
             lastWet=max(x["angle"][i:]),
         )
+    if (run / "opening.csv").exists():
+        gap = history(run / "opening.csv")["gap"]
+        row.update(firstGapMin=min(gap[1:-1]), firstGapMax=max(gap[1:-1]), firstGapTip=gap[-1])
     if law == "T":
         row.update(
             minLambda=np.nanmin(x["minLambda"]),
@@ -248,7 +251,14 @@ def table():
                 row["dfiner"] = finer - y
                 if get(tag="fine") is not None:
                     row["lastFine"] = finer - get(tag="fine")
+            if get(tag="tank") is not None and get(tag="fine") is not None:
+                row["tankFine"] = get(tag="tank") - get(tag="fine")
             if law == "M":
+                row.update(
+                    bath=get(tag="bath"),
+                    bathFine=get(tag="bathFine"),
+                    intermediate=get(tag="intermediate"),
+                )
                 vals = {f"L{j:+}": get(j) for j in range(-3, 4)}
                 valid = [v for v in vals.values() if v is not None]
                 row.update(

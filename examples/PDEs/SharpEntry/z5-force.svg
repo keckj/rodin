@@ -1,0 +1,5006 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1008pt" height="612pt" viewBox="0 0 1008 612" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <title>Measured and computed water entry force</title>
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:title>Measured and computed water entry force</dc:title>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.8, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 612
+L 1008 612
+L 1008 0
+L 0 0
+L 0 612
+z
+" style="fill: none"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 63.504 294.015206
+L 330.741209 294.015206
+L 330.741209 140.148
+L 63.504 140.148
+L 63.504 294.015206
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="mbb0829a92d" d="M 0 0
+L 0 3
+" style="stroke: #4b637d; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#mbb0829a92d" x="63.504" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(55.400094 308.600206) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-30" d="M 1952 -96
+Q 1526 -96 1185 102
+Q 845 301 646 641
+Q 448 982 448 1408
+L 448 3200
+Q 448 3626 646 3966
+Q 845 4307 1185 4505
+Q 1526 4704 1952 4704
+Q 2378 4704 2718 4505
+Q 3059 4307 3257 3966
+Q 3456 3626 3456 3200
+L 3456 1408
+Q 3456 982 3257 641
+Q 3059 301 2718 102
+Q 2378 -96 1952 -96
+z
+M 1952 358
+Q 2237 358 2470 497
+Q 2704 637 2841 870
+Q 2979 1104 2979 1386
+L 2979 3222
+Q 2979 3507 2841 3740
+Q 2704 3974 2470 4113
+Q 2237 4253 1952 4253
+Q 1667 4253 1433 4113
+Q 1200 3974 1062 3740
+Q 925 3507 925 3222
+L 925 1386
+Q 925 1104 1062 870
+Q 1200 637 1433 497
+Q 1667 358 1952 358
+z
+" transform="scale(0.015625)"/>
+        <path id="Manrope-Regular-2e" d="M 538 0
+L 538 547
+L 1085 547
+L 1085 0
+L 538 0
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="112.092584" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <!-- 0.4 -->
+      <g style="fill: #4b637d" transform="translate(104.101255 308.600206) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-34" d="M 2477 0
+L 2477 893
+L 320 893
+L 320 1341
+L 1862 4608
+L 2390 4608
+L 848 1341
+L 2477 1341
+L 2477 2685
+L 2950 2685
+L 2950 1341
+L 3453 1341
+L 3453 893
+L 2950 893
+L 2950 0
+L 2477 0
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-34" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="160.681167" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <!-- 0.8 -->
+      <g style="fill: #4b637d" transform="translate(152.739683 308.600206) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-38" d="M 1853 -96
+Q 1421 -96 1089 77
+Q 758 250 571 562
+Q 384 874 384 1293
+Q 384 1722 592 2056
+Q 800 2390 1226 2563
+L 1219 2378
+Q 864 2509 678 2806
+Q 493 3104 493 3466
+Q 493 3850 669 4126
+Q 845 4403 1150 4553
+Q 1456 4704 1853 4704
+Q 2250 4704 2557 4553
+Q 2864 4403 3040 4126
+Q 3216 3850 3216 3466
+Q 3216 3104 3038 2809
+Q 2861 2515 2496 2378
+L 2480 2563
+Q 2906 2394 3118 2058
+Q 3331 1722 3331 1293
+Q 3331 874 3142 562
+Q 2954 250 2621 77
+Q 2288 -96 1853 -96
+z
+M 1853 355
+Q 2288 355 2560 596
+Q 2832 838 2832 1293
+Q 2832 1754 2563 1992
+Q 2294 2230 1853 2230
+Q 1411 2230 1145 1992
+Q 880 1754 880 1293
+Q 880 838 1149 596
+Q 1418 355 1853 355
+z
+M 1853 2685
+Q 2237 2685 2477 2881
+Q 2717 3078 2717 3466
+Q 2717 3853 2477 4046
+Q 2237 4240 1853 4240
+Q 1469 4240 1230 4046
+Q 992 3853 992 3466
+Q 992 3078 1230 2881
+Q 1469 2685 1853 2685
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="209.269751" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(202.595844 308.600206) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-31" d="M 1251 0
+L 1251 4083
+L 384 3562
+L 384 4090
+L 1251 4608
+L 1728 4608
+L 1728 0
+L 1251 0
+z
+" transform="scale(0.015625)"/>
+        <path id="Manrope-Regular-32" d="M 320 3
+L 323 432
+L 2406 2314
+Q 2675 2557 2763 2776
+Q 2851 2995 2851 3235
+Q 2851 3520 2716 3750
+Q 2582 3981 2355 4117
+Q 2128 4253 1846 4253
+Q 1552 4253 1321 4112
+Q 1091 3971 958 3740
+Q 826 3510 829 3238
+L 349 3238
+Q 349 3658 547 3990
+Q 746 4323 1085 4513
+Q 1424 4704 1853 4704
+Q 2272 4704 2606 4507
+Q 2941 4310 3134 3976
+Q 3328 3642 3328 3232
+Q 3328 2944 3259 2725
+Q 3190 2506 3044 2318
+Q 2899 2131 2675 1933
+L 826 262
+L 752 454
+L 3328 454
+L 3328 3
+L 320 3
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="257.858334" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <!-- 1.6 -->
+      <g style="fill: #4b637d" transform="translate(250.90685 308.600206) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-36" d="M 2006 -96
+Q 1574 -96 1220 113
+Q 867 323 657 683
+Q 448 1043 448 1494
+L 448 3091
+Q 448 3555 656 3918
+Q 864 4282 1224 4491
+Q 1584 4701 2042 4701
+Q 2435 4701 2772 4528
+Q 3110 4355 3325 4045
+L 2963 3747
+Q 2816 3978 2573 4115
+Q 2330 4253 2042 4253
+Q 1718 4253 1465 4096
+Q 1213 3939 1069 3684
+Q 925 3430 925 3133
+L 925 2128
+L 806 2262
+Q 1008 2579 1336 2774
+Q 1664 2970 2051 2970
+Q 2480 2970 2822 2766
+Q 3165 2563 3366 2217
+Q 3568 1872 3568 1443
+Q 3568 1018 3355 669
+Q 3142 320 2788 112
+Q 2435 -96 2006 -96
+z
+M 2006 362
+Q 2307 362 2555 506
+Q 2803 650 2948 896
+Q 3094 1142 3094 1443
+Q 3094 1744 2948 1992
+Q 2803 2240 2556 2385
+Q 2310 2531 2010 2531
+Q 1709 2531 1462 2385
+Q 1216 2240 1070 1992
+Q 925 1744 925 1443
+Q 925 1146 1069 899
+Q 1213 653 1459 507
+Q 1706 362 2006 362
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="306.446918" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <!-- 2.0 -->
+      <g style="fill: #4b637d" transform="translate(298.563011 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_7">
+      <path d="M 63.504 294.015206
+L 330.741209 294.015206
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <defs>
+       <path id="m8e9c5844cd" d="M 0 0
+L -3 0
+" style="stroke: #4b637d; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(40.796188 298.057706) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_9">
+      <path d="M 63.504 257.380157
+L 330.741209 257.380157
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="257.380157" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <!-- 0.3 -->
+      <g style="fill: #4b637d" transform="translate(41.423531 261.422657) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-33" d="M 1686 -93
+Q 1344 -93 1056 28
+Q 768 150 560 376
+Q 352 602 256 915
+L 704 1050
+Q 819 707 1083 531
+Q 1347 355 1680 362
+Q 1987 368 2209 499
+Q 2432 630 2550 864
+Q 2669 1098 2669 1405
+Q 2669 1875 2395 2161
+Q 2122 2448 1674 2448
+Q 1549 2448 1411 2414
+Q 1274 2381 1155 2320
+L 918 2694
+L 2710 4349
+L 2787 4157
+L 438 4157
+L 438 4608
+L 3101 4608
+L 3101 4150
+L 1539 2659
+L 1533 2845
+Q 2013 2906 2377 2736
+Q 2742 2566 2948 2219
+Q 3155 1872 3155 1405
+Q 3155 963 2964 625
+Q 2774 288 2441 97
+Q 2109 -93 1686 -93
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-33" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_11">
+      <path d="M 63.504 220.745108
+L 330.741209 220.745108
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="220.745108" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <!-- 0.6 -->
+      <g style="fill: #4b637d" transform="translate(40.681031 224.787608) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_13">
+      <path d="M 63.504 184.110059
+L 330.741209 184.110059
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="184.110059" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <!-- 0.9 -->
+      <g style="fill: #4b637d" transform="translate(40.681031 188.152559) scale(0.11 -0.11)">
+       <defs>
+        <path id="Manrope-Regular-39" d="M 1965 4701
+Q 2400 4701 2753 4491
+Q 3107 4282 3315 3922
+Q 3523 3562 3523 3114
+L 3523 1514
+Q 3523 1053 3315 688
+Q 3107 323 2747 113
+Q 2387 -96 1930 -96
+Q 1536 -96 1201 78
+Q 867 253 650 560
+L 1008 858
+Q 1155 630 1400 492
+Q 1645 355 1930 355
+Q 2256 355 2507 510
+Q 2758 666 2904 920
+Q 3050 1174 3050 1472
+L 3050 2477
+L 3165 2342
+Q 2966 2026 2638 1830
+Q 2310 1635 1920 1635
+Q 1494 1635 1150 1840
+Q 806 2045 606 2390
+Q 406 2736 406 3162
+Q 406 3587 617 3937
+Q 829 4288 1184 4494
+Q 1539 4701 1965 4701
+z
+M 1965 4246
+Q 1664 4246 1417 4100
+Q 1171 3955 1025 3708
+Q 880 3462 880 3162
+Q 880 2861 1024 2614
+Q 1168 2368 1414 2222
+Q 1661 2077 1962 2077
+Q 2262 2077 2510 2222
+Q 2758 2368 2904 2614
+Q 3050 2861 3050 3162
+Q 3050 3459 2904 3705
+Q 2758 3952 2512 4099
+Q 2266 4246 1965 4246
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-39" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_15">
+      <path d="M 63.504 147.47501
+L 330.741209 147.47501
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="147.47501" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(43.656188 151.51751) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_12">
+     <!-- Force coefficient $L$ -->
+     <g style="fill: #303b49" transform="translate(33.801031 269.401603) rotate(-90) scale(0.12 -0.12)">
+      <defs>
+       <path id="Manrope-Regular-46" d="M 448 0
+L 448 4608
+L 3094 4608
+L 3094 4138
+L 918 4138
+L 918 2538
+L 2710 2538
+L 2710 2070
+L 918 2070
+L 918 0
+L 448 0
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-6f" d="M 1891 -96
+Q 1376 -96 1011 137
+Q 646 371 451 784
+Q 256 1197 256 1731
+Q 256 2275 454 2684
+Q 653 3094 1019 3323
+Q 1386 3552 1891 3552
+Q 2410 3552 2776 3320
+Q 3142 3088 3336 2677
+Q 3530 2266 3530 1731
+Q 3530 1187 3334 776
+Q 3139 365 2771 134
+Q 2403 -96 1891 -96
+z
+M 1891 355
+Q 2467 355 2748 737
+Q 3030 1120 3030 1731
+Q 3030 2358 2747 2729
+Q 2464 3101 1891 3101
+Q 1504 3101 1253 2926
+Q 1002 2752 878 2443
+Q 755 2134 755 1731
+Q 755 1107 1043 731
+Q 1331 355 1891 355
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-72" d="M 448 0
+L 448 3456
+L 870 3456
+L 870 2624
+L 787 2733
+Q 845 2886 937 3016
+Q 1030 3146 1139 3229
+Q 1274 3347 1453 3409
+Q 1632 3472 1814 3483
+Q 1997 3494 2147 3456
+L 2147 3014
+Q 1958 3062 1734 3036
+Q 1510 3011 1322 2858
+Q 1149 2723 1062 2536
+Q 976 2349 947 2139
+Q 918 1930 918 1725
+L 918 0
+L 448 0
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-63" d="M 1882 -96
+Q 1360 -96 998 137
+Q 637 371 449 782
+Q 262 1194 256 1728
+Q 262 2272 454 2683
+Q 646 3094 1008 3323
+Q 1370 3552 1885 3552
+Q 2410 3552 2798 3296
+Q 3187 3040 3331 2595
+L 2870 2448
+Q 2749 2758 2485 2929
+Q 2221 3101 1882 3101
+Q 1501 3101 1251 2926
+Q 1002 2752 880 2441
+Q 758 2131 755 1728
+Q 762 1107 1043 731
+Q 1325 355 1882 355
+Q 2234 355 2482 516
+Q 2730 678 2858 989
+L 3331 848
+Q 3139 387 2768 145
+Q 2397 -96 1882 -96
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-65" d="M 1910 -96
+Q 1405 -96 1035 128
+Q 666 352 461 758
+Q 256 1165 256 1712
+Q 256 2278 457 2691
+Q 659 3104 1025 3328
+Q 1392 3552 1891 3552
+Q 2403 3552 2764 3317
+Q 3126 3082 3312 2643
+Q 3498 2205 3482 1597
+L 3002 1597
+L 3002 1763
+Q 2989 2435 2712 2777
+Q 2435 3120 1904 3120
+Q 1347 3120 1051 2758
+Q 755 2397 755 1728
+Q 755 1075 1051 715
+Q 1347 355 1891 355
+Q 2262 355 2539 526
+Q 2816 698 2976 1021
+L 3414 851
+Q 3210 400 2811 152
+Q 2413 -96 1910 -96
+z
+M 589 1597
+L 589 1990
+L 3229 1990
+L 3229 1597
+L 589 1597
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-20" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-66" d="M 790 0
+L 790 3712
+Q 790 3846 804 3977
+Q 819 4109 864 4229
+Q 909 4349 1005 4451
+Q 1110 4566 1235 4619
+Q 1360 4672 1496 4688
+Q 1632 4704 1763 4704
+L 2205 4704
+L 2205 4307
+L 1795 4307
+Q 1526 4307 1393 4176
+Q 1261 4045 1261 3763
+L 1261 0
+L 790 0
+z
+M 192 3053
+L 192 3456
+L 2205 3456
+L 2205 3053
+L 192 3053
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-69" d="M 512 4112
+L 512 4640
+L 982 4640
+L 982 4112
+L 512 4112
+z
+M 512 0
+L 512 3456
+L 982 3456
+L 982 0
+L 512 0
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-6e" d="M 2944 0
+L 2944 1763
+Q 2944 2051 2889 2292
+Q 2835 2534 2715 2715
+Q 2595 2896 2404 2995
+Q 2214 3094 1942 3094
+Q 1693 3094 1502 3008
+Q 1312 2922 1182 2760
+Q 1053 2598 985 2368
+Q 918 2138 918 1843
+L 586 1917
+Q 586 2448 771 2809
+Q 957 3171 1283 3356
+Q 1610 3542 2032 3542
+Q 2342 3542 2574 3446
+Q 2806 3350 2968 3187
+Q 3130 3024 3229 2814
+Q 3328 2605 3373 2369
+Q 3418 2134 3418 1901
+L 3418 0
+L 2944 0
+z
+M 445 0
+L 445 3456
+L 870 3456
+L 870 2605
+L 918 2605
+L 918 0
+L 445 0
+z
+" transform="scale(0.015625)"/>
+       <path id="Manrope-Regular-74" d="M 2330 0
+Q 2038 -61 1755 -48
+Q 1472 -35 1249 73
+Q 1027 182 912 413
+Q 819 605 811 801
+Q 803 998 803 1251
+L 803 4416
+L 1270 4416
+L 1270 1270
+Q 1270 1053 1275 907
+Q 1280 762 1341 650
+Q 1456 435 1707 393
+Q 1958 352 2330 413
+L 2330 0
+z
+M 64 3053
+L 64 3456
+L 2330 3456
+L 2330 3053
+L 64 3053
+z
+" transform="scale(0.015625)"/>
+       <path id="Cmmi10-4c" d="M 300 0
+Q 238 0 238 84
+Q 241 100 250 139
+Q 259 178 276 201
+Q 294 225 319 225
+Q 709 225 863 269
+Q 947 297 984 441
+L 1863 3956
+Q 1875 4019 1875 4044
+Q 1875 4113 1797 4122
+Q 1678 4147 1338 4147
+Q 1275 4147 1275 4231
+Q 1297 4313 1309 4342
+Q 1322 4372 1381 4372
+L 3272 4372
+Q 3328 4372 3328 4288
+Q 3319 4222 3306 4184
+Q 3294 4147 3244 4147
+Q 2772 4147 2613 4116
+Q 2456 4088 2419 3928
+L 1544 416
+Q 1516 338 1516 275
+Q 1516 225 1734 225
+L 2328 225
+Q 2831 225 3143 425
+Q 3456 625 3606 876
+Q 3756 1128 3857 1398
+Q 3959 1669 4006 1678
+L 4063 1678
+Q 4128 1678 4128 1594
+L 3559 44
+Q 3550 0 3500 0
+L 300 0
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#Manrope-Regular-46" transform="translate(0 0.5)"/>
+      <use xlink:href="#Manrope-Regular-6f" transform="translate(50.350006 0.5)"/>
+      <use xlink:href="#Manrope-Regular-72" transform="translate(109.500015 0.5)"/>
+      <use xlink:href="#Manrope-Regular-63" transform="translate(145.550018 0.5)"/>
+      <use xlink:href="#Manrope-Regular-65" transform="translate(200.900024 0.5)"/>
+      <use xlink:href="#Manrope-Regular-20" transform="translate(259.350037 0.5)"/>
+      <use xlink:href="#Manrope-Regular-63" transform="translate(279.350037 0.5)"/>
+      <use xlink:href="#Manrope-Regular-6f" transform="translate(334.700043 0.5)"/>
+      <use xlink:href="#Manrope-Regular-65" transform="translate(393.850052 0.5)"/>
+      <use xlink:href="#Manrope-Regular-66" transform="translate(452.300064 0.5)"/>
+      <use xlink:href="#Manrope-Regular-66" transform="translate(487.750061 0.5)"/>
+      <use xlink:href="#Manrope-Regular-69" transform="translate(523.200058 0.5)"/>
+      <use xlink:href="#Manrope-Regular-63" transform="translate(546.550064 0.5)"/>
+      <use xlink:href="#Manrope-Regular-69" transform="translate(601.90007 0.5)"/>
+      <use xlink:href="#Manrope-Regular-65" transform="translate(625.250076 0.5)"/>
+      <use xlink:href="#Manrope-Regular-6e" transform="translate(683.700089 0.5)"/>
+      <use xlink:href="#Manrope-Regular-74" transform="translate(743.100098 0.5)"/>
+      <use xlink:href="#Manrope-Regular-20" transform="translate(783.150101 0.5)"/>
+      <use xlink:href="#Cmmi10-4c" transform="translate(803.150101 0.5)"/>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 64.111357 193.808036
+L 87.190934 193.808036
+L 87.190934 143.704451
+L 64.111357 143.704451
+z
+" clip-path="url(#pb85b4ba0f8)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 88.405649 207.568174
+L 111.485226 207.568174
+L 111.485226 164.344657
+L 88.405649 164.344657
+z
+" clip-path="url(#pb85b4ba0f8)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 112.699941 236.331223
+L 135.779518 236.331223
+L 135.779518 207.489231
+L 112.699941 207.489231
+z
+" clip-path="url(#pb85b4ba0f8)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 136.994233 258.284798
+L 160.07381 258.284798
+L 160.07381 238.746105
+L 136.994233 238.746105
+z
+" clip-path="url(#pb85b4ba0f8)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 161.288524 266.745837
+L 184.368101 266.745837
+L 184.368101 247.207144
+L 161.288524 247.207144
+z
+" clip-path="url(#pb85b4ba0f8)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 185.582816 267.835506
+L 208.662393 267.835506
+L 208.662393 248.296813
+L 185.582816 248.296813
+z
+" clip-path="url(#pb85b4ba0f8)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="LineCollection_1">
+    <path d="M 75.651146 178.365017
+L 75.651146 178.365017
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 99.945438 197.896409
+L 99.945438 197.896409
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 124.239729 236.717067
+L 124.239729 236.237366
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 148.534021 256.533744
+L 148.534021 251.579135
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 172.828313 260.516385
+L 172.828313 252.678277
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 197.122605 259.249202
+L 197.122605 251.066348
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 63.504 294.015206
+L 63.504 140.148
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 63.504 294.015206
+L 330.741209 294.015206
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_17">
+    <path d="M 75.651146 168.756244
+L 99.945438 185.956416
+L 124.239729 221.910227
+L 148.534021 248.515452
+L 172.828313 256.97649
+L 197.122605 258.066159
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #162f47; stroke-width: 1.6; stroke-linecap: square"/>
+    <defs>
+     <path id="m0ae7a9a42a" d="M 0 2.5
+C 0.663008 2.5 1.29895 2.236584 1.767767 1.767767
+C 2.236584 1.29895 2.5 0.663008 2.5 0
+C 2.5 -0.663008 2.236584 -1.29895 1.767767 -1.767767
+C 1.29895 -2.236584 0.663008 -2.5 0 -2.5
+C -0.663008 -2.5 -1.29895 -2.236584 -1.767767 -1.767767
+C -2.236584 -1.29895 -2.5 -0.663008 -2.5 0
+C -2.5 0.663008 -2.236584 1.29895 -1.767767 1.767767
+C -1.29895 2.236584 -0.663008 2.5 0 2.5
+z
+" style="stroke: #162f47"/>
+    </defs>
+    <g clip-path="url(#pb85b4ba0f8)">
+     <use xlink:href="#m0ae7a9a42a" x="75.651146" y="168.756244" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="99.945438" y="185.956416" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="124.239729" y="221.910227" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="148.534021" y="248.515452" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="172.828313" y="256.97649" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="197.122605" y="258.066159" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_13">
+    <!-- 5/6 within tolerance -->
+    <g style="fill: #4b637d" transform="translate(238.077147 131.685304) scale(0.1 -0.1)">
+     <defs>
+      <path id="Manrope-Regular-35" d="M 1808 -96
+Q 1450 -96 1146 51
+Q 842 198 627 457
+Q 413 717 320 1053
+L 771 1174
+Q 832 925 992 744
+Q 1152 563 1368 464
+Q 1584 365 1821 365
+Q 2128 365 2373 513
+Q 2618 662 2762 908
+Q 2906 1155 2906 1450
+Q 2906 1754 2755 1998
+Q 2605 2243 2358 2387
+Q 2112 2531 1821 2531
+Q 1494 2531 1257 2388
+Q 1021 2246 880 2032
+L 451 2211
+L 592 4608
+L 3053 4608
+L 3053 4157
+L 800 4157
+L 1034 4378
+L 909 2333
+L 790 2490
+Q 989 2717 1270 2845
+Q 1552 2973 1862 2973
+Q 2288 2973 2630 2769
+Q 2973 2566 3174 2220
+Q 3376 1875 3376 1450
+Q 3376 1027 3161 676
+Q 2947 326 2592 115
+Q 2237 -96 1808 -96
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-2f" d="M 1613 4608
+L 2096 4608
+L 867 0
+L 384 0
+L 1613 4608
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-77" d="M 1184 0
+L 128 3459
+L 598 3456
+L 1418 771
+L 2240 3456
+L 2669 3456
+L 3491 771
+L 4317 3456
+L 4784 3456
+L 3728 0
+L 3318 0
+L 2454 2752
+L 1594 0
+L 1184 0
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-68" d="M 2944 0
+L 2944 1763
+Q 2944 2051 2889 2292
+Q 2835 2534 2715 2715
+Q 2595 2896 2404 2995
+Q 2214 3094 1942 3094
+Q 1693 3094 1502 3008
+Q 1312 2922 1182 2760
+Q 1053 2598 985 2368
+Q 918 2138 918 1843
+L 586 1917
+Q 586 2448 771 2809
+Q 957 3171 1283 3356
+Q 1610 3542 2032 3542
+Q 2342 3542 2574 3446
+Q 2806 3350 2968 3187
+Q 3130 3024 3229 2814
+Q 3328 2605 3373 2369
+Q 3418 2134 3418 1901
+L 3418 0
+L 2944 0
+z
+M 445 0
+L 445 4608
+L 870 4608
+L 870 2006
+L 918 2006
+L 918 0
+L 445 0
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-6c" d="M 512 0
+L 512 4704
+L 982 4704
+L 982 0
+L 512 0
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-61" d="M 1437 -96
+Q 1046 -96 782 45
+Q 518 186 387 419
+Q 256 653 256 928
+Q 256 1210 369 1410
+Q 483 1610 680 1738
+Q 877 1866 1136 1933
+Q 1398 1997 1716 2046
+Q 2035 2096 2340 2133
+Q 2646 2170 2877 2205
+L 2710 2102
+Q 2720 2614 2512 2860
+Q 2304 3107 1789 3107
+Q 1434 3107 1189 2947
+Q 944 2787 845 2442
+L 387 2576
+Q 506 3040 864 3296
+Q 1222 3552 1795 3552
+Q 2269 3552 2600 3374
+Q 2931 3197 3069 2861
+Q 3133 2710 3152 2524
+Q 3171 2339 3171 2147
+L 3171 0
+L 2752 0
+L 2752 867
+L 2874 816
+Q 2698 371 2326 137
+Q 1955 -96 1437 -96
+z
+M 1491 310
+Q 1821 310 2067 428
+Q 2314 547 2464 753
+Q 2614 960 2659 1219
+Q 2698 1386 2701 1586
+Q 2704 1786 2704 1885
+L 2883 1792
+Q 2643 1760 2363 1728
+Q 2083 1696 1812 1654
+Q 1542 1613 1325 1555
+Q 1178 1514 1040 1438
+Q 902 1363 814 1238
+Q 726 1114 726 928
+Q 726 778 801 637
+Q 877 496 1045 403
+Q 1213 310 1491 310
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Regular-35"/>
+     <use xlink:href="#Manrope-Regular-2f" transform="translate(57.75 0)"/>
+     <use xlink:href="#Manrope-Regular-36" transform="translate(96.5 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(158.550003 0)"/>
+     <use xlink:href="#Manrope-Regular-77" transform="translate(178.550003 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(255.300018 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(278.650024 0)"/>
+     <use xlink:href="#Manrope-Regular-68" transform="translate(318.700027 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(378.100037 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(401.450043 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(460.850052 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(480.850052 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(520.900055 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(580.050064 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(603.40007 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(661.850082 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(697.900085 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(753.450089 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(812.850098 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(868.200104 0)"/>
+    </g>
+   </g>
+   <g id="text_14">
+    <!-- 2 m/s -->
+    <g style="fill: #162f47" transform="translate(63.504 129.148) scale(0.15 -0.15)">
+     <defs>
+      <path id="Manrope-Bold-32" d="M 320 6
+L 320 678
+L 2291 2435
+Q 2522 2640 2611 2822
+Q 2701 3005 2701 3174
+Q 2701 3405 2601 3585
+Q 2502 3766 2328 3872
+Q 2154 3978 1926 3978
+Q 1686 3978 1502 3867
+Q 1318 3757 1216 3574
+Q 1114 3392 1120 3181
+L 326 3181
+Q 326 3642 532 3984
+Q 739 4326 1102 4515
+Q 1466 4704 1942 4704
+Q 2384 4704 2736 4507
+Q 3088 4310 3289 3963
+Q 3491 3616 3491 3165
+Q 3491 2835 3401 2611
+Q 3312 2387 3134 2198
+Q 2957 2010 2694 1779
+L 1296 541
+L 1226 733
+L 3491 733
+L 3491 6
+L 320 6
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-20" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-6d" d="M 4598 0
+L 4598 2099
+Q 4598 2454 4422 2654
+Q 4246 2854 3946 2854
+Q 3760 2854 3613 2769
+Q 3466 2685 3379 2520
+Q 3293 2355 3293 2128
+L 2950 2330
+Q 2947 2688 3112 2961
+Q 3277 3235 3558 3388
+Q 3840 3542 4186 3542
+Q 4758 3542 5064 3198
+Q 5370 2854 5370 2294
+L 5370 0
+L 4598 0
+z
+M 442 0
+L 442 3456
+L 1123 3456
+L 1123 2384
+L 1219 2384
+L 1219 0
+L 442 0
+z
+M 2525 0
+L 2525 2090
+Q 2525 2451 2349 2652
+Q 2173 2854 1869 2854
+Q 1574 2854 1396 2652
+Q 1219 2451 1219 2128
+L 874 2358
+Q 874 2694 1040 2963
+Q 1206 3232 1489 3387
+Q 1773 3542 2125 3542
+Q 2512 3542 2773 3377
+Q 3034 3213 3163 2929
+Q 3293 2646 3293 2291
+L 3293 0
+L 2525 0
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-2f" d="M 1613 4608
+L 2387 4608
+L 1158 0
+L 384 0
+L 1613 4608
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-73" d="M 1782 -96
+Q 1142 -96 742 192
+Q 342 480 256 1002
+L 1043 1123
+Q 1104 867 1312 720
+Q 1520 573 1837 573
+Q 2115 573 2267 683
+Q 2419 794 2419 986
+Q 2419 1104 2363 1176
+Q 2307 1248 2118 1315
+Q 1930 1382 1539 1485
+Q 1104 1600 848 1733
+Q 592 1866 480 2048
+Q 368 2230 368 2490
+Q 368 2813 537 3053
+Q 707 3293 1011 3422
+Q 1315 3552 1728 3552
+Q 2131 3552 2443 3427
+Q 2755 3302 2947 3072
+Q 3139 2842 3184 2531
+L 2397 2390
+Q 2368 2611 2197 2739
+Q 2026 2867 1741 2883
+Q 1469 2899 1302 2801
+Q 1136 2704 1136 2528
+Q 1136 2429 1203 2358
+Q 1270 2288 1473 2217
+Q 1677 2147 2080 2045
+Q 2493 1939 2741 1803
+Q 2989 1667 3099 1478
+Q 3210 1290 3210 1021
+Q 3210 499 2830 201
+Q 2451 -96 1782 -96
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Bold-32"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(59.550003 0)"/>
+     <use xlink:href="#Manrope-Bold-6d" transform="translate(79.550003 0)"/>
+     <use xlink:href="#Manrope-Bold-2f" transform="translate(169.450012 0)"/>
+     <use xlink:href="#Manrope-Bold-73" transform="translate(212.750015 0)"/>
+    </g>
+   </g>
+   <g id="line2d_18">
+    <path d="M 75.651146 178.365017
+L 99.945438 197.896409
+L 124.239729 236.733315
+L 148.534021 257.840152
+L 172.828313 265.902619
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <defs>
+     <path id="m100f5ca284" d="M 0 -3
+L -3 3
+L 3 3
+z
+" style="stroke: #d63506; stroke-linejoin: miter"/>
+    </defs>
+    <g clip-path="url(#pb85b4ba0f8)">
+     <use xlink:href="#m100f5ca284" x="75.651146" y="178.365017" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="99.945438" y="197.896409" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="124.239729" y="236.733315" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="148.534021" y="257.840152" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="172.828313" y="265.902619" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_19">
+    <path d="M 75.651146 178.365017
+L 99.945438 197.896409
+L 124.239729 236.604581
+L 148.534021 254.549903
+L 172.828313 256.785097
+L 197.122605 255.221218
+" clip-path="url(#pb85b4ba0f8)" style="fill: none; stroke: #4771e9; stroke-width: 1.8; stroke-linecap: square"/>
+    <defs>
+     <path id="m1edeb401f8" d="M -2.5 2.5
+L 2.5 2.5
+L 2.5 -2.5
+L -2.5 -2.5
+z
+" style="stroke: #4771e9; stroke-linejoin: miter"/>
+    </defs>
+    <g clip-path="url(#pb85b4ba0f8)">
+     <use xlink:href="#m1edeb401f8" x="75.651146" y="178.365017" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="99.945438" y="197.896409" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="124.239729" y="236.604581" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="148.534021" y="254.549903" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="172.828313" y="256.785097" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="197.122605" y="255.221218" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_11">
+    <path d="M 389.533395 294.015206
+L 656.770605 294.015206
+L 656.770605 140.148
+L 389.533395 140.148
+L 389.533395 294.015206
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_7">
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="389.533395" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_15">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(381.429489 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_21">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="438.121979" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_16">
+      <!-- 0.4 -->
+      <g style="fill: #4b637d" transform="translate(430.130651 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-34" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="486.710562" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_17">
+      <!-- 0.8 -->
+      <g style="fill: #4b637d" transform="translate(478.769078 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_23">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="535.299146" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_18">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(528.62524 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_11">
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="583.887729" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_19">
+      <!-- 1.6 -->
+      <g style="fill: #4b637d" transform="translate(576.936245 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_25">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="632.476313" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_20">
+      <!-- 2.0 -->
+      <g style="fill: #4b637d" transform="translate(624.592407 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_6">
+     <g id="line2d_26">
+      <path d="M 389.533395 294.015206
+L 656.770605 294.015206
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_27">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_21">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(366.825583 298.057706) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_28">
+      <path d="M 389.533395 257.380157
+L 656.770605 257.380157
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_29">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="257.380157" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_22">
+      <!-- 0.3 -->
+      <g style="fill: #4b637d" transform="translate(367.452927 261.422657) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-33" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_30">
+      <path d="M 389.533395 220.745108
+L 656.770605 220.745108
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_31">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="220.745108" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_23">
+      <!-- 0.6 -->
+      <g style="fill: #4b637d" transform="translate(366.710427 224.787608) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_9">
+     <g id="line2d_32">
+      <path d="M 389.533395 184.110059
+L 656.770605 184.110059
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_33">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="184.110059" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_24">
+      <!-- 0.9 -->
+      <g style="fill: #4b637d" transform="translate(366.710427 188.152559) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-39" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_34">
+      <path d="M 389.533395 147.47501
+L 656.770605 147.47501
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_35">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="147.47501" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_25">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(369.685583 151.51751) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_12">
+    <path d="M 390.140753 204.68046
+L 413.22033 204.68046
+L 413.22033 160.013086
+L 390.140753 160.013086
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 414.435044 218.567222
+L 437.514622 218.567222
+L 437.514622 180.843229
+L 414.435044 180.843229
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 438.729336 247.353538
+L 461.808913 247.353538
+L 461.808913 224.022704
+L 438.729336 224.022704
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 463.023628 265.620348
+L 486.103205 265.620348
+L 486.103205 246.081655
+L 463.023628 246.081655
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 487.31792 276.145618
+L 510.397497 276.145618
+L 510.397497 256.606925
+L 487.31792 256.606925
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 511.612211 281.253173
+L 534.691789 281.253173
+L 534.691789 261.71448
+L 511.612211 261.71448
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 535.906503 281.879077
+L 558.98608 281.879077
+L 558.98608 262.340384
+L 535.906503 262.340384
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 560.200795 282.232983
+L 583.280372 282.232983
+L 583.280372 262.694291
+L 560.200795 262.694291
+z
+" clip-path="url(#p7603696383)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="LineCollection_2">
+    <path d="M 401.680541 179.524374
+L 401.680541 179.524374
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 425.974833 201.028454
+L 425.974833 201.028454
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 450.269125 241.153963
+L 450.269125 240.36019
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 474.563416 261.547387
+L 474.563416 255.815972
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 498.857708 266.243257
+L 498.857708 258.220161
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 523.152 266.367535
+L 523.152 258.204238
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 547.446292 265.597178
+L 547.446292 257.544074
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 571.740584 264.572478
+L 571.740584 256.712879
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 389.533395 294.015206
+L 389.533395 140.148
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 389.533395 294.015206
+L 656.770605 294.015206
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_36">
+    <path d="M 401.680541 182.346773
+L 425.974833 199.705225
+L 450.269125 235.688121
+L 474.563416 255.851001
+L 498.857708 266.376272
+L 523.152 271.483827
+L 547.446292 272.109731
+L 571.740584 272.463637
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #162f47; stroke-width: 1.6; stroke-linecap: square"/>
+    <g clip-path="url(#p7603696383)">
+     <use xlink:href="#m0ae7a9a42a" x="401.680541" y="182.346773" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="425.974833" y="199.705225" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="450.269125" y="235.688121" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="474.563416" y="255.851001" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="498.857708" y="266.376272" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="523.152" y="271.483827" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="547.446292" y="272.109731" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="571.740584" y="272.463637" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_26">
+    <!-- 6/8 within tolerance -->
+    <g style="fill: #4b637d" transform="translate(564.076855 131.685304) scale(0.1 -0.1)">
+     <use xlink:href="#Manrope-Regular-36"/>
+     <use xlink:href="#Manrope-Regular-2f" transform="translate(62.050003 0)"/>
+     <use xlink:href="#Manrope-Regular-38" transform="translate(100.800003 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(158.850006 0)"/>
+     <use xlink:href="#Manrope-Regular-77" transform="translate(178.850006 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(255.600021 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(278.950027 0)"/>
+     <use xlink:href="#Manrope-Regular-68" transform="translate(319.000031 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(378.40004 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(401.750046 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(461.150055 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(481.150055 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(521.200058 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(580.350067 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(603.700073 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(662.150085 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(698.200089 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(753.750092 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(813.150101 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(868.500107 0)"/>
+    </g>
+   </g>
+   <g id="text_27">
+    <!-- 3 m/s -->
+    <g style="fill: #162f47" transform="translate(389.533395 129.148) scale(0.15 -0.15)">
+     <defs>
+      <path id="Manrope-Bold-33" d="M 1766 -86
+Q 1421 -86 1113 48
+Q 806 182 580 428
+Q 355 675 256 1011
+L 1002 1213
+Q 1082 938 1294 789
+Q 1507 640 1763 643
+Q 1990 643 2169 748
+Q 2349 854 2451 1035
+Q 2554 1216 2554 1440
+Q 2554 1782 2333 2012
+Q 2112 2243 1763 2243
+Q 1658 2243 1557 2214
+Q 1456 2186 1363 2134
+L 1011 2742
+L 2560 4067
+L 2627 3882
+L 435 3882
+L 435 4608
+L 3261 4608
+L 3261 3878
+L 2016 2682
+L 2010 2909
+Q 2429 2880 2725 2675
+Q 3021 2470 3179 2147
+Q 3338 1824 3338 1440
+Q 3338 1005 3125 659
+Q 2912 314 2555 114
+Q 2198 -86 1766 -86
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Bold-33"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(58.150009 0)"/>
+     <use xlink:href="#Manrope-Bold-6d" transform="translate(78.150009 0)"/>
+     <use xlink:href="#Manrope-Bold-2f" transform="translate(168.050018 0)"/>
+     <use xlink:href="#Manrope-Bold-73" transform="translate(211.350021 0)"/>
+    </g>
+   </g>
+   <g id="line2d_37">
+    <path d="M 401.680541 179.524374
+L 425.974833 201.028454
+L 450.269125 241.21187
+L 474.563416 263.724177
+L 498.857708 273.440948
+" clip-path="url(#p7603696383)" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <g clip-path="url(#p7603696383)">
+     <use xlink:href="#m100f5ca284" x="401.680541" y="179.524374" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="425.974833" y="201.028454" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="450.269125" y="241.21187" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="474.563416" y="263.724177" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="498.857708" y="273.440948" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_38">
+    <path d="M 401.680541 179.524374
+L 425.974833 201.028454
+L 450.269125 240.924793
+L 474.563416 259.102863
+L 498.857708 262.362882
+L 523.152 262.301395
+L 547.446292 261.553528
+L 571.740584 260.598613
+" clip-path="url(#p7603696383)" style="fill: none; stroke: #4771e9; stroke-width: 1.8; stroke-linecap: square"/>
+    <g clip-path="url(#p7603696383)">
+     <use xlink:href="#m1edeb401f8" x="401.680541" y="179.524374" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="425.974833" y="201.028454" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="450.269125" y="240.924793" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="474.563416" y="259.102863" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="498.857708" y="262.362882" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="523.152" y="262.301395" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="547.446292" y="261.553528" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="571.740584" y="260.598613" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_22">
+    <path d="M 715.562791 294.015206
+L 982.8 294.015206
+L 982.8 140.148
+L 715.562791 140.148
+L 715.562791 294.015206
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_5">
+    <g id="xtick_13">
+     <g id="line2d_39">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="715.562791" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_28">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(707.458884 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_14">
+     <g id="line2d_40">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="764.151374" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_29">
+      <!-- 0.4 -->
+      <g style="fill: #4b637d" transform="translate(756.160046 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-34" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_15">
+     <g id="line2d_41">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="812.739958" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_30">
+      <!-- 0.8 -->
+      <g style="fill: #4b637d" transform="translate(804.798473 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_16">
+     <g id="line2d_42">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="861.328541" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_31">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(854.654635 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_17">
+     <g id="line2d_43">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="909.917125" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_32">
+      <!-- 1.6 -->
+      <g style="fill: #4b637d" transform="translate(902.96564 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_18">
+     <g id="line2d_44">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="958.505708" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_33">
+      <!-- 2.0 -->
+      <g style="fill: #4b637d" transform="translate(950.621802 308.600206) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_6">
+    <g id="ytick_11">
+     <g id="line2d_45">
+      <path d="M 715.562791 294.015206
+L 982.8 294.015206
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_46">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="294.015206" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_34">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(692.854978 298.057706) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_47">
+      <path d="M 715.562791 257.380157
+L 982.8 257.380157
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_48">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="257.380157" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_35">
+      <!-- 0.3 -->
+      <g style="fill: #4b637d" transform="translate(693.482322 261.422657) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-33" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_13">
+     <g id="line2d_49">
+      <path d="M 715.562791 220.745108
+L 982.8 220.745108
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_50">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="220.745108" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_36">
+      <!-- 0.6 -->
+      <g style="fill: #4b637d" transform="translate(692.739822 224.787608) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_14">
+     <g id="line2d_51">
+      <path d="M 715.562791 184.110059
+L 982.8 184.110059
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_52">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="184.110059" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_37">
+      <!-- 0.9 -->
+      <g style="fill: #4b637d" transform="translate(692.739822 188.152559) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-39" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_15">
+     <g id="line2d_53">
+      <path d="M 715.562791 147.47501
+L 982.8 147.47501
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_54">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="147.47501" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_38">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(695.714978 151.51751) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_23">
+    <path d="M 716.170148 209.075725
+L 739.249725 209.075725
+L 739.249725 166.605984
+L 716.170148 166.605984
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 740.46444 215.283417
+L 763.544017 215.283417
+L 763.544017 175.917522
+L 740.46444 175.917522
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 764.758732 248.011888
+L 787.838309 248.011888
+L 787.838309 225.010229
+L 764.758732 225.010229
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 789.053023 270.594945
+L 812.1326 270.594945
+L 812.1326 251.056252
+L 789.053023 251.056252
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 813.347315 279.917142
+L 836.426892 279.917142
+L 836.426892 260.378449
+L 813.347315 260.378449
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_28">
+    <path d="M 837.641607 284.660208
+L 860.721184 284.660208
+L 860.721184 265.121515
+L 837.641607 265.121515
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 861.935899 286.069462
+L 885.015476 286.069462
+L 885.015476 266.530769
+L 861.935899 266.530769
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 886.23019 286.96013
+L 909.309767 286.96013
+L 909.309767 267.421437
+L 886.23019 267.421437
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_31">
+    <path d="M 910.524482 287.006697
+L 933.604059 287.006697
+L 933.604059 267.468004
+L 910.524482 267.468004
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_32">
+    <path d="M 934.818774 287.610277
+L 957.898351 287.610277
+L 957.898351 268.071584
+L 934.818774 268.071584
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_33">
+    <path d="M 959.113066 287.03299
+L 982.192643 287.03299
+L 982.192643 267.494297
+L 959.113066 267.494297
+z
+" clip-path="url(#p882b3fe286)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="LineCollection_3">
+    <path d="M 727.709937 179.929231
+L 727.709937 179.929231
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 752.004228 202.127235
+L 752.004228 202.127235
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 776.29852 242.651247
+L 776.29852 241.541869
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 800.592812 262.737678
+L 800.592812 256.420062
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 824.887104 267.34889
+L 824.887104 259.226342
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 849.181395 267.897541
+L 849.181395 259.736579
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 873.475687 267.610749
+L 873.475687 259.660298
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 897.769979 267.073811
+L 897.769979 259.295033
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 922.064271 266.468686
+L 922.064271 258.836412
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 946.358562 265.794175
+L 946.358562 258.283966
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 970.652854 265.103069
+L 970.652854 257.690187
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+   </g>
+   <g id="patch_34">
+    <path d="M 715.562791 294.015206
+L 715.562791 140.148
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_35">
+    <path d="M 715.562791 294.015206
+L 982.8 294.015206
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_55">
+    <path d="M 727.709937 187.840855
+L 752.004228 195.600469
+L 776.29852 236.511059
+L 800.592812 260.825598
+L 824.887104 270.147796
+L 849.181395 274.890861
+L 873.475687 276.300115
+L 897.769979 277.190783
+L 922.064271 277.23735
+L 946.358562 277.840931
+L 970.652854 277.263643
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #162f47; stroke-width: 1.6; stroke-linecap: square"/>
+    <g clip-path="url(#p882b3fe286)">
+     <use xlink:href="#m0ae7a9a42a" x="727.709937" y="187.840855" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="752.004228" y="195.600469" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="776.29852" y="236.511059" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="800.592812" y="260.825598" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="824.887104" y="270.147796" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="849.181395" y="274.890861" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="873.475687" y="276.300115" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="897.769979" y="277.190783" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="922.064271" y="277.23735" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="946.358562" y="277.840931" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="970.652854" y="277.263643" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_39">
+    <!-- 5/11 within tolerance -->
+    <g style="fill: #4b637d" transform="translate(888.540625 131.685304) scale(0.1 -0.1)">
+     <use xlink:href="#Manrope-Regular-35"/>
+     <use xlink:href="#Manrope-Regular-2f" transform="translate(57.75 0)"/>
+     <use xlink:href="#Manrope-Regular-31" transform="translate(96.5 0)"/>
+     <use xlink:href="#Manrope-Regular-31" transform="translate(135.5 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(174.5 0)"/>
+     <use xlink:href="#Manrope-Regular-77" transform="translate(194.5 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(271.250015 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(294.600021 0)"/>
+     <use xlink:href="#Manrope-Regular-68" transform="translate(334.650024 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(394.050034 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(417.40004 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(476.800049 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(496.800049 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(536.850052 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(596.000061 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(619.350067 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(677.800079 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(713.850082 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(769.400085 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(828.800095 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(884.150101 0)"/>
+    </g>
+   </g>
+   <g id="text_40">
+    <!-- 4 m/s -->
+    <g style="fill: #162f47" transform="translate(715.562791 129.148) scale(0.15 -0.15)">
+     <defs>
+      <path id="Manrope-Bold-34" d="M 2362 0
+L 2362 762
+L 320 762
+L 320 1482
+L 1795 4608
+L 2675 4608
+L 1200 1482
+L 2362 1482
+L 2362 2682
+L 3142 2682
+L 3142 1482
+L 3574 1482
+L 3574 762
+L 3142 762
+L 3142 0
+L 2362 0
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Bold-34"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(60.850006 0)"/>
+     <use xlink:href="#Manrope-Bold-6d" transform="translate(80.850006 0)"/>
+     <use xlink:href="#Manrope-Bold-2f" transform="translate(170.750015 0)"/>
+     <use xlink:href="#Manrope-Bold-73" transform="translate(214.050018 0)"/>
+    </g>
+   </g>
+   <g id="line2d_56">
+    <path d="M 727.709937 179.929231
+L 752.004228 202.127235
+L 776.29852 242.773072
+L 800.592812 265.761495
+L 824.887104 276.036724
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <g clip-path="url(#p882b3fe286)">
+     <use xlink:href="#m100f5ca284" x="727.709937" y="179.929231" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="752.004228" y="202.127235" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="776.29852" y="242.773072" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="800.592812" y="265.761495" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="824.887104" y="276.036724" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_57">
+    <path d="M 727.709937 179.929231
+L 752.004228 202.127235
+L 776.29852 242.306879
+L 800.592812 259.922341
+L 824.887104 263.356693
+L 849.181395 263.813375
+L 873.475687 263.591089
+L 897.769979 263.131577
+L 922.064271 262.576346
+L 946.358562 261.958941
+L 970.652854 261.305988
+" clip-path="url(#p882b3fe286)" style="fill: none; stroke: #4771e9; stroke-width: 1.8; stroke-linecap: square"/>
+    <g clip-path="url(#p882b3fe286)">
+     <use xlink:href="#m1edeb401f8" x="727.709937" y="179.929231" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="752.004228" y="202.127235" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="776.29852" y="242.306879" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="800.592812" y="259.922341" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="824.887104" y="263.356693" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="849.181395" y="263.813375" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="873.475687" y="263.591089" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="897.769979" y="263.131577" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="922.064271" y="262.576346" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="946.358562" y="261.958941" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="970.652854" y="261.305988" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_36">
+    <path d="M 63.504 520.2
+L 330.741209 520.2
+L 330.741209 366.332794
+L 63.504 366.332794
+L 63.504 520.2
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_7">
+    <g id="xtick_19">
+     <g id="line2d_58">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="63.504" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_41">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(55.400094 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_20">
+     <g id="line2d_59">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="112.092584" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_42">
+      <!-- 0.4 -->
+      <g style="fill: #4b637d" transform="translate(104.101255 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-34" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_21">
+     <g id="line2d_60">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="160.681167" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_43">
+      <!-- 0.8 -->
+      <g style="fill: #4b637d" transform="translate(152.739683 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_22">
+     <g id="line2d_61">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="209.269751" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_44">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(202.595844 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_23">
+     <g id="line2d_62">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="257.858334" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_45">
+      <!-- 1.6 -->
+      <g style="fill: #4b637d" transform="translate(250.90685 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_24">
+     <g id="line2d_63">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="306.446918" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_46">
+      <!-- 2.0 -->
+      <g style="fill: #4b637d" transform="translate(298.563011 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_8">
+    <g id="ytick_16">
+     <g id="line2d_64">
+      <path d="M 63.504 520.2
+L 330.741209 520.2
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_65">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_47">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(40.796188 524.2425) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_17">
+     <g id="line2d_66">
+      <path d="M 63.504 483.564951
+L 330.741209 483.564951
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_67">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="483.564951" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_48">
+      <!-- 0.3 -->
+      <g style="fill: #4b637d" transform="translate(41.423531 487.607451) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-33" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_18">
+     <g id="line2d_68">
+      <path d="M 63.504 446.929902
+L 330.741209 446.929902
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_69">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="446.929902" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_49">
+      <!-- 0.6 -->
+      <g style="fill: #4b637d" transform="translate(40.681031 450.972402) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_19">
+     <g id="line2d_70">
+      <path d="M 63.504 410.294853
+L 330.741209 410.294853
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_71">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="410.294853" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_50">
+      <!-- 0.9 -->
+      <g style="fill: #4b637d" transform="translate(40.681031 414.337353) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-39" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_20">
+     <g id="line2d_72">
+      <path d="M 63.504 373.659803
+L 330.741209 373.659803
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_73">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="63.504" y="373.659803" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_51">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(43.656188 377.702303) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_52">
+     <!-- Force coefficient $L$ -->
+     <g style="fill: #303b49" transform="translate(33.801031 495.586397) rotate(-90) scale(0.12 -0.12)">
+      <use xlink:href="#Manrope-Regular-46" transform="translate(0 0.5)"/>
+      <use xlink:href="#Manrope-Regular-6f" transform="translate(50.350006 0.5)"/>
+      <use xlink:href="#Manrope-Regular-72" transform="translate(109.500015 0.5)"/>
+      <use xlink:href="#Manrope-Regular-63" transform="translate(145.550018 0.5)"/>
+      <use xlink:href="#Manrope-Regular-65" transform="translate(200.900024 0.5)"/>
+      <use xlink:href="#Manrope-Regular-20" transform="translate(259.350037 0.5)"/>
+      <use xlink:href="#Manrope-Regular-63" transform="translate(279.350037 0.5)"/>
+      <use xlink:href="#Manrope-Regular-6f" transform="translate(334.700043 0.5)"/>
+      <use xlink:href="#Manrope-Regular-65" transform="translate(393.850052 0.5)"/>
+      <use xlink:href="#Manrope-Regular-66" transform="translate(452.300064 0.5)"/>
+      <use xlink:href="#Manrope-Regular-66" transform="translate(487.750061 0.5)"/>
+      <use xlink:href="#Manrope-Regular-69" transform="translate(523.200058 0.5)"/>
+      <use xlink:href="#Manrope-Regular-63" transform="translate(546.550064 0.5)"/>
+      <use xlink:href="#Manrope-Regular-69" transform="translate(601.90007 0.5)"/>
+      <use xlink:href="#Manrope-Regular-65" transform="translate(625.250076 0.5)"/>
+      <use xlink:href="#Manrope-Regular-6e" transform="translate(683.700089 0.5)"/>
+      <use xlink:href="#Manrope-Regular-74" transform="translate(743.100098 0.5)"/>
+      <use xlink:href="#Manrope-Regular-20" transform="translate(783.150101 0.5)"/>
+      <use xlink:href="#Cmmi10-4c" transform="translate(803.150101 0.5)"/>
+     </g>
+    </g>
+   </g>
+   <g id="patch_37">
+    <path d="M 64.111357 429.269973
+L 87.190934 429.269973
+L 87.190934 383.804959
+L 64.111357 383.804959
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_38">
+    <path d="M 88.405649 444.033816
+L 111.485226 444.033816
+L 111.485226 405.950725
+L 88.405649 405.950725
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_39">
+    <path d="M 112.699941 474.811666
+L 135.779518 474.811666
+L 135.779518 452.117499
+L 112.699941 452.117499
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_40">
+    <path d="M 136.994233 495.975644
+L 160.07381 495.975644
+L 160.07381 476.436951
+L 136.994233 476.436951
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_41">
+    <path d="M 161.288524 501.22612
+L 184.368101 501.22612
+L 184.368101 481.687427
+L 161.288524 481.687427
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_42">
+    <path d="M 185.582816 502.702323
+L 208.662393 502.702323
+L 208.662393 483.16363
+L 185.582816 483.16363
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_43">
+    <path d="M 209.877108 502.796902
+L 232.956685 502.796902
+L 232.956685 483.258209
+L 209.877108 483.258209
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_44">
+    <path d="M 234.1714 502.794505
+L 257.250977 502.794505
+L 257.250977 483.255812
+L 234.1714 483.255812
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_45">
+    <path d="M 258.465691 501.607447
+L 281.545268 501.607447
+L 281.545268 482.068754
+L 258.465691 482.068754
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_46">
+    <path d="M 282.759983 499.154869
+L 305.83956 499.154869
+L 305.83956 479.616176
+L 282.759983 479.616176
+z
+" clip-path="url(#p05b2f732f3)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="LineCollection_4">
+    <path d="M 75.651146 406.300832
+L 75.651146 406.300832
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 99.945438 428.795056
+L 99.945438 428.795056
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 124.239729 469.455917
+L 124.239729 468.046441
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 148.534021 489.020855
+L 148.534021 482.329664
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 172.828313 493.447563
+L 172.828313 485.279485
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 197.122605 494.193499
+L 197.122605 486.103104
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 221.416896 494.135498
+L 221.416896 486.270725
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 245.711188 493.837275
+L 245.711188 486.166866
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 270.00548 493.444359
+L 270.00548 485.905941
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 294.299772 492.969637
+L 294.299772 485.585141
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+   </g>
+   <g id="patch_47">
+    <path d="M 63.504 520.2
+L 63.504 366.332794
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_48">
+    <path d="M 63.504 520.2
+L 330.741209 520.2
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_74">
+    <path d="M 75.651146 406.537466
+L 99.945438 424.992271
+L 124.239729 463.464582
+L 148.534021 486.206298
+L 172.828313 491.456773
+L 197.122605 492.932977
+L 221.416896 493.027555
+L 245.711188 493.025158
+L 270.00548 491.838101
+L 294.299772 489.385522
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #162f47; stroke-width: 1.6; stroke-linecap: square"/>
+    <g clip-path="url(#p05b2f732f3)">
+     <use xlink:href="#m0ae7a9a42a" x="75.651146" y="406.537466" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="99.945438" y="424.992271" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="124.239729" y="463.464582" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="148.534021" y="486.206298" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="172.828313" y="491.456773" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="197.122605" y="492.932977" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="221.416896" y="493.027555" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="245.711188" y="493.025158" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="270.00548" y="491.838101" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="294.299772" y="489.385522" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_53">
+    <!-- 10/10 within tolerance -->
+    <g style="fill: #4b637d" transform="translate(230.056834 357.870097) scale(0.1 -0.1)">
+     <use xlink:href="#Manrope-Regular-31"/>
+     <use xlink:href="#Manrope-Regular-30" transform="translate(39 0)"/>
+     <use xlink:href="#Manrope-Regular-2f" transform="translate(100.000015 0)"/>
+     <use xlink:href="#Manrope-Regular-31" transform="translate(138.750015 0)"/>
+     <use xlink:href="#Manrope-Regular-30" transform="translate(177.750015 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(238.750031 0)"/>
+     <use xlink:href="#Manrope-Regular-77" transform="translate(258.750031 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(335.500046 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(358.850052 0)"/>
+     <use xlink:href="#Manrope-Regular-68" transform="translate(398.900055 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(458.300064 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(481.65007 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(541.050079 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(561.050079 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(601.100082 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(660.250092 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(683.600098 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(742.05011 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(778.100113 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(833.650116 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(893.050125 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(948.400131 0)"/>
+    </g>
+   </g>
+   <g id="text_54">
+    <!-- 5 m/s -->
+    <g style="fill: #162f47" transform="translate(63.504 355.332794) scale(0.15 -0.15)">
+     <defs>
+      <path id="Manrope-Bold-35" d="M 1814 -96
+Q 1462 -96 1158 49
+Q 854 195 635 451
+Q 416 707 320 1046
+L 1062 1245
+Q 1107 1059 1227 924
+Q 1347 790 1508 716
+Q 1670 643 1843 643
+Q 2067 643 2252 752
+Q 2438 861 2547 1045
+Q 2656 1229 2656 1453
+Q 2656 1677 2545 1861
+Q 2435 2045 2249 2152
+Q 2064 2259 1843 2259
+Q 1578 2259 1403 2163
+Q 1229 2067 1136 1958
+L 477 2170
+L 618 4608
+L 3120 4608
+L 3120 3885
+L 1030 3885
+L 1318 4157
+L 1216 2461
+L 1075 2634
+Q 1254 2797 1491 2877
+Q 1728 2957 1949 2957
+Q 2381 2957 2715 2760
+Q 3050 2563 3240 2224
+Q 3430 1885 3430 1453
+Q 3430 1021 3206 670
+Q 2982 320 2616 112
+Q 2250 -96 1814 -96
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Bold-35"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(58.600006 0)"/>
+     <use xlink:href="#Manrope-Bold-6d" transform="translate(78.600006 0)"/>
+     <use xlink:href="#Manrope-Bold-2f" transform="translate(168.500015 0)"/>
+     <use xlink:href="#Manrope-Bold-73" transform="translate(211.800018 0)"/>
+    </g>
+   </g>
+   <g id="line2d_75">
+    <path d="M 75.651146 406.300832
+L 99.945438 428.795056
+L 124.239729 469.662182
+L 148.534021 492.87855
+L 172.828313 503.41168
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <g clip-path="url(#p05b2f732f3)">
+     <use xlink:href="#m100f5ca284" x="75.651146" y="406.300832" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="99.945438" y="428.795056" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="124.239729" y="469.662182" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="148.534021" y="492.87855" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="172.828313" y="503.41168" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_76">
+    <path d="M 75.651146 406.300832
+L 99.945438 428.795056
+L 124.239729 469.003392
+L 148.534021 485.968409
+L 172.828313 489.389566
+L 197.122605 490.084923
+L 221.416896 490.118947
+L 245.711188 489.919707
+L 270.00548 489.575998
+L 294.299772 489.173346
+" clip-path="url(#p05b2f732f3)" style="fill: none; stroke: #4771e9; stroke-width: 1.8; stroke-linecap: square"/>
+    <g clip-path="url(#p05b2f732f3)">
+     <use xlink:href="#m1edeb401f8" x="75.651146" y="406.300832" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="99.945438" y="428.795056" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="124.239729" y="469.003392" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="148.534021" y="485.968409" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="172.828313" y="489.389566" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="197.122605" y="490.084923" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="221.416896" y="490.118947" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="245.711188" y="489.919707" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="270.00548" y="489.575998" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="294.299772" y="489.173346" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_5">
+   <g id="patch_49">
+    <path d="M 389.533395 520.2
+L 656.770605 520.2
+L 656.770605 366.332794
+L 389.533395 366.332794
+L 389.533395 520.2
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_9">
+    <g id="xtick_25">
+     <g id="line2d_77">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="389.533395" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_55">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(381.429489 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_26">
+     <g id="line2d_78">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="438.121979" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_56">
+      <!-- 0.4 -->
+      <g style="fill: #4b637d" transform="translate(430.130651 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-34" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_27">
+     <g id="line2d_79">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="486.710562" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_57">
+      <!-- 0.8 -->
+      <g style="fill: #4b637d" transform="translate(478.769078 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_28">
+     <g id="line2d_80">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="535.299146" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_58">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(528.62524 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_29">
+     <g id="line2d_81">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="583.887729" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_59">
+      <!-- 1.6 -->
+      <g style="fill: #4b637d" transform="translate(576.936245 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_30">
+     <g id="line2d_82">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="632.476313" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_60">
+      <!-- 2.0 -->
+      <g style="fill: #4b637d" transform="translate(624.592407 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_10">
+    <g id="ytick_21">
+     <g id="line2d_83">
+      <path d="M 389.533395 520.2
+L 656.770605 520.2
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_84">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_61">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(366.825583 524.2425) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_22">
+     <g id="line2d_85">
+      <path d="M 389.533395 483.564951
+L 656.770605 483.564951
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_86">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="483.564951" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_62">
+      <!-- 0.3 -->
+      <g style="fill: #4b637d" transform="translate(367.452927 487.607451) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-33" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_23">
+     <g id="line2d_87">
+      <path d="M 389.533395 446.929902
+L 656.770605 446.929902
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_88">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="446.929902" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_63">
+      <!-- 0.6 -->
+      <g style="fill: #4b637d" transform="translate(366.710427 450.972402) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_24">
+     <g id="line2d_89">
+      <path d="M 389.533395 410.294853
+L 656.770605 410.294853
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_90">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="410.294853" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_64">
+      <!-- 0.9 -->
+      <g style="fill: #4b637d" transform="translate(366.710427 414.337353) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-39" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_25">
+     <g id="line2d_91">
+      <path d="M 389.533395 373.659803
+L 656.770605 373.659803
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_92">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="389.533395" y="373.659803" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_65">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(369.685583 377.702303) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_50">
+    <path d="M 390.140753 437.473491
+L 413.22033 437.473491
+L 413.22033 396.110236
+L 390.140753 396.110236
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_51">
+    <path d="M 414.435044 441.915983
+L 437.514622 441.915983
+L 437.514622 402.773974
+L 414.435044 402.773974
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_52">
+    <path d="M 438.729336 473.507267
+L 461.808913 473.507267
+L 461.808913 450.1609
+L 438.729336 450.1609
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_53">
+    <path d="M 463.023628 491.427398
+L 486.103205 491.427398
+L 486.103205 471.888705
+L 463.023628 471.888705
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_54">
+    <path d="M 487.31792 497.041965
+L 510.397497 497.041965
+L 510.397497 477.503272
+L 487.31792 477.503272
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_55">
+    <path d="M 511.612211 497.383479
+L 534.691789 497.383479
+L 534.691789 477.844786
+L 511.612211 477.844786
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_56">
+    <path d="M 535.906503 497.992563
+L 558.98608 497.992563
+L 558.98608 478.45387
+L 535.906503 478.45387
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_57">
+    <path d="M 560.200795 498.070742
+L 583.280372 498.070742
+L 583.280372 478.532049
+L 560.200795 478.532049
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_58">
+    <path d="M 584.495087 497.917279
+L 607.574664 497.917279
+L 607.574664 478.378586
+L 584.495087 478.378586
+z
+" clip-path="url(#p83e506d85c)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="LineCollection_5">
+    <path d="M 401.680541 406.402373
+L 401.680541 406.402373
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 425.974833 429.072744
+L 425.974833 429.072744
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 450.269125 469.714942
+L 450.269125 467.894706
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 474.563416 488.472019
+L 474.563416 481.382353
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 498.857708 492.585663
+L 498.857708 484.428602
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 523.152 493.410906
+L 523.152 485.439101
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 547.446292 493.496974
+L 547.446292 485.75913
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 571.740584 493.349118
+L 571.740584 485.812852
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 596.034875 493.068577
+L 596.034875 485.708465
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+   </g>
+   <g id="patch_59">
+    <path d="M 389.533395 520.2
+L 389.533395 366.332794
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_60">
+    <path d="M 389.533395 520.2
+L 656.770605 520.2
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_93">
+    <path d="M 401.680541 416.791863
+L 425.974833 422.344978
+L 450.269125 461.834083
+L 474.563416 481.658051
+L 498.857708 487.272619
+L 523.152 487.614132
+L 547.446292 488.223217
+L 571.740584 488.301395
+L 596.034875 488.147932
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #162f47; stroke-width: 1.6; stroke-linecap: square"/>
+    <g clip-path="url(#p83e506d85c)">
+     <use xlink:href="#m0ae7a9a42a" x="401.680541" y="416.791863" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="425.974833" y="422.344978" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="450.269125" y="461.834083" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="474.563416" y="481.658051" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="498.857708" y="487.272619" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="523.152" y="487.614132" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="547.446292" y="488.223217" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="571.740584" y="488.301395" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="596.034875" y="488.147932" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_66">
+    <!-- 9/9 within tolerance -->
+    <g style="fill: #4b637d" transform="translate(563.676855 357.870097) scale(0.1 -0.1)">
+     <use xlink:href="#Manrope-Regular-39"/>
+     <use xlink:href="#Manrope-Regular-2f" transform="translate(62.050003 0)"/>
+     <use xlink:href="#Manrope-Regular-39" transform="translate(100.800003 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(162.850006 0)"/>
+     <use xlink:href="#Manrope-Regular-77" transform="translate(182.850006 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(259.600021 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(282.950027 0)"/>
+     <use xlink:href="#Manrope-Regular-68" transform="translate(323.000031 0)"/>
+     <use xlink:href="#Manrope-Regular-69" transform="translate(382.40004 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(405.750046 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(465.150055 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(485.150055 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(525.200058 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(584.350067 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(607.700073 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(666.150085 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(702.200089 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(757.750092 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(817.150101 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(872.500107 0)"/>
+    </g>
+   </g>
+   <g id="text_67">
+    <!-- 6 m/s -->
+    <g style="fill: #162f47" transform="translate(389.533395 355.332794) scale(0.15 -0.15)">
+     <defs>
+      <path id="Manrope-Bold-36" d="M 2042 -96
+Q 1590 -96 1230 117
+Q 870 330 659 707
+Q 448 1085 448 1574
+L 448 2976
+Q 448 3501 657 3888
+Q 867 4275 1246 4486
+Q 1626 4698 2128 4698
+Q 2477 4698 2790 4581
+Q 3104 4464 3347 4208
+L 2790 3667
+Q 2669 3811 2494 3894
+Q 2320 3978 2128 3978
+Q 1859 3978 1657 3851
+Q 1456 3725 1345 3520
+Q 1235 3315 1235 3082
+L 1235 2317
+L 1094 2470
+Q 1293 2701 1571 2830
+Q 1850 2960 2154 2960
+Q 2589 2960 2921 2763
+Q 3254 2566 3446 2225
+Q 3638 1885 3638 1450
+Q 3638 1018 3419 667
+Q 3200 317 2838 110
+Q 2477 -96 2042 -96
+z
+M 2042 643
+Q 2266 643 2451 750
+Q 2637 858 2747 1042
+Q 2858 1226 2858 1450
+Q 2858 1674 2749 1859
+Q 2640 2045 2456 2155
+Q 2272 2266 2048 2266
+Q 1824 2266 1638 2155
+Q 1453 2045 1344 1859
+Q 1235 1674 1235 1450
+Q 1235 1232 1342 1048
+Q 1450 864 1634 753
+Q 1818 643 2042 643
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Bold-36"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(62.150009 0)"/>
+     <use xlink:href="#Manrope-Bold-6d" transform="translate(82.150009 0)"/>
+     <use xlink:href="#Manrope-Bold-2f" transform="translate(172.050018 0)"/>
+     <use xlink:href="#Manrope-Bold-73" transform="translate(215.350021 0)"/>
+    </g>
+   </g>
+   <g id="line2d_94">
+    <path d="M 401.680541 406.402373
+L 425.974833 429.072744
+L 450.269125 470.052493
+L 474.563416 493.385139
+L 498.857708 504.054902
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <g clip-path="url(#p83e506d85c)">
+     <use xlink:href="#m100f5ca284" x="401.680541" y="406.402373" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="425.974833" y="429.072744" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="450.269125" y="470.052493" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="474.563416" y="493.385139" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+     <use xlink:href="#m100f5ca284" x="498.857708" y="504.054902" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_95">
+    <path d="M 401.680541 406.402373
+L 425.974833 429.072744
+L 450.269125 469.097383
+L 474.563416 485.146322
+L 498.857708 488.475015
+L 523.152 489.34177
+L 547.446292 489.517598
+L 571.740584 489.461593
+L 596.034875 489.277725
+" clip-path="url(#p83e506d85c)" style="fill: none; stroke: #4771e9; stroke-width: 1.8; stroke-linecap: square"/>
+    <g clip-path="url(#p83e506d85c)">
+     <use xlink:href="#m1edeb401f8" x="401.680541" y="406.402373" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="425.974833" y="429.072744" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="450.269125" y="469.097383" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="474.563416" y="485.146322" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="498.857708" y="488.475015" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="523.152" y="489.34177" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="547.446292" y="489.517598" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="571.740584" y="489.461593" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="596.034875" y="489.277725" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_6">
+   <g id="patch_61">
+    <path d="M 715.562791 520.2
+L 982.8 520.2
+L 982.8 366.332794
+L 715.562791 366.332794
+L 715.562791 520.2
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_11">
+    <g id="xtick_31">
+     <g id="line2d_96">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="715.562791" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_68">
+      <!-- 0.8 -->
+      <g style="fill: #4b637d" transform="translate(707.621306 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_32">
+     <g id="line2d_97">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="753.739535" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_69">
+      <!-- 1.0 -->
+      <g style="fill: #4b637d" transform="translate(746.845629 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_33">
+     <g id="line2d_98">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="791.916279" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_70">
+      <!-- 1.2 -->
+      <g style="fill: #4b637d" transform="translate(785.242373 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_34">
+     <g id="line2d_99">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="830.093023" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_71">
+      <!-- 1.4 -->
+      <g style="fill: #4b637d" transform="translate(823.311695 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-34" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_35">
+     <g id="line2d_100">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="868.269767" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_72">
+      <!-- 1.6 -->
+      <g style="fill: #4b637d" transform="translate(861.318283 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-36" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_36">
+     <g id="line2d_101">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="906.446512" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_73">
+      <!-- 1.8 -->
+      <g style="fill: #4b637d" transform="translate(899.715027 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-31"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(39 0)"/>
+       <use xlink:href="#Manrope-Regular-38" transform="translate(64.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_37">
+     <g id="line2d_102">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="944.623256" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_74">
+      <!-- 2.0 -->
+      <g style="fill: #4b637d" transform="translate(936.73935 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_38">
+     <g id="line2d_103">
+      <g>
+       <use xlink:href="#mbb0829a92d" x="982.8" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_75">
+      <!-- 2.2 -->
+      <g style="fill: #4b637d" transform="translate(975.136094 534.785) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-32"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(57 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(82.350006 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_12">
+    <g id="ytick_26">
+     <g id="line2d_104">
+      <path d="M 715.562791 520.2
+L 982.8 520.2
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_105">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="520.2" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_76">
+      <!-- 0.0 -->
+      <g style="fill: #4b637d" transform="translate(692.854978 524.2425) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-30" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_27">
+     <g id="line2d_106">
+      <path d="M 715.562791 476.237941
+L 982.8 476.237941
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_107">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="476.237941" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_77">
+      <!-- 0.1 -->
+      <g style="fill: #4b637d" transform="translate(695.274978 480.280441) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-31" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_28">
+     <g id="line2d_108">
+      <path d="M 715.562791 432.275882
+L 982.8 432.275882
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_109">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="432.275882" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_78">
+      <!-- 0.2 -->
+      <g style="fill: #4b637d" transform="translate(693.294978 436.318382) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-32" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_29">
+     <g id="line2d_110">
+      <path d="M 715.562791 388.313823
+L 982.8 388.313823
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #becbd9; stroke-opacity: 0.65; stroke-width: 0.6; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_111">
+      <g>
+       <use xlink:href="#m8e9c5844cd" x="715.562791" y="388.313823" style="fill: #4b637d; stroke: #4b637d; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_79">
+      <!-- 0.3 -->
+      <g style="fill: #4b637d" transform="translate(693.482322 392.356323) scale(0.11 -0.11)">
+       <use xlink:href="#Manrope-Regular-30"/>
+       <use xlink:href="#Manrope-Regular-2e" transform="translate(61.000015 0)"/>
+       <use xlink:href="#Manrope-Regular-33" transform="translate(86.350021 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_62">
+    <path d="M 716.517209 469.446969
+L 752.785116 469.446969
+L 752.785116 399.107675
+L 716.517209 399.107675
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_63">
+    <path d="M 754.693953 486.522004
+L 790.96186 486.522004
+L 790.96186 416.18271
+L 754.693953 416.18271
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_64">
+    <path d="M 792.870698 491.595319
+L 829.138605 491.595319
+L 829.138605 421.256024
+L 792.870698 421.256024
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_65">
+    <path d="M 831.047442 494.801724
+L 867.315349 494.801724
+L 867.315349 424.46243
+L 831.047442 424.46243
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_66">
+    <path d="M 869.224186 494.969364
+L 905.492093 494.969364
+L 905.492093 424.63007
+L 869.224186 424.63007
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_67">
+    <path d="M 907.40093 497.142255
+L 943.668837 497.142255
+L 943.668837 426.802961
+L 907.40093 426.802961
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="patch_68">
+    <path d="M 945.577674 495.06402
+L 981.845581 495.06402
+L 981.845581 424.724726
+L 945.577674 424.724726
+z
+" clip-path="url(#p5355b6b828)" style="fill: #e2e8ef"/>
+   </g>
+   <g id="LineCollection_6">
+    <path d="M 734.651163 424.20126
+L 734.651163 394.960087
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 772.827907 426.176405
+L 772.827907 396.796943
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 811.004651 425.143953
+L 811.004651 396.522329
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 849.181395 423.210975
+L 849.181395 395.207375
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 887.35814 421.032526
+L 887.35814 393.55634
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 925.534884 418.604286
+L 925.534884 391.567536
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+    <path d="M 963.711628 416.116305
+L 963.711628 389.429929
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5"/>
+   </g>
+   <g id="patch_69">
+    <path d="M 715.562791 520.2
+L 715.562791 366.332794
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_70">
+    <path d="M 715.562791 520.2
+L 982.8 520.2
+" style="fill: none; stroke: #d1d8e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_112">
+    <path d="M 734.651163 434.277322
+L 772.827907 451.352357
+L 811.004651 456.425671
+L 849.181395 459.632077
+L 887.35814 459.799717
+L 925.534884 461.972608
+L 963.711628 459.894373
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #162f47; stroke-width: 1.6; stroke-linecap: square"/>
+    <g clip-path="url(#p5355b6b828)">
+     <use xlink:href="#m0ae7a9a42a" x="734.651163" y="434.277322" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="772.827907" y="451.352357" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="811.004651" y="456.425671" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="849.181395" y="459.632077" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="887.35814" y="459.799717" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="925.534884" y="461.972608" style="fill: #162f47; stroke: #162f47"/>
+     <use xlink:href="#m0ae7a9a42a" x="963.711628" y="459.894373" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_80">
+    <!-- 4 m/s    Late force -->
+    <g style="fill: #162f47" transform="translate(715.562791 355.332794) scale(0.15 -0.15)">
+     <defs>
+      <path id="Manrope-Bold-4c" d="M 512 0
+L 512 4608
+L 1283 4608
+L 1283 723
+L 3318 723
+L 3318 0
+L 512 0
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-61" d="M 1414 -96
+Q 1040 -96 781 46
+Q 522 189 389 425
+Q 256 662 256 947
+Q 256 1197 339 1397
+Q 422 1597 595 1742
+Q 768 1888 1043 1981
+Q 1251 2048 1531 2102
+Q 1811 2157 2139 2203
+Q 2467 2250 2826 2304
+L 2550 2147
+Q 2554 2506 2390 2675
+Q 2227 2845 1840 2845
+Q 1606 2845 1388 2736
+Q 1171 2627 1085 2362
+L 381 2582
+Q 509 3021 869 3286
+Q 1229 3552 1840 3552
+Q 2301 3552 2651 3401
+Q 3002 3251 3171 2909
+Q 3264 2726 3283 2536
+Q 3302 2346 3302 2122
+L 3302 0
+L 2627 0
+L 2627 749
+L 2739 627
+Q 2506 253 2194 78
+Q 1882 -96 1414 -96
+z
+M 1568 518
+Q 1830 518 2016 611
+Q 2202 704 2312 838
+Q 2422 973 2461 1091
+Q 2522 1238 2530 1428
+Q 2538 1619 2538 1738
+L 2774 1667
+Q 2426 1613 2176 1571
+Q 1926 1530 1747 1493
+Q 1568 1456 1430 1411
+Q 1296 1363 1203 1299
+Q 1110 1235 1060 1152
+Q 1011 1069 1011 957
+Q 1011 829 1075 731
+Q 1139 634 1262 576
+Q 1386 518 1568 518
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-74" d="M 2474 0
+Q 2131 -64 1803 -56
+Q 1475 -48 1216 65
+Q 957 179 822 426
+Q 704 650 697 883
+Q 691 1117 691 1411
+L 691 4416
+L 1459 4416
+L 1459 1456
+Q 1459 1248 1464 1091
+Q 1469 934 1530 835
+Q 1645 643 1897 620
+Q 2150 598 2474 646
+L 2474 0
+z
+M 64 2851
+L 64 3456
+L 2474 3456
+L 2474 2851
+L 64 2851
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-65" d="M 2019 -96
+Q 1494 -96 1097 131
+Q 701 358 478 761
+Q 256 1165 256 1690
+Q 256 2256 473 2673
+Q 691 3091 1078 3321
+Q 1466 3552 1974 3552
+Q 2512 3552 2888 3301
+Q 3264 3050 3446 2592
+Q 3629 2134 3584 1514
+L 2819 1514
+L 2819 1795
+Q 2816 2358 2621 2617
+Q 2426 2877 2006 2877
+Q 1533 2877 1302 2584
+Q 1072 2291 1072 1728
+Q 1072 1203 1302 915
+Q 1533 627 1974 627
+Q 2259 627 2465 753
+Q 2672 880 2784 1120
+L 3546 890
+Q 3347 422 2932 163
+Q 2518 -96 2019 -96
+z
+M 829 1514
+L 829 2096
+L 3206 2096
+L 3206 1514
+L 829 1514
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-66" d="M 749 0
+L 749 3510
+Q 749 3642 758 3800
+Q 768 3958 813 4115
+Q 858 4272 976 4400
+Q 1123 4563 1294 4625
+Q 1466 4688 1632 4696
+Q 1798 4704 1923 4704
+L 2355 4704
+L 2355 4077
+L 1955 4077
+Q 1734 4077 1627 3966
+Q 1520 3856 1520 3677
+L 1520 0
+L 749 0
+z
+M 192 2851
+L 192 3456
+L 2355 3456
+L 2355 2851
+L 192 2851
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-6f" d="M 1974 -96
+Q 1456 -96 1069 137
+Q 682 371 469 782
+Q 256 1194 256 1728
+Q 256 2272 473 2681
+Q 691 3091 1078 3321
+Q 1466 3552 1974 3552
+Q 2496 3552 2883 3318
+Q 3270 3085 3484 2673
+Q 3699 2262 3699 1728
+Q 3699 1190 3483 779
+Q 3267 368 2880 136
+Q 2493 -96 1974 -96
+z
+M 1974 627
+Q 2435 627 2659 934
+Q 2883 1242 2883 1728
+Q 2883 2230 2656 2529
+Q 2429 2829 1974 2829
+Q 1664 2829 1464 2689
+Q 1264 2550 1168 2302
+Q 1072 2054 1072 1728
+Q 1072 1226 1301 926
+Q 1530 627 1974 627
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-72" d="M 448 0
+L 448 3456
+L 1130 3456
+L 1130 2614
+L 1046 2723
+Q 1110 2896 1217 3038
+Q 1325 3181 1475 3274
+Q 1603 3360 1758 3409
+Q 1914 3459 2077 3470
+Q 2240 3482 2394 3456
+L 2394 2736
+Q 2240 2781 2040 2765
+Q 1840 2749 1680 2653
+Q 1520 2566 1419 2432
+Q 1318 2298 1270 2126
+Q 1222 1955 1222 1757
+L 1222 0
+L 448 0
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Bold-63" d="M 1949 -96
+Q 1414 -96 1036 142
+Q 659 381 459 793
+Q 259 1206 256 1728
+Q 259 2259 465 2670
+Q 672 3082 1053 3317
+Q 1434 3552 1958 3552
+Q 2547 3552 2955 3256
+Q 3363 2960 3488 2448
+L 2720 2240
+Q 2630 2518 2422 2673
+Q 2214 2829 1949 2829
+Q 1648 2829 1453 2686
+Q 1258 2544 1165 2294
+Q 1072 2045 1072 1728
+Q 1072 1235 1293 931
+Q 1514 627 1949 627
+Q 2256 627 2433 768
+Q 2611 909 2701 1174
+L 3488 998
+Q 3328 470 2928 187
+Q 2528 -96 1949 -96
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Bold-34"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(60.850006 0)"/>
+     <use xlink:href="#Manrope-Bold-6d" transform="translate(80.850006 0)"/>
+     <use xlink:href="#Manrope-Bold-2f" transform="translate(170.750015 0)"/>
+     <use xlink:href="#Manrope-Bold-73" transform="translate(214.050018 0)"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(268.200027 0)"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(288.200027 0)"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(308.200027 0)"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(328.200027 0)"/>
+     <use xlink:href="#Manrope-Bold-4c" transform="translate(348.200027 0)"/>
+     <use xlink:href="#Manrope-Bold-61" transform="translate(401.550034 0)"/>
+     <use xlink:href="#Manrope-Bold-74" transform="translate(459.15004 0)"/>
+     <use xlink:href="#Manrope-Bold-65" transform="translate(502.450043 0)"/>
+     <use xlink:href="#Manrope-Bold-20" transform="translate(562.650055 0)"/>
+     <use xlink:href="#Manrope-Bold-66" transform="translate(582.650055 0)"/>
+     <use xlink:href="#Manrope-Bold-6f" transform="translate(620.450058 0)"/>
+     <use xlink:href="#Manrope-Bold-72" transform="translate(682.250061 0)"/>
+     <use xlink:href="#Manrope-Bold-63" transform="translate(722.15007 0)"/>
+     <use xlink:href="#Manrope-Bold-65" transform="translate(779.700073 0)"/>
+    </g>
+   </g>
+   <g id="line2d_113">
+    <path d="M 734.651163 455.477463
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <g clip-path="url(#p5355b6b828)">
+     <use xlink:href="#m100f5ca284" x="734.651163" y="455.477463" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_114">
+    <path d="M 734.651163 409.829352
+L 772.827907 411.473407
+L 811.004651 410.673177
+L 849.181395 409.018933
+L 887.35814 407.020101
+L 925.534884 404.797443
+L 963.711628 402.446813
+" clip-path="url(#p5355b6b828)" style="fill: none; stroke: #4771e9; stroke-width: 1.8; stroke-linecap: square"/>
+    <g clip-path="url(#p5355b6b828)">
+     <use xlink:href="#m1edeb401f8" x="734.651163" y="409.829352" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="772.827907" y="411.473407" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="811.004651" y="410.673177" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="849.181395" y="409.018933" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="887.35814" y="407.020101" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="925.534884" y="404.797443" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+     <use xlink:href="#m1edeb401f8" x="963.711628" y="402.446813" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+  </g>
+  <g id="text_81">
+   <!-- Water entry of the 22.23 mm hemisphere -->
+   <g style="fill: #162f47" transform="translate(32.256 40.392) scale(0.22 -0.22)">
+    <defs>
+     <path id="Manrope-Bold-57" d="M 1421 0
+L 74 4608
+L 883 4608
+L 1802 1280
+L 2717 4602
+L 3526 4608
+L 4445 1280
+L 5360 4608
+L 6170 4608
+L 4826 0
+L 4064 0
+L 3120 3277
+L 2182 0
+L 1421 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Bold-6e" d="M 2838 0
+L 2838 1664
+Q 2838 1827 2816 2025
+Q 2794 2224 2712 2408
+Q 2630 2592 2468 2710
+Q 2307 2829 2032 2829
+Q 1885 2829 1741 2781
+Q 1597 2733 1480 2616
+Q 1363 2499 1292 2296
+Q 1222 2093 1222 1776
+L 765 1971
+Q 765 2413 936 2771
+Q 1107 3130 1440 3342
+Q 1773 3555 2259 3555
+Q 2643 3555 2892 3427
+Q 3142 3299 3289 3100
+Q 3437 2902 3507 2678
+Q 3578 2454 3598 2254
+Q 3619 2054 3619 1930
+L 3619 0
+L 2838 0
+z
+M 442 0
+L 442 3456
+L 1130 3456
+L 1130 2384
+L 1222 2384
+L 1222 0
+L 442 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Bold-79" d="M 902 -1536
+L 1568 291
+L 1581 -246
+L 74 3456
+L 877 3456
+L 1946 717
+L 1741 717
+L 2781 3456
+L 3552 3456
+L 1626 -1536
+L 902 -1536
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Bold-68" d="M 2838 0
+L 2838 1664
+Q 2838 1827 2816 2025
+Q 2794 2224 2712 2408
+Q 2630 2592 2468 2710
+Q 2307 2829 2032 2829
+Q 1885 2829 1741 2781
+Q 1597 2733 1480 2616
+Q 1363 2499 1292 2296
+Q 1222 2093 1222 1776
+L 765 1971
+Q 765 2413 936 2771
+Q 1107 3130 1440 3342
+Q 1773 3555 2259 3555
+Q 2643 3555 2892 3427
+Q 3142 3299 3289 3100
+Q 3437 2902 3507 2678
+Q 3578 2454 3598 2254
+Q 3619 2054 3619 1930
+L 3619 0
+L 2838 0
+z
+M 442 0
+L 442 4608
+L 1130 4608
+L 1130 2182
+L 1222 2182
+L 1222 0
+L 442 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Bold-2e" d="M 576 0
+L 576 790
+L 1366 790
+L 1366 0
+L 576 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Bold-69" d="M 512 3981
+L 512 4688
+L 1283 4688
+L 1283 3981
+L 512 3981
+z
+M 512 0
+L 512 3456
+L 1283 3456
+L 1283 0
+L 512 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Bold-70" d="M 2109 -96
+Q 1603 -96 1260 144
+Q 918 384 745 798
+Q 573 1213 573 1728
+Q 573 2250 745 2662
+Q 918 3075 1252 3313
+Q 1587 3552 2080 3552
+Q 2570 3552 2930 3313
+Q 3290 3075 3488 2664
+Q 3686 2253 3686 1728
+Q 3686 1210 3491 797
+Q 3296 384 2941 144
+Q 2586 -96 2109 -96
+z
+M 442 -1536
+L 442 3456
+L 1123 3456
+L 1123 1030
+L 1219 1030
+L 1219 -1536
+L 442 -1536
+z
+M 1990 595
+Q 2291 595 2486 745
+Q 2682 896 2776 1153
+Q 2870 1411 2870 1728
+Q 2870 2042 2774 2299
+Q 2678 2557 2476 2709
+Q 2275 2861 1965 2861
+Q 1670 2861 1484 2718
+Q 1299 2576 1211 2321
+Q 1123 2067 1123 1728
+Q 1123 1392 1211 1136
+Q 1299 880 1489 737
+Q 1680 595 1990 595
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#Manrope-Bold-57"/>
+    <use xlink:href="#Manrope-Bold-61" transform="translate(97.550018 0)"/>
+    <use xlink:href="#Manrope-Bold-74" transform="translate(155.150024 0)"/>
+    <use xlink:href="#Manrope-Bold-65" transform="translate(198.450027 0)"/>
+    <use xlink:href="#Manrope-Bold-72" transform="translate(258.65004 0)"/>
+    <use xlink:href="#Manrope-Bold-20" transform="translate(298.550049 0)"/>
+    <use xlink:href="#Manrope-Bold-65" transform="translate(318.550049 0)"/>
+    <use xlink:href="#Manrope-Bold-6e" transform="translate(378.750061 0)"/>
+    <use xlink:href="#Manrope-Bold-74" transform="translate(441.300064 0)"/>
+    <use xlink:href="#Manrope-Bold-72" transform="translate(484.600067 0)"/>
+    <use xlink:href="#Manrope-Bold-79" transform="translate(524.500076 0)"/>
+    <use xlink:href="#Manrope-Bold-20" transform="translate(580.450089 0)"/>
+    <use xlink:href="#Manrope-Bold-6f" transform="translate(600.450089 0)"/>
+    <use xlink:href="#Manrope-Bold-66" transform="translate(662.250092 0)"/>
+    <use xlink:href="#Manrope-Bold-20" transform="translate(700.050095 0)"/>
+    <use xlink:href="#Manrope-Bold-74" transform="translate(720.050095 0)"/>
+    <use xlink:href="#Manrope-Bold-68" transform="translate(763.350098 0)"/>
+    <use xlink:href="#Manrope-Bold-65" transform="translate(825.900101 0)"/>
+    <use xlink:href="#Manrope-Bold-20" transform="translate(886.100113 0)"/>
+    <use xlink:href="#Manrope-Bold-32" transform="translate(906.100113 0)"/>
+    <use xlink:href="#Manrope-Bold-32" transform="translate(965.650116 0)"/>
+    <use xlink:href="#Manrope-Bold-2e" transform="translate(1025.200119 0)"/>
+    <use xlink:href="#Manrope-Bold-32" transform="translate(1055.550125 0)"/>
+    <use xlink:href="#Manrope-Bold-33" transform="translate(1115.100128 0)"/>
+    <use xlink:href="#Manrope-Bold-20" transform="translate(1173.250137 0)"/>
+    <use xlink:href="#Manrope-Bold-6d" transform="translate(1193.250137 0)"/>
+    <use xlink:href="#Manrope-Bold-6d" transform="translate(1283.150146 0)"/>
+    <use xlink:href="#Manrope-Bold-20" transform="translate(1373.050156 0)"/>
+    <use xlink:href="#Manrope-Bold-68" transform="translate(1393.050156 0)"/>
+    <use xlink:href="#Manrope-Bold-65" transform="translate(1455.600159 0)"/>
+    <use xlink:href="#Manrope-Bold-6d" transform="translate(1515.800171 0)"/>
+    <use xlink:href="#Manrope-Bold-69" transform="translate(1605.70018 0)"/>
+    <use xlink:href="#Manrope-Bold-73" transform="translate(1633.750183 0)"/>
+    <use xlink:href="#Manrope-Bold-70" transform="translate(1687.900192 0)"/>
+    <use xlink:href="#Manrope-Bold-68" transform="translate(1749.500198 0)"/>
+    <use xlink:href="#Manrope-Bold-65" transform="translate(1812.050201 0)"/>
+    <use xlink:href="#Manrope-Bold-72" transform="translate(1872.250214 0)"/>
+    <use xlink:href="#Manrope-Bold-65" transform="translate(1912.150223 0)"/>
+   </g>
+  </g>
+  <g id="text_82">
+   <!-- Mean upward force in each fifth of scaled time. The last panel enlarges the late force at 4 m/s. -->
+   <g style="fill: #4b637d" transform="translate(33.264 67.932) scale(0.13 -0.13)">
+    <defs>
+     <path id="Manrope-Regular-4d" d="M 448 0
+L 448 4608
+L 880 4608
+L 2691 733
+L 4493 4608
+L 4931 4608
+L 4931 3
+L 4483 3
+L 4483 3558
+L 2842 0
+L 2538 0
+L 899 3558
+L 899 0
+L 448 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-75" d="M 1770 -86
+Q 1459 -86 1227 10
+Q 995 106 833 269
+Q 672 432 573 641
+Q 474 851 429 1086
+Q 384 1322 384 1555
+L 384 3456
+L 858 3456
+L 858 1693
+Q 858 1408 912 1165
+Q 966 922 1086 741
+Q 1206 560 1396 461
+Q 1587 362 1859 362
+Q 2109 362 2299 448
+Q 2490 534 2619 696
+Q 2749 858 2816 1090
+Q 2883 1322 2883 1613
+L 3216 1539
+Q 3216 1008 3030 646
+Q 2845 285 2518 99
+Q 2192 -86 1770 -86
+z
+M 2931 0
+L 2931 851
+L 2883 851
+L 2883 3456
+L 3354 3456
+L 3354 0
+L 2931 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-70" d="M 2000 -96
+Q 1523 -96 1193 145
+Q 864 387 694 801
+Q 525 1216 525 1731
+Q 525 2256 696 2667
+Q 867 3078 1200 3315
+Q 1533 3552 2019 3552
+Q 2493 3552 2832 3312
+Q 3171 3072 3352 2659
+Q 3533 2246 3533 1731
+Q 3533 1213 3350 800
+Q 3168 387 2825 145
+Q 2483 -96 2000 -96
+z
+M 445 -1536
+L 445 3456
+L 867 3456
+L 867 854
+L 918 854
+L 918 -1536
+L 445 -1536
+z
+M 1952 342
+Q 2314 342 2554 524
+Q 2794 707 2914 1022
+Q 3034 1338 3034 1731
+Q 3034 2122 2915 2435
+Q 2797 2749 2555 2931
+Q 2314 3114 1942 3114
+Q 1581 3114 1342 2938
+Q 1104 2762 985 2450
+Q 867 2138 867 1731
+Q 867 1331 985 1016
+Q 1104 701 1344 521
+Q 1584 342 1952 342
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-64" d="M 1789 -96
+Q 1306 -96 963 145
+Q 621 387 438 800
+Q 256 1213 256 1731
+Q 256 2246 437 2659
+Q 618 3072 957 3312
+Q 1296 3552 1770 3552
+Q 2256 3552 2589 3315
+Q 2922 3078 3093 2667
+Q 3264 2256 3264 1731
+Q 3264 1216 3094 801
+Q 2925 387 2595 145
+Q 2266 -96 1789 -96
+z
+M 1837 342
+Q 2205 342 2445 521
+Q 2685 701 2803 1016
+Q 2922 1331 2922 1731
+Q 2922 2138 2803 2450
+Q 2685 2762 2446 2938
+Q 2208 3114 1846 3114
+Q 1475 3114 1232 2931
+Q 989 2749 872 2435
+Q 755 2122 755 1731
+Q 755 1338 875 1022
+Q 995 707 1235 524
+Q 1475 342 1837 342
+z
+M 2922 0
+L 2922 2602
+L 2870 2602
+L 2870 4608
+L 3344 4608
+L 3344 0
+L 2922 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-73" d="M 1738 -93
+Q 1130 -93 738 169
+Q 346 432 256 899
+L 736 979
+Q 813 685 1086 510
+Q 1360 336 1763 336
+Q 2157 336 2384 501
+Q 2611 666 2611 950
+Q 2611 1110 2539 1211
+Q 2467 1312 2246 1398
+Q 2026 1485 1587 1603
+Q 1117 1731 851 1859
+Q 586 1987 474 2155
+Q 362 2323 362 2566
+Q 362 2861 528 3083
+Q 694 3306 988 3429
+Q 1283 3552 1674 3552
+Q 2064 3552 2373 3425
+Q 2682 3299 2870 3072
+Q 3059 2845 3094 2544
+L 2614 2458
+Q 2566 2762 2312 2939
+Q 2058 3117 1667 3123
+Q 1299 3133 1068 2984
+Q 838 2835 838 2589
+Q 838 2451 921 2353
+Q 1005 2256 1224 2169
+Q 1443 2083 1850 1981
+Q 2326 1859 2598 1724
+Q 2870 1590 2985 1408
+Q 3101 1226 3101 957
+Q 3101 467 2737 187
+Q 2374 -93 1738 -93
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-6d" d="M 4570 0
+L 4573 2269
+Q 4573 2669 4350 2897
+Q 4128 3126 3786 3126
+Q 3590 3126 3404 3036
+Q 3219 2947 3099 2748
+Q 2979 2550 2979 2230
+L 2701 2310
+Q 2691 2682 2846 2960
+Q 3002 3238 3275 3393
+Q 3549 3549 3894 3549
+Q 4416 3549 4729 3227
+Q 5043 2906 5043 2358
+L 5040 0
+L 4570 0
+z
+M 445 0
+L 445 3456
+L 867 3456
+L 867 2605
+L 918 2605
+L 918 0
+L 445 0
+z
+M 2512 0
+L 2515 2237
+Q 2515 2650 2296 2888
+Q 2077 3126 1718 3126
+Q 1360 3126 1139 2881
+Q 918 2637 918 2230
+L 637 2384
+Q 637 2717 793 2981
+Q 950 3245 1222 3397
+Q 1494 3549 1840 3549
+Q 2170 3549 2427 3408
+Q 2685 3267 2832 2998
+Q 2979 2730 2979 2346
+L 2976 0
+L 2512 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-54" d="M 1674 0
+L 1674 4157
+L 64 4157
+L 64 4608
+L 3754 4608
+L 3754 4157
+L 2144 4157
+L 2144 0
+L 1674 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-67" d="M 1821 -1632
+Q 1555 -1632 1297 -1553
+Q 1040 -1475 822 -1307
+Q 605 -1139 458 -870
+L 883 -634
+Q 1027 -922 1288 -1048
+Q 1549 -1174 1821 -1174
+Q 2195 -1174 2427 -1035
+Q 2659 -896 2764 -624
+Q 2870 -352 2867 54
+L 2867 976
+L 2922 976
+L 2922 3456
+L 3341 3456
+L 3341 48
+Q 3341 -99 3333 -235
+Q 3325 -371 3302 -502
+Q 3242 -890 3051 -1139
+Q 2861 -1389 2552 -1510
+Q 2243 -1632 1821 -1632
+z
+M 1789 -96
+Q 1306 -96 963 145
+Q 621 387 438 800
+Q 256 1213 256 1731
+Q 256 2246 437 2659
+Q 618 3072 957 3312
+Q 1296 3552 1770 3552
+Q 2256 3552 2589 3315
+Q 2922 3078 3093 2667
+Q 3264 2256 3264 1731
+Q 3264 1216 3094 801
+Q 2925 387 2595 145
+Q 2266 -96 1789 -96
+z
+M 1837 342
+Q 2205 342 2445 521
+Q 2685 701 2803 1016
+Q 2922 1331 2922 1731
+Q 2922 2138 2803 2450
+Q 2685 2762 2446 2938
+Q 2208 3114 1846 3114
+Q 1475 3114 1232 2931
+Q 989 2749 872 2435
+Q 755 2122 755 1731
+Q 755 1338 875 1022
+Q 995 707 1235 524
+Q 1475 342 1837 342
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#Manrope-Regular-4d"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(84.050018 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(142.500031 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(198.050034 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(257.450043 0)"/>
+    <use xlink:href="#Manrope-Regular-75" transform="translate(277.450043 0)"/>
+    <use xlink:href="#Manrope-Regular-70" transform="translate(336.850052 0)"/>
+    <use xlink:href="#Manrope-Regular-77" transform="translate(396.050064 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(472.800079 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(528.350082 0)"/>
+    <use xlink:href="#Manrope-Regular-64" transform="translate(564.400085 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(623.650085 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(643.650085 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(679.100082 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(738.250092 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(774.300095 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(829.650101 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(888.100113 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(908.100113 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(931.450119 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(990.850128 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(1010.850128 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(1069.30014 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(1124.850143 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(1180.20015 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1239.600159 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(1259.600159 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(1295.050156 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(1318.400162 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1353.850159 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(1393.900162 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1453.300171 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(1473.300171 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(1532.45018 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1567.900177 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(1587.900177 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(1640.400177 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(1695.750183 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(1751.300186 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(1774.650192 0)"/>
+    <use xlink:href="#Manrope-Regular-64" transform="translate(1833.100204 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1892.350204 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1912.350204 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(1952.400208 0)"/>
+    <use xlink:href="#Manrope-Regular-6d" transform="translate(1975.750214 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2060.550232 0)"/>
+    <use xlink:href="#Manrope-Regular-2e" transform="translate(2119.000244 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2144.35025 0)"/>
+    <use xlink:href="#Manrope-Regular-54" transform="translate(2164.35025 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(2224.000259 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2283.400269 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2341.850281 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(2361.850281 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(2385.200287 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(2440.75029 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(2493.25029 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2533.300293 0)"/>
+    <use xlink:href="#Manrope-Regular-70" transform="translate(2553.300293 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(2612.500305 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(2668.050308 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2727.450317 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(2785.90033 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2809.250336 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2829.250336 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(2887.700348 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(2947.100357 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(2970.450363 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(3026.000366 0)"/>
+    <use xlink:href="#Manrope-Regular-67" transform="translate(3062.050369 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3121.250381 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(3179.700394 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3232.200394 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(3252.200394 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(3292.250397 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3351.650406 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3410.100418 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(3430.100418 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(3453.450424 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(3509.000427 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3549.05043 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3607.500443 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(3627.500443 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(3662.950439 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(3722.100449 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(3758.150452 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3813.500458 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3871.95047 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(3891.95047 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(3947.500473 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3987.550476 0)"/>
+    <use xlink:href="#Manrope-Regular-34" transform="translate(4007.550476 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(4066.500488 0)"/>
+    <use xlink:href="#Manrope-Regular-6d" transform="translate(4086.500488 0)"/>
+    <use xlink:href="#Manrope-Regular-2f" transform="translate(4171.300507 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(4210.050507 0)"/>
+    <use xlink:href="#Manrope-Regular-2e" transform="translate(4262.550507 0)"/>
+   </g>
+  </g>
+  <g id="text_83">
+   <!-- Scaled time $Ut/R$   ·   Each point lies at the interval midpoint -->
+   <g style="fill: #162f47" transform="translate(342.66 559.368) scale(0.12 -0.12)">
+    <defs>
+     <path id="Manrope-Regular-53" d="M 2048 -96
+Q 1565 -96 1179 65
+Q 794 227 542 524
+Q 291 822 214 1232
+L 694 1312
+Q 810 864 1181 609
+Q 1552 355 2067 355
+Q 2406 355 2675 462
+Q 2944 570 3097 768
+Q 3251 966 3251 1238
+Q 3251 1418 3187 1544
+Q 3123 1670 3017 1753
+Q 2912 1837 2787 1893
+Q 2662 1949 2544 1984
+L 1376 2333
+Q 1165 2394 985 2488
+Q 806 2582 673 2715
+Q 541 2848 467 3027
+Q 394 3206 394 3437
+Q 394 3827 598 4112
+Q 803 4397 1158 4550
+Q 1514 4704 1968 4701
+Q 2429 4701 2792 4537
+Q 3155 4374 3392 4072
+Q 3629 3770 3706 3357
+L 3213 3267
+Q 3165 3568 2992 3789
+Q 2819 4010 2552 4130
+Q 2285 4250 1965 4253
+Q 1654 4253 1412 4149
+Q 1171 4045 1030 3865
+Q 890 3686 890 3456
+Q 890 3222 1019 3081
+Q 1149 2941 1339 2861
+Q 1530 2781 1709 2730
+L 2611 2464
+Q 2752 2426 2942 2354
+Q 3133 2282 3313 2149
+Q 3494 2016 3612 1801
+Q 3731 1587 3731 1258
+Q 3731 938 3604 685
+Q 3478 432 3249 259
+Q 3021 86 2715 -5
+Q 2410 -96 2048 -96
+z
+" transform="scale(0.015625)"/>
+     <path id="Cmmi10-55" d="M 941 891
+Q 941 656 1033 472
+Q 1125 288 1300 186
+Q 1475 84 1709 84
+Q 1984 84 2245 196
+Q 2506 309 2715 509
+Q 2925 709 3073 965
+Q 3222 1222 3284 1472
+L 3859 3781
+Q 3872 3850 3872 3878
+Q 3872 4147 3378 4147
+Q 3316 4147 3316 4231
+Q 3338 4313 3350 4342
+Q 3363 4372 3425 4372
+L 4813 4372
+Q 4841 4372 4859 4344
+Q 4878 4316 4878 4288
+Q 4878 4284 4865 4239
+Q 4853 4194 4836 4170
+Q 4819 4147 4794 4147
+Q 4181 4147 4084 3756
+L 3506 1447
+Q 3434 1147 3264 864
+Q 3094 581 2845 351
+Q 2597 122 2298 -9
+Q 2000 -141 1691 -141
+Q 1338 -141 1045 14
+Q 753 169 587 447
+Q 422 725 422 1088
+Q 422 1297 469 1472
+L 1088 3956
+Q 1100 4019 1100 4044
+Q 1100 4113 1025 4122
+Q 903 4147 563 4147
+Q 500 4147 500 4231
+Q 522 4313 534 4342
+Q 547 4372 609 4372
+L 2328 4372
+Q 2394 4372 2394 4288
+Q 2391 4272 2381 4234
+Q 2372 4197 2356 4172
+Q 2341 4147 2309 4147
+Q 1919 4147 1766 4103
+Q 1681 4072 1644 3928
+L 1025 1447
+Q 941 1109 941 891
+z
+" transform="scale(0.015625)"/>
+     <path id="Cmmi10-74" d="M 397 519
+Q 397 613 416 697
+L 878 2534
+L 206 2534
+Q 141 2534 141 2619
+Q 166 2759 225 2759
+L 934 2759
+L 1191 3803
+Q 1216 3888 1291 3947
+Q 1366 4006 1459 4006
+Q 1541 4006 1595 3957
+Q 1650 3909 1650 3828
+Q 1650 3809 1648 3798
+Q 1647 3788 1644 3775
+L 1388 2759
+L 2047 2759
+Q 2113 2759 2113 2675
+Q 2109 2659 2100 2621
+Q 2091 2584 2075 2559
+Q 2059 2534 2028 2534
+L 1331 2534
+L 872 684
+Q 825 503 825 372
+Q 825 97 1013 97
+Q 1294 97 1511 361
+Q 1728 625 1844 941
+Q 1869 978 1894 978
+L 1972 978
+Q 1997 978 2012 961
+Q 2028 944 2028 922
+Q 2028 909 2022 903
+Q 1881 516 1612 222
+Q 1344 -72 997 -72
+Q 744 -72 570 93
+Q 397 259 397 519
+z
+" transform="scale(0.015625)"/>
+     <path id="Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="Cmmi10-52" d="M 313 0
+Q 250 0 250 84
+Q 253 100 262 139
+Q 272 178 289 201
+Q 306 225 331 225
+Q 722 225 878 269
+Q 959 297 997 441
+L 1875 3956
+Q 1888 4019 1888 4044
+Q 1888 4113 1813 4122
+Q 1691 4147 1350 4147
+Q 1288 4147 1288 4231
+Q 1291 4247 1300 4286
+Q 1309 4325 1326 4348
+Q 1344 4372 1369 4372
+L 3309 4372
+Q 3541 4372 3791 4319
+Q 4041 4266 4250 4152
+Q 4459 4038 4593 3848
+Q 4728 3659 4728 3406
+Q 4728 3084 4515 2831
+Q 4303 2578 3978 2408
+Q 3653 2238 3347 2169
+Q 3597 2078 3756 1879
+Q 3916 1681 3916 1422
+Q 3916 1388 3914 1370
+Q 3913 1353 3909 1331
+L 3859 763
+Q 3853 638 3847 550
+Q 3841 463 3841 409
+Q 3841 234 3892 129
+Q 3944 25 4097 25
+Q 4297 25 4448 211
+Q 4600 397 4647 616
+Q 4675 672 4709 672
+L 4769 672
+Q 4831 672 4831 588
+Q 4784 403 4682 237
+Q 4581 72 4426 -34
+Q 4272 -141 4091 -141
+Q 3716 -141 3452 26
+Q 3188 194 3188 550
+Q 3188 684 3213 788
+L 3353 1356
+Q 3378 1434 3378 1538
+Q 3378 1803 3198 1954
+Q 3019 2106 2747 2106
+L 1959 2106
+L 1538 416
+Q 1522 363 1522 325
+Q 1522 259 1600 250
+Q 1722 225 2059 225
+Q 2125 225 2125 141
+Q 2103 50 2090 25
+Q 2078 0 2016 0
+L 313 0
+z
+M 1997 2272
+L 2706 2272
+Q 3403 2272 3756 2625
+Q 3919 2788 4014 3039
+Q 4109 3291 4109 3541
+Q 4109 3778 3970 3912
+Q 3831 4047 3626 4097
+Q 3422 4147 3175 4147
+L 2747 4147
+Q 2572 4147 2515 4117
+Q 2459 4088 2413 3928
+L 1997 2272
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-b7" d="M 733 1674
+Q 589 1674 486 1771
+Q 384 1869 384 2016
+Q 384 2163 486 2260
+Q 589 2358 733 2358
+Q 870 2358 968 2260
+Q 1066 2163 1066 2016
+Q 1066 1869 968 1771
+Q 870 1674 733 1674
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-45" d="M 448 0
+L 448 4608
+L 3328 4608
+L 3328 4157
+L 918 4157
+L 918 2563
+L 2944 2563
+L 2944 2112
+L 918 2112
+L 918 451
+L 3328 451
+L 3328 0
+L 448 0
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-76" d="M 1382 0
+L 128 3456
+L 605 3456
+L 1626 614
+L 2640 3456
+L 3123 3456
+L 1869 0
+L 1382 0
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#Manrope-Regular-53"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(61.650009 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(117.000015 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(172.550018 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(195.900024 0)"/>
+    <use xlink:href="#Manrope-Regular-64" transform="translate(254.350037 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(313.600037 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(333.600037 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(373.65004 0)"/>
+    <use xlink:href="#Manrope-Regular-6d" transform="translate(397.000046 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(481.800064 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(540.250076 0)"/>
+    <use xlink:href="#Cmmi10-55" transform="translate(560.250076 0)"/>
+    <use xlink:href="#Cmmi10-74" transform="translate(628.462967 0)"/>
+    <use xlink:href="#Cmmi10-3d" transform="translate(664.546951 0)"/>
+    <use xlink:href="#Cmmi10-52" transform="translate(714.546951 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(790.425858 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(810.425858 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(830.425858 0)"/>
+    <use xlink:href="#Manrope-Regular-b7" transform="translate(850.425858 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(873.075851 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(893.075851 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(913.075851 0)"/>
+    <use xlink:href="#Manrope-Regular-45" transform="translate(933.075851 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(990.075851 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(1045.625854 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(1100.975861 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1160.37587 0)"/>
+    <use xlink:href="#Manrope-Regular-70" transform="translate(1180.37587 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(1239.575882 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(1298.725891 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(1322.075897 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1381.475906 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1421.525909 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(1441.525909 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(1464.875916 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(1488.225922 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(1546.675934 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1599.175934 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(1619.175934 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1674.725937 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1714.77594 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1734.77594 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(1774.825943 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(1834.225952 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1892.675964 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(1912.675964 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(1936.02597 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1995.42598 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2035.475983 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(2093.925995 0)"/>
+    <use xlink:href="#Manrope-Regular-76" transform="translate(2129.975998 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(2180.776001 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(2236.326004 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2259.67601 0)"/>
+    <use xlink:href="#Manrope-Regular-6d" transform="translate(2279.67601 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(2364.476028 0)"/>
+    <use xlink:href="#Manrope-Regular-64" transform="translate(2387.826035 0)"/>
+    <use xlink:href="#Manrope-Regular-70" transform="translate(2447.076035 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(2506.276047 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(2565.426056 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(2588.776062 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(2648.176071 0)"/>
+   </g>
+  </g>
+  <g id="text_84">
+   <!-- The shear runs lose a valid mesh shortly after 1. Counts use the central angle before numerical uncertainty checks. -->
+   <g style="fill: #4b637d" transform="translate(215.298984 594.252) scale(0.11 -0.11)">
+    <defs>
+     <path id="Manrope-Regular-79" d="M 941 -1536
+L 1610 278
+L 1619 -259
+L 106 3456
+L 605 3456
+L 1846 349
+L 1642 349
+L 2787 3456
+L 3267 3456
+L 1411 -1536
+L 941 -1536
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-43" d="M 2314 -96
+Q 1626 -96 1152 209
+Q 678 515 435 1056
+Q 192 1597 192 2304
+Q 192 3011 435 3552
+Q 678 4093 1152 4398
+Q 1626 4704 2314 4704
+Q 3117 4704 3625 4293
+Q 4134 3882 4323 3190
+L 3843 3066
+Q 3696 3613 3315 3933
+Q 2934 4253 2314 4253
+Q 1773 4253 1414 4006
+Q 1056 3760 875 3320
+Q 694 2880 688 2304
+Q 685 1728 865 1289
+Q 1046 851 1409 603
+Q 1773 355 2314 355
+Q 2934 355 3315 676
+Q 3696 998 3843 1542
+L 4323 1418
+Q 4134 726 3625 315
+Q 3117 -96 2314 -96
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-62" d="M 2000 -96
+Q 1523 -96 1193 145
+Q 864 387 694 801
+Q 525 1216 525 1731
+Q 525 2256 696 2667
+Q 867 3078 1200 3315
+Q 1533 3552 2019 3552
+Q 2493 3552 2832 3312
+Q 3171 3072 3352 2659
+Q 3533 2246 3533 1731
+Q 3533 1213 3350 800
+Q 3168 387 2825 145
+Q 2483 -96 2000 -96
+z
+M 445 0
+L 445 4608
+L 918 4608
+L 918 2602
+L 867 2602
+L 867 0
+L 445 0
+z
+M 1952 342
+Q 2314 342 2554 524
+Q 2794 707 2914 1022
+Q 3034 1338 3034 1731
+Q 3034 2122 2915 2435
+Q 2797 2749 2555 2931
+Q 2314 3114 1942 3114
+Q 1581 3114 1342 2938
+Q 1104 2762 985 2450
+Q 867 2138 867 1731
+Q 867 1331 985 1016
+Q 1104 701 1344 521
+Q 1584 342 1952 342
+z
+" transform="scale(0.015625)"/>
+     <path id="Manrope-Regular-6b" d="M 445 0
+L 448 4608
+L 922 4608
+L 922 1792
+L 2464 3456
+L 3091 3456
+L 1472 1728
+L 3302 0
+L 2618 0
+L 922 1664
+L 922 0
+L 445 0
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#Manrope-Regular-54"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(59.650009 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(119.050018 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(177.500031 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(197.500031 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(250.000031 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(309.40004 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(367.850052 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(423.400055 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(459.450058 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(479.450058 0)"/>
+    <use xlink:href="#Manrope-Regular-75" transform="translate(515.500061 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(574.90007 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(634.300079 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(686.800079 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(706.800079 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(730.150085 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(789.300095 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(841.800095 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(900.250107 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(920.250107 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(975.80011 0)"/>
+    <use xlink:href="#Manrope-Regular-76" transform="translate(995.80011 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(1046.600113 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(1102.150116 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(1125.500122 0)"/>
+    <use xlink:href="#Manrope-Regular-64" transform="translate(1148.850128 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1208.100128 0)"/>
+    <use xlink:href="#Manrope-Regular-6d" transform="translate(1228.100128 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(1312.900146 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(1371.350159 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(1423.850159 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1483.250168 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(1503.250168 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(1555.750168 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(1615.150177 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(1674.300186 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1710.350189 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(1750.400192 0)"/>
+    <use xlink:href="#Manrope-Regular-79" transform="translate(1773.750198 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(1826.500198 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(1846.500198 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(1902.050201 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(1937.500198 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(1977.550201 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(2036.000214 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2072.050217 0)"/>
+    <use xlink:href="#Manrope-Regular-31" transform="translate(2092.050217 0)"/>
+    <use xlink:href="#Manrope-Regular-2e" transform="translate(2131.050217 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2156.400223 0)"/>
+    <use xlink:href="#Manrope-Regular-43" transform="translate(2176.400223 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(2247.950226 0)"/>
+    <use xlink:href="#Manrope-Regular-75" transform="translate(2307.100235 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(2366.500244 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(2425.900253 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(2465.950256 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2518.450256 0)"/>
+    <use xlink:href="#Manrope-Regular-75" transform="translate(2538.450256 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(2597.850266 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2650.350266 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2708.800278 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(2728.800278 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(2768.850281 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2828.25029 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(2886.700302 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(2906.700302 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(2962.050308 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(3020.50032 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(3079.90033 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(3119.950333 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(3156.000336 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(3211.550339 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3234.900345 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(3254.900345 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(3310.450348 0)"/>
+    <use xlink:href="#Manrope-Regular-67" transform="translate(3369.850357 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(3429.050369 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3452.400375 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3510.850388 0)"/>
+    <use xlink:href="#Manrope-Regular-62" transform="translate(3530.850388 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3590.0504 0)"/>
+    <use xlink:href="#Manrope-Regular-66" transform="translate(3648.500412 0)"/>
+    <use xlink:href="#Manrope-Regular-6f" transform="translate(3683.950409 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(3743.100418 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(3779.150421 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(3837.600433 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(3857.600433 0)"/>
+    <use xlink:href="#Manrope-Regular-75" transform="translate(3917.000443 0)"/>
+    <use xlink:href="#Manrope-Regular-6d" transform="translate(3976.400452 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(4061.20047 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(4119.650482 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(4155.700485 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(4179.050491 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(4234.400497 0)"/>
+    <use xlink:href="#Manrope-Regular-6c" transform="translate(4289.9505 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(4313.300507 0)"/>
+    <use xlink:href="#Manrope-Regular-75" transform="translate(4333.300507 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(4392.700516 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(4452.100525 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(4507.450531 0)"/>
+    <use xlink:href="#Manrope-Regular-72" transform="translate(4565.900543 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(4601.950546 0)"/>
+    <use xlink:href="#Manrope-Regular-61" transform="translate(4642.000549 0)"/>
+    <use xlink:href="#Manrope-Regular-69" transform="translate(4697.550552 0)"/>
+    <use xlink:href="#Manrope-Regular-6e" transform="translate(4720.900558 0)"/>
+    <use xlink:href="#Manrope-Regular-74" transform="translate(4780.300568 0)"/>
+    <use xlink:href="#Manrope-Regular-79" transform="translate(4820.350571 0)"/>
+    <use xlink:href="#Manrope-Regular-20" transform="translate(4873.100571 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(4893.100571 0)"/>
+    <use xlink:href="#Manrope-Regular-68" transform="translate(4948.450577 0)"/>
+    <use xlink:href="#Manrope-Regular-65" transform="translate(5007.850586 0)"/>
+    <use xlink:href="#Manrope-Regular-63" transform="translate(5066.300598 0)"/>
+    <use xlink:href="#Manrope-Regular-6b" transform="translate(5121.650604 0)"/>
+    <use xlink:href="#Manrope-Regular-73" transform="translate(5171.25061 0)"/>
+    <use xlink:href="#Manrope-Regular-2e" transform="translate(5223.75061 0)"/>
+   </g>
+  </g>
+  <g id="legend_1">
+   <g id="line2d_115">
+    <path d="M 36 99.048
+L 48 99.048
+L 60 99.048
+" style="fill: none; stroke: #162f47; stroke-width: 1.5; stroke-linecap: square"/>
+    <defs>
+     <path id="m3ab3850e11" d="M 0 3
+C 0.795609 3 1.55874 2.683901 2.12132 2.12132
+C 2.683901 1.55874 3 0.795609 3 0
+C 3 -0.795609 2.683901 -1.55874 2.12132 -2.12132
+C 1.55874 -2.683901 0.795609 -3 0 -3
+C -0.795609 -3 -1.55874 -2.683901 -2.12132 -2.12132
+C -2.683901 -1.55874 -3 -0.795609 -3 0
+C -3 0.795609 -2.683901 1.55874 -2.12132 2.12132
+C -1.55874 2.683901 -0.795609 3 0 3
+z
+" style="stroke: #162f47"/>
+    </defs>
+    <g>
+     <use xlink:href="#m3ab3850e11" x="48" y="99.048" style="fill: #162f47; stroke: #162f47"/>
+    </g>
+   </g>
+   <g id="text_85">
+    <!-- Measured -->
+    <g style="fill: #303b49" transform="translate(69.6 103.248) scale(0.12 -0.12)">
+     <use xlink:href="#Manrope-Regular-4d"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(84.050018 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(142.500031 0)"/>
+     <use xlink:href="#Manrope-Regular-73" transform="translate(198.050034 0)"/>
+     <use xlink:href="#Manrope-Regular-75" transform="translate(250.550034 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(309.950043 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(346.000046 0)"/>
+     <use xlink:href="#Manrope-Regular-64" transform="translate(404.450058 0)"/>
+    </g>
+   </g>
+   <g id="patch_71">
+    <path d="M 149.244375 103.248
+L 173.244375 103.248
+L 173.244375 94.848
+L 149.244375 94.848
+z
+" style="fill: #e2e8ef"/>
+   </g>
+   <g id="text_86">
+    <!-- Force tolerance -->
+    <g style="fill: #303b49" transform="translate(182.844375 103.248) scale(0.12 -0.12)">
+     <use xlink:href="#Manrope-Regular-46"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(50.350006 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(109.500015 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(145.550018 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(200.900024 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(259.350037 0)"/>
+     <use xlink:href="#Manrope-Regular-74" transform="translate(279.350037 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(319.40004 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(378.550049 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(401.900055 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(460.350067 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(496.40007 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(551.950073 0)"/>
+     <use xlink:href="#Manrope-Regular-63" transform="translate(611.350082 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(666.700089 0)"/>
+    </g>
+   </g>
+   <g id="line2d_116">
+    <path d="M 293.86125 99.048
+L 305.86125 99.048
+L 317.86125 99.048
+" style="fill: none; stroke: #4771e9; stroke-width: 2; stroke-linecap: square"/>
+    <defs>
+     <path id="m5e074f7bd4" d="M -3 3
+L 3 3
+L 3 -3
+L -3 -3
+z
+" style="stroke: #4771e9; stroke-linejoin: miter"/>
+    </defs>
+    <g>
+     <use xlink:href="#m5e074f7bd4" x="305.86125" y="99.048" style="fill: #4771e9; stroke: #4771e9; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="text_87">
+    <!-- Measured-angle rule -->
+    <g style="fill: #303b49" transform="translate(327.46125 103.248) scale(0.12 -0.12)">
+     <defs>
+      <path id="Manrope-Regular-2d" d="M 384 1814
+L 384 2218
+L 2304 2218
+L 2304 1814
+L 384 1814
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Regular-4d"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(84.050018 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(142.500031 0)"/>
+     <use xlink:href="#Manrope-Regular-73" transform="translate(198.050034 0)"/>
+     <use xlink:href="#Manrope-Regular-75" transform="translate(250.550034 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(309.950043 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(346.000046 0)"/>
+     <use xlink:href="#Manrope-Regular-64" transform="translate(404.450058 0)"/>
+     <use xlink:href="#Manrope-Regular-2d" transform="translate(463.700058 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(505.700058 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(561.250061 0)"/>
+     <use xlink:href="#Manrope-Regular-67" transform="translate(620.65007 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(679.850082 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(703.200089 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(761.650101 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(781.650101 0)"/>
+     <use xlink:href="#Manrope-Regular-75" transform="translate(817.700104 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(877.100113 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(900.450119 0)"/>
+    </g>
+   </g>
+   <g id="line2d_117">
+    <path d="M 466.53 99.048
+L 478.53 99.048
+L 490.53 99.048
+" style="fill: none; stroke: #4771e9; stroke-opacity: 0.5; stroke-width: 5; stroke-linecap: square"/>
+   </g>
+   <g id="text_88">
+    <!-- Range for ±3° -->
+    <g style="fill: #303b49" transform="translate(500.13 103.248) scale(0.12 -0.12)">
+     <defs>
+      <path id="Manrope-Regular-52" d="M 448 0
+L 448 4608
+L 2227 4608
+Q 2294 4608 2379 4603
+Q 2464 4598 2550 4582
+Q 2912 4528 3163 4331
+Q 3414 4134 3544 3836
+Q 3674 3539 3674 3178
+Q 3674 2656 3398 2272
+Q 3123 1888 2611 1789
+L 2448 1750
+L 918 1750
+L 918 0
+L 448 0
+z
+M 3238 0
+L 2330 1875
+L 2781 2048
+L 3779 0
+L 3238 0
+z
+M 918 2198
+L 2214 2198
+Q 2272 2198 2349 2204
+Q 2426 2211 2499 2227
+Q 2736 2278 2888 2422
+Q 3040 2566 3115 2764
+Q 3190 2963 3190 3178
+Q 3190 3392 3115 3592
+Q 3040 3792 2888 3936
+Q 2736 4080 2499 4131
+Q 2426 4147 2349 4152
+Q 2272 4157 2214 4157
+L 918 4157
+L 918 2198
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-b1" d="M 1718 1408
+L 1718 2230
+L 384 2230
+L 384 2634
+L 1718 2634
+L 1718 3456
+L 2122 3456
+L 2122 2634
+L 3456 2634
+L 3456 2230
+L 2122 2230
+L 2122 1408
+L 1718 1408
+z
+M 384 502
+L 384 906
+L 3456 906
+L 3456 502
+L 384 502
+z
+" transform="scale(0.015625)"/>
+      <path id="Manrope-Regular-b0" d="M 1344 2400
+Q 1027 2400 764 2555
+Q 502 2710 347 2971
+Q 192 3232 192 3552
+Q 192 3866 352 4128
+Q 512 4390 774 4547
+Q 1037 4704 1344 4704
+Q 1661 4704 1921 4549
+Q 2182 4394 2339 4133
+Q 2496 3872 2496 3552
+Q 2496 3232 2339 2971
+Q 2182 2710 1921 2555
+Q 1661 2400 1344 2400
+z
+M 1344 2826
+Q 1542 2826 1707 2925
+Q 1872 3024 1971 3189
+Q 2070 3354 2070 3552
+Q 2070 3750 1971 3915
+Q 1872 4080 1707 4179
+Q 1542 4278 1344 4278
+Q 1146 4278 981 4179
+Q 816 4080 717 3915
+Q 618 3750 618 3552
+Q 618 3354 717 3189
+Q 816 3024 981 2925
+Q 1146 2826 1344 2826
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Manrope-Regular-52"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(63.050003 0)"/>
+     <use xlink:href="#Manrope-Regular-6e" transform="translate(118.600006 0)"/>
+     <use xlink:href="#Manrope-Regular-67" transform="translate(178.000015 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(237.200027 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(295.65004 0)"/>
+     <use xlink:href="#Manrope-Regular-66" transform="translate(315.65004 0)"/>
+     <use xlink:href="#Manrope-Regular-6f" transform="translate(351.100037 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(410.250046 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(446.300049 0)"/>
+     <use xlink:href="#Manrope-Regular-b1" transform="translate(466.300049 0)"/>
+     <use xlink:href="#Manrope-Regular-33" transform="translate(526.300064 0)"/>
+     <use xlink:href="#Manrope-Regular-b0" transform="translate(581.600067 0)"/>
+    </g>
+   </g>
+   <g id="line2d_118">
+    <path d="M 599.323125 99.048
+L 611.323125 99.048
+L 623.323125 99.048
+" style="fill: none; stroke-dasharray: 6.29,2.72; stroke-dashoffset: 0; stroke: #d63506; stroke-width: 1.7"/>
+    <g>
+     <use xlink:href="#m100f5ca284" x="611.323125" y="99.048" style="fill: #d63506; stroke: #d63506; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="text_89">
+    <!-- Shear rule -->
+    <g style="fill: #303b49" transform="translate(632.923125 103.248) scale(0.12 -0.12)">
+     <use xlink:href="#Manrope-Regular-53"/>
+     <use xlink:href="#Manrope-Regular-68" transform="translate(61.650009 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(121.050018 0)"/>
+     <use xlink:href="#Manrope-Regular-61" transform="translate(179.500031 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(235.050034 0)"/>
+     <use xlink:href="#Manrope-Regular-20" transform="translate(271.100037 0)"/>
+     <use xlink:href="#Manrope-Regular-72" transform="translate(291.100037 0)"/>
+     <use xlink:href="#Manrope-Regular-75" transform="translate(327.15004 0)"/>
+     <use xlink:href="#Manrope-Regular-6c" transform="translate(386.550049 0)"/>
+     <use xlink:href="#Manrope-Regular-65" transform="translate(409.900055 0)"/>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pb85b4ba0f8">
+   <rect x="63.504" y="140.148" width="267.237209" height="153.867206"/>
+  </clipPath>
+  <clipPath id="p7603696383">
+   <rect x="389.533395" y="140.148" width="267.237209" height="153.867206"/>
+  </clipPath>
+  <clipPath id="p882b3fe286">
+   <rect x="715.562791" y="140.148" width="267.237209" height="153.867206"/>
+  </clipPath>
+  <clipPath id="p05b2f732f3">
+   <rect x="63.504" y="366.332794" width="267.237209" height="153.867206"/>
+  </clipPath>
+  <clipPath id="p83e506d85c">
+   <rect x="389.533395" y="366.332794" width="267.237209" height="153.867206"/>
+  </clipPath>
+  <clipPath id="p5355b6b828">
+   <rect x="715.562791" y="366.332794" width="267.237209" height="153.867206"/>
+  </clipPath>
+ </defs>
+</svg>

@@ -42,3 +42,19 @@ The seven offsets all pass every fifth at 5 and 6. Their central fifth 5 values 
 All 35 primary runs cover the requested intervals. The central value at 2 in fifth 3 is .4701 against .5905, low by .0022 beyond tolerance. At 3 it runs high in fifths 7 and 8. At 4 it runs high from fifth 6. Even the smallest result in fifth 11 is .2368 against .1372, above the .2172 upper limit. The series at 4 should fall below the faster records but stays close to them. The 2–4 data were outside Z3’s inverse search. All other rigid records have the incomplete 29.64 mm nose. With the inferred join at 48.58°, the rim interrupts attachment well before these smooth limits. [Z4](z4-final.md) reports 5/5, 9/9 and 13/13 passes with pinning at 2, 4 and 6. They give no independent late smooth-wall test.
 
 **Reading and outlet checks.** At .01 pitch the four corners of each ±.3°, ±.002 reading box give drag ranges .2337–.2408, .2345–.2414, .2496–.2565 and .2481–.2551 for the first four pairs. These remain low even allowing .004 on drag. The two higher-σ ranges are .2347–.2415 and .2449–.2524. This samples the corners only. A supplementary .005 grid changes each central drag by less than .0003. The peak wake error grows to .018–.035. In all six central cases on both meshes the worst panel is at the outlet, where a unit axial derivative meets prescribed speed above one. Removing the two end panels from the diagnostic leaves a maximum below .016. The full error is retained. The integrated load appears much less sensitive than the velocity there. Direct trapezoids differ from the wall quadrature by less than .00004 over all 63 runs.
+
+## Which misses survive the original checks?
+
+On the main mesh 35 of 44 measured fifths pass at the central angle. Including resolution checks, 33 pass, 5 run high, 3 are marginal and 3 lack a control. All five means through 1 pass. At 2 the .0022 excess miss lies inside a .0046 sensitivity sum. At 3 the sixth and seventh are marginal. The eighth exceeds tolerance by .0172 against .0143 numerical sensitivity. At 4 the sixth through ninth fail even allowing the sum. The eighth, for example, has error +.1151 against .080 allowed and .0137 sensitivity. At 4 the last two and at 5 the last one lack the .032 control. The .025 wide tank also loses the last one at 4. Each interruption is a volume stop. These are point comparisons with the published mean. Trial variation and the assumed band can still matter.
+
+## Secondary test from wall slip
+
+|m/s|First threshold τ|Arc °|Nonnegative / tested panels|L in fifth 4|L in fifth 5|Last usable τ|
+|---:|---:|---:|---:|---:|---:|---:|
+|2|.791|89.87|13/24|.296|.230|1.006|
+|3|.800|89.79|14/25|.248|.168|1.018|
+|4|.804|90.02|15/25|.231|.147|1.022|
+|5|.813|89.37|15/26|.224|.137|1.025|
+|6|.815|89.46|15/26|.220|.132|1.026|
+
+The threshold first occurs near the join to the cylinder, when the cut is already at 111–113° of arc. [Replays](z5-layer.csv) find nonnegative pressure somewhere in every candidate strip at all 783 full states with a threshold crossing. Each strip has at least three panels. The lack of a continuous tensile path prevents opening. All five remain attached and fold soon after τ=1. The 2 m/s third fifth is marginal, 5 misses the fifth and 6 misses the fourth and fifth. The first five at 3 and 4 pass. Treat the other 19 fifths as unavailable. This test combines an instantaneous estimate of a shear zero with an assumed gas access rule. Failure cannot distinguish these assumptions or rule out viscous delay.
