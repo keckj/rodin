@@ -5,3 +5,5 @@
 **The pressure argument is sound within its scope.** At ρ = 1000 kg/m³ the ratio 99 kPa / q is .061 at 57 m/s, .77–1.17 at 16–13 m/s. Even at 38.75 m/s it is .132. S3 nominal off → bound removed .214 of 2.607 m/s excess on W2 and .954 of 4.111 on W4. Unlimited tension is a diagnostic. At one atmosphere a steady deficit much above 99 kPa would pass vapour pressure. The cap alone bounds neither integrated impulse over unknown area and duration nor indirect changes to separation. On the softer shots a comparable pressure scale permits larger effects, without establishing their cause. E1's direct shear, spin and air estimates are conditional on the path and area.
 
 Read [the sources](s4-sources.md) before any simulation. No free shot or film requested or scheduled.
+
+Plan frozen after the source check. Unchanged S2 dynamics imply zero cavity number. The measured comparison is a small-positive-σ screen. Neither the solver nor the measurements can identify an exact zero-σ force by themselves.
