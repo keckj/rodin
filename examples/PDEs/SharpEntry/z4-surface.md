@@ -43,3 +43,7 @@ Stiff aluminium truncates early. Compare the three records from .6 to the last c
 |6|1|.366|.223|.293|.370|.225|
 
 Only 6 supplies both complete late fifths for the stiff aluminium control. At 4–6 the contrast persists even at common stiffness. The nose mass, mass fraction and oscillation frequencies still differ. The paper associates the printed nose with larger cavities in some runs and proposes roughness and wettability. No matched contact angles or release histories are supplied. [Matched windows](z4-paired.csv)
+
+## Distance to the two Z3 calculations
+
+Average the two absolute errors over fifths 4 and 5, using .616 kg for the printed proxy. Distances to [Z3](z3-final.md) release are .133, .077, .069, .049 at 3–6 m/s. Distances to attachment are .106, .163, .171, .190. The printed signal is closer to the released curve than the rigid record is at all four speeds. It is closer to release than to attachment only at 4–6. The same ordering holds at .592 kg. This comparison uses rigid .578 kg calculations for both proxies and cannot identify separation on either surface.
