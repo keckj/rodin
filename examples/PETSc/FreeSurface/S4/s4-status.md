@@ -1,0 +1,7 @@
+# S4 log, UTC
+
+31 Dec 2026, 22:37. Started from 02b2acfb0 on skipping-ball-soft. OAR 2137241 is Running on kraken-c10. Allowed CPUs 144–191, memory nodes 6–7, 369 GiB free in /tmp. Leave the reservation running. All prior archives are read only.
+
+**The pressure argument is sound within its scope.** At ρ = 1000 kg/m³ the ratio 99 kPa / q is .061 at 57 m/s, .77–1.17 at 16–13 m/s. Even at 38.75 m/s it is .132. S3 nominal off → bound removed .214 of 2.607 m/s excess on W2 and .954 of 4.111 on W4. Unlimited tension is a diagnostic. At one atmosphere a steady deficit much above 99 kPa would pass vapour pressure. The cap alone bounds neither integrated impulse over unknown area and duration nor indirect changes to separation. On the softer shots a comparable pressure scale permits larger effects, without establishing their cause. E1's direct shear, spin and air estimates are conditional on the path and area.
+
+Read [the sources](s4-sources.md) before any simulation. No free shot or film requested or scheduled.
