@@ -11,6 +11,9 @@ references = {
 }
 
 
+clock = []
+
+
 def verify():
     for name, ref in references.items():
         theory = name == 'theory'
@@ -28,6 +31,17 @@ def verify():
         measured = [avg(i/5,(i+1)/5) for i in range(5)] + [avg(0,1)]
         print(name, ' '.join(f'{v:.8f}' for v in measured))
         assert np.max(abs(np.array(ref)-measured)) < 5.1e-8
+        if not theory:
+            # Positive shift samples the record later. Never extend the data.
+            for sample,ratio in ((-1,1.),(0,1.),(1,1.),(0,.975),(0,1.025)):
+                shift = sample * (x[1]-x[0])
+                def response(i):
+                    a,b = i/(5*ratio)+shift, (i+1)/(5*ratio)+shift
+                    if a<x[0] or b>x[-1]:
+                        return None
+                    return avg(a,b)/ratio**2
+                clock.append(dict(speed=speed,shiftUs=sample*50,assumedSpeed=speed*ratio,
+                                  **{f'L{i+1}':response(i) for i in range(5)}))
         if name == '4':
             print('4 late',avg(.5,1))
             assert abs(avg(.5,1)-.26706757)<1.e-8
@@ -35,11 +49,21 @@ def verify():
 
 
 verify()
+write("z1-clock.csv",clock)
 rows = {r['id']:r for r in csv.DictReader((root/'z1-table.csv').open())}
 scores = []
 controls = []
-for case in ('600','601','610','611','410','411'):
+for case,law in ((case,law) for case in ('600','601','610','611','410','411')
+                 for law in ('released','attached')):
     def get(stage='fine', n=640, steps=8000, radial=640, box=6, mode='water', growth=.1):
+        if law == "attached":
+            if stage == "radius":
+                stage = "signedwide" if box>6 else "attached"
+            elif stage == "fine":
+                stage = "signedfine" if radial==n==640 else "signedaxes"
+            elif stage == "controls":
+                stage = "signedgrade"
+            mode = "attached"
         key = f'{stage}-{case}-{n}-{steps}-{box}-{mode}-{radial}-{growth}'
         return rows.get(key, {})
     def complete(r):
@@ -51,16 +75,26 @@ for case in ('600','601','610','611','410','411'):
     coarse = base(320)
     if not complete(coarse):
         continue
-    for mode in ('air','vent','jet','grading','angular','normal'):
+    for mode in (('air','vent','jet','grading','angular','normal','release','stress','outer12','outer8','growth025') if law=='released' else ('outer12','outer8','grading')):
         alt = get('controls',160 if mode=='angular' else 320,4000,160 if mode=='normal' else 320,
                   mode=mode if mode in ('air','vent','jet') else 'water',
                   growth=.05 if mode=='grading' else .1)
+        if mode in ('release','stress'):
+            alt=get('model',320,4000,320,mode=mode)
+        if mode=='jet':
+            alt=get('repair',320,4000,320,mode=mode)
+        if mode=='growth025':
+            alt=get('grading',320,4000,320,growth=.025)
+        if mode=='outer8':
+            alt=get('radius',320,4000,320,box=8)
+        if mode=='outer12':
+            alt=get('wider' if law=='released' else 'signedwide',320,4000,320,box=12)
         if complete(alt):
             diff = vals(alt)-vals(coarse)
-            controls.append(dict(case=case,control=mode, **dict(zip(features,diff)),
+            controls.append(dict(case=case,law=law,control=mode, **dict(zip(features,diff)),
                                  lost=float(alt['removed']),cutEnergy=float(alt['cutEnergy']),
                                  airImpulse=float(alt['air'])))
-    if not all(complete(r) for r in (base(40),base(80),base(160),base(160,2000),
+    if not all(complete(r) for r in (base(80),base(160),base(160,2000),
                                      base(320,2000),get('radius',320,4000,320,8))):
         continue
     fine = get()
@@ -72,7 +106,7 @@ for case in ('600','601','610','611','410','411'):
         continue
     f = vals(fine)
     delta = {k:f-vals(r) for k,r in neighbours.items()}
-    trend = [vals(base(n)) for n in (40,80,160,320)] + [vals(get(steps=4000))]
+    trend = [vals(base(n)) if complete(base(n)) else [None]*len(f) for n in (40,80,160,320)] + [vals(get(steps=4000))]
     uncertainty = (np.maximum(abs(delta['space']),abs(delta['angular'])+abs(delta['normal']))+
                    abs(delta['time'])+abs(delta['width']))
     grade = get('controls',320,4000,320,growth=.05)
@@ -80,7 +114,7 @@ for case in ('600','601','610','611','410','411'):
     combined = uncertainty+abs(gradeDelta)
     losses = ('projectionGross','mixingGross')
     falling = all(float(fine[k]) < float(coarse[k]) < float(base(160,2000)[k]) for k in losses)
-    print(case,'L',' '.join(f'{v:.6f}' for v in f),'U',' '.join(f'{v:.5f}' for v in uncertainty))
+    print(case,law,'L',' '.join(f'{v:.6f}' for v in f),'U',' '.join(f'{v:.5f}' for v in uncertainty))
     print('grading', ' '.join(f'{v:.6f}' for v in gradeDelta),'losses fall',falling)
     for name in (['6','theory'] if case[1]=='0' else [case[0]]):
         for i,ref in enumerate(references[name]):
@@ -91,6 +125,8 @@ for case in ('600','601','610','611','410','411'):
             matched = (change is None or
                        all(abs(x[i])<=change for x in delta.values()))
             def verdict(u):
+                if not np.isfinite(u):
+                    return 'missing'
                 if not matched or not falling:
                     return 'no resolution pass'
                 if abs(error)+u<=tol:
@@ -98,7 +134,7 @@ for case in ('600','601','610','611','410','411'):
                 if abs(error)-u>tol:
                     return 'outside'
                 return 'edge'
-            scores.append(dict(case=case,comparator=name,quantity=features[i],target=ref,
+            scores.append(dict(case=case,law=law,comparator=name,quantity=features[i],target=ref,
                 **{f'n{n}_cap4000':v[i] for n,v in zip((40,80,160,320,640),trend)},
                 finest=f[i],error=error,tolerance=tol,pointWithin=int(passed),changeLimit=change,
                 **{k:v[i] for k,v in delta.items()},changesWithin=int(matched),
@@ -116,7 +152,7 @@ if controls:
         if tests:
             print(mode,len(tests),'max bin',max(abs(x[k]) for x in tests for k in features[:5]),
                   'removed',max(x['lost'] for x in tests))
-for stage in ('earlyA','earlyDiag','earlyB','radius','fine','controls'):
+for stage in sorted(set(r['stage'] for r in rows.values())):
     data=[r for r in rows.values() if r['stage']==stage]
     valid=[r for r in data if r.get('code')=='0']
     print(stage,len(data),len(valid),sum(int(r['ledgerPass']) for r in valid))

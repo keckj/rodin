@@ -65,6 +65,12 @@ def reduce(path):
                                     -row['cutEnergy']-row['mixing']-row['projection']-a['K'][-1])
     row['volumeDrift'] = max(abs(a['wetVolume']-np.cumsum(a['portMass']-a['removed'])
                                  -a['wetVolume'][0]+a['portMass'][0]-a['removed'][0]))
+    if "closure" in a.dtype.names:
+        for k in ("wetGas","slack","clipping","mobility","headWork","headPower",
+                  "pressureNorm","capacityResidual","closure"):
+            row[k] = np.sum(a[k])
+            row[k+'Gross'] = np.sum(abs(a[k]))
+        row['closureMax'] = max(abs(a['closure']))
     row['ledgerPass'] = int(min(row['projectionMin'],row['mixingMin'])>=-1.e-9 and
                             max(v for k,v in row.items() if k.endswith(('Max','AbsSum','Residual'))
                                 or k in ('reconstructedEnergy','volumeDrift'))<1.e-7)

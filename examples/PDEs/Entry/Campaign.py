@@ -24,13 +24,38 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
     cases.append((name, args))
 
 
-if phase in ("attached", "signedfine", "signedaxes", "signedwide", "repair", "grading"):
+if phase == "remaining":
+    binary = "build/examples/PDEs/Diagnostic"
+    phases = ("signedfine","signedaxes","signedwide","model")
+    for group in phases:
+        shutil.copy2(binary,archive/group)
+    # Longest cases first. Each tuple fixes stage, angular and radial
+    # resolution, inverse cap, outer radius and independent physical closure.
+    for group,n,r,steps,box,mode in (
+        ("signedfine",640,640,8000,8,"attached"),
+        ("signedfine",640,640,8000,6,"attached"),
+        ("signedaxes",640,320,8000,6,"attached"),
+        ("signedfine",640,640,4000,6,"attached"),
+        ("signedaxes",320,640,8000,6,"attached"),
+        ("signedaxes",320,320,8000,6,"attached"),
+        ("signedwide",320,320,4000,12,"attached"),
+        ("signedwide",320,320,4000,8,"attached"),
+        ("model",320,320,4000,6,"stress"),
+        ("model",320,320,4000,6,"release")):
+        for speed,free in ((6,0),(6,1),(4,1)):
+            for cylinder in (0,1):
+                add(n,steps,speed,free,cylinder,box,mode,r)
+                name,args = cases.pop()
+                cases.append((name.replace("remaining-",group+"-"),args))
+elif phase in ("signedgrade", "attached", "signedfine", "signedaxes", "signedwide", "repair", "grading"):
     binary = "build/examples/PDEs/Diagnostic"
     for speed, free in ((6, 0), (6, 1), (4, 1)):
         for cylinder in (0,1):
             def signed(n,steps,**kw):
                 add(n,steps,speed,free,cylinder,mode="attached",**kw)
-            if phase == "attached":
+            if phase == "signedgrade":
+                signed(320,4000,growth=.05)
+            elif phase == "attached":
                 for n in (80,160,320):
                     for steps in (2000,4000):
                         signed(n,steps)
@@ -114,11 +139,27 @@ print(pool, flush=True)
 if phase == "fine":
     print("Next offset",len(pool),flush=True)
 active = {}
+previous = {}
+if phase == "remaining":
+    # Only use slots of this job whose previous monitored runs have returned.
+    for log in (archive/'logs').glob('*.jsonl'):
+        for line in log.read_text().splitlines():
+            if line.endswith('}'):
+                sample = json.loads(line)
+                previous.setdefault(sample["cpu"],set()).add(sample["case"])
+    reserved = {int(s) for s in os.getenv("ENTRY_RESERVED","").split(",") if s}
+    pool = [(node,cpu) for node,cpu in pool if cpu not in reserved]
+    waiting = {cpu:{r for r in past if not (Path("runs")/r/"code").exists()}
+               for cpu,past in previous.items()}
+    print("Unfinished on entry",waiting,flush=True)
 path = archive/'logs'/f'{phase}.jsonl'
 shutil.copy2(binary, archive/phase)
 while active or cases:
     for node, cpu in pool:
         if not cases or cpu in active:
+            continue
+        if phase=="remaining" and any(not (Path("runs")/r/"code").exists()
+                                       for r in waiting.get(cpu,())):
             continue
         name, args = cases.pop(0)
         dest = Path('runs')/name
