@@ -38,6 +38,8 @@ At frame 266 the 70° residual is −.05 px (−.0006 R) at .933 R. At 90° the 
 
 ## Above the waterline
 
+![Film and retained water profiles](z3-surface.svg)
+
 Height h and radius are in dry pixels. Rise is the first sustained loss of light just outside the cylinder radius. The ranges vary side, strip and threshold. The calculated heights are the highest retained points. Both omit the tip and fall well below the observed spray. This test cannot determine the height of the wetting front.
 
 |Frame|τ|Visible rise px|A cut|R cut|
@@ -62,3 +64,85 @@ Height h and radius are in dry pixels. Rise is the first sustained loss of light
 At frame 273 the two sides and three thresholds give 12.89–15.86 and 6.40–7.91 px. The two-frame test within the available model interval changes A by up to .38 and .17 px and R by .81 and .61 px at these heights. At h=40 the film gives 3.71 (2.74–4.77), A 3.19 and R ends below. At h=30 the R total includes 13.52 px of air and about 7.02 px of water. Silhouette alone cannot separate them. Refraction, transparent spray and reflections can all move the edge. Treat these ranges as tests of extraction, without a statistical interpretation.
 
 Define the visible turn at the jet root by a −1 slope on the outer meridian. [Root and rise results](z3-rise.csv) place the calculated turn at (r,h) = (93.1,22.3) for A and (108.0,17.7) for R at frame 273. At those heights the measured radii are 94.2 and 95.6 px. The signed errors are −1.1 and +12.4 px. The measured contour itself rolls back near the strip. Only one of six edge traces has an interior support minimum there. A unique measured tangent point and the actual wall contact remain unresolved. Before τ=.7 both calculated turns are less than 16 px above the strip centre. The late flank favors A under this optical comparison.
+
+## Gravity and residual error
+
+![Mean force and gravity test](z3-force.svg)
+
+One zero-gravity pair covers every initial speed. Its five A values are .92998, .74111, .40343, .21016, .12022. R gives .92998, .75298, .49408, .41930, .39058. The table shows L with gravity minus L without it. This includes changes in the motion of the body and surface.
+
+|m/s|Law|1|2|3|4|5|
+|--:|:--|--:|--:|--:|--:|--:|
+|2|A|.0171|.0460|.0656|.0861|.1100|
+|2|R|.0171|.0468|.0702|.0888|.1065|
+|3|A|.0076|.0203|.0290|.0379|.0483|
+|3|R|.0076|.0207|.0309|.0389|.0465|
+|4|A|.0043|.0114|.0162|.0212|.0270|
+|4|R|.0043|.0116|.0174|.0217|.0260|
+|5|A|.0027|.0074|.0104|.0136|.0173|
+|5|R|.0027|.0074|.0111|.0139|.0166|
+|6|A|.0019|.0051|.0072|.0094|.0120|
+|6|R|.0019|.0052|.0077|.0096|.0115|
+
+Relative to 4, the measured 2 m/s excesses are .156, .079, .120, .101 and .108. A gives .013, .035, .049, .065 and .083. The first-radius mean increases by .049 against .113 measured. At 3 the measured differences are .045, −.034, .007, .041 and .031. A gives .003, .009, .013, .017 and .021. The mean increase is .013 against .018. Thus A captures part of the late increase. It misses much of the 2 m/s excess and even the sign of the second difference at 3. Passing a tolerance on each curve is a weaker test than explaining the differences.
+
+|m/s|Measured mean|A|R|Point failures through 1|
+|--:|--:|--:|--:|:--|
+|2|.63539|.54593|.66325|A low 3, R high 4–5|
+|3|.54064|.50959|.62629|R high 4–5 and mean|
+|4|.52270|.49698|.61356|R high 4–5, mean and late half|
+|5|.53775|.49125|.60773|A low 5, R high 4–5|
+|6|.54226|.48811|.60456|A low 4–5, R high 4–5|
+
+At 2, the A third error −.12138 exceeds the .11809 allowance by .00329, inside the .01873 numerical variation. Fifth 4 and the mean also lie within one variation of their band edges. The joint 1.15 cut failed there. The 1.00 control changed at most .00321. At 3 the R mean misses by .00455 beyond its band, inside .00699 variation. At 4 the .05 rolling peak 1.03253 passes against 1.05 for both. The .5–1 means are .22242 and .43897 against .26707. Both load the body past 45°. Horizontal mean is zero by symmetry.
+
+## How long can the calculation run?
+
+A and R denote attachment to the moving outlet and release by the Z2 pressure rule. Angles measure arc divided by radius from the nose, expressed in degrees. The A angle is a cut position. R onset is a numerical event near 55.5° at all speeds. The final two columns give the last stored primary times.
+
+|m/s|R onset τ|A cut at 1|R contact at 1|A end|R end|
+|--:|--:|--:|--:|--:|--:|
+|2|.29691|130.89|59.78|1.0057|2.012|
+|3|.29794|130.21|59.04|1.0183|2.012|
+|4|.29868|129.93|58.07|1.0218|2.014|
+|5|.29912|129.66|58.24|1.0249|2.020|
+|6|.29906|129.62|58.38|1.0257|2.018|
+
+All 53 attempted A extensions folded a curved element by 1.05. Every primary R run crossed the .01 cumulative volume defect limit on the next step. The .032 pitch reaches 1.590–1.606 and .020 reaches 2.581–2.607. The fine 5 case stops on a clearance check. The others in those two series hit the volume limit. These failures give no physical release time.
+
+|m/s|1–1.2 measured / R|1.2–1.4|1.4–1.6|1.6–1.8*|1.8–2*|
+|--:|:--|:--|:--|:--|:--|
+|2|.294 / .499|— / .506|— / .517*|— / .529|— / .543|
+|3|.185 / .429|.179 / .426|.176 / .426|— / .428|— / .432|
+|4|.157 / .405|.145 / .399|.138 / .396|.137 / .395|.132 / .396|
+|5|.223 / .394|.223 / .386|.223 / .382|.232 / .380|.252 / .379|
+|6|.267 / .388|.262 / .380|.261 / .375|.262 / .371|— / .370|
+
+An asterisk marks incomplete control coverage, including the two rightmost columns. A dash means no complete measured fifth. R is high throughout the measured overlap. The original force tests end at 1.
+
+## Resolution and conservation
+
+[All forward segments](z3-runs.csv) include 55 starts, 181 continuations to 1 and 107 extensions. Of the 181, 170 reached 1. The 2 joint cut, 2 and 3 early-length-only A controls and the 2 early-transition A folded. All six early-transition R cases lost the inner face. The zero-gravity length-only R case exceeded the intrusion check. No failed continuation to 1 contributes scores.
+
+The [signed controls](z3-table.csv) show maximum first-radius fifth changes of .000960 (.032), .000597 (.020), .000103 (cap), .000410 (cap and displacement), .007902 (tank), .001480 (start), .004494 (joint cut), .005582 (late trim), .013645 (transition), .000142 (projection) and .002100 (patch). Six of 50 fifth comparisons reverse direction from .040→.032 to .032→.025. All available last-change tests pass. No asymptotic order is assumed.
+
+Primary stage pressure minima from 2 to 6 are −2.21, −4.92, −8.74, −13.57 and −19.55 kPa gauge. The longer early trim again produces severe startup warnings, reaching −164, −369, −655, −1022 and −1472 kPa. The model has no cavitation response. Retain these controls only as numerical sensitivities.
+
+Through 1, accepted forward runs have maximum cumulative defects .006071 in volume, .010497 in momentum and .012253 in energy or less. Including valid extension samples raises the volume and energy maxima to .00999963 and .013402. Absolute defects per fifth are at most .002025, .003923 and .006941 respectively. In fifth 5 at 6 the wall and momentum impulses are .041535 and .041100 for A, .126329 and .126373 for R. Work and field energy give .041171 and .041394 for A, .124888 and .124912 for R. See [1,097 interval checks](z3-budgets.csv). Maximum residual, body impulse and body work discrepancies stay below 3.25e−14, 7.26e−13 and 8.91e−8. Endpoint trapezoids differ from midpoint impulse by up to .002116.
+
+## Inverse diagnostic only
+
+**A prescribed release history can reach both late targets inside the five bands.** The data were used to select the history. This does not predict when water leaves the wall.
+
+Prescribing only the onset and exposed arc and then allowing full Z2 retreat did not do it. Of 126 requests at each speed, 43 and 36 integrated through 1. The last fifth never fell below .4071 at 5 or .4020 at 6. Many late releases folded or violated clearance. These runs cannot exclude other solutions.
+
+A second scan imposed a lower limit on the wet angle when releasing more panels. Constant limits gave 12 and 17 joint band hits out of 120 requests per speed. Abruptly increasing the limit at .8 failed all 80 refinement attempts. A linear ramp from .75 to .85 gave 33 and 37 completed runs out of 40 each, all within the bands. A local search minimized the larger absolute late error. The selected limits are 80.05°→81.50° at 5 and 75.85°→78° at 6. The actual initial releases occur at (.55092,79.82°) and (.55048,75.82°). The angles at 1 are 81.63° and 78.10°.
+
+|m/s|1|2|3|4|5|Errors 4, 5|
+|--:|--:|--:|--:|--:|--:|:--|
+|5|.93271|.74850|.41755|.27830|.23548|−.00007, +.00010|
+|6|.93188|.74623|.42108|.31568|.26961|+.00006, −.00003|
+
+The first three retain band membership. The third differs from the measured centre by −.04705 and −.05687. The last digits show the extent of fitting. They have no experimental precision. For these histories 7 of 8 unprojected controls at 5 and 5 of 8 at 6 completed. The coarse 5 and coarse, .032 and joint cut 6 exceeded .0001 R intrusion. With Z2 projection all nine settings per speed completed inside all bands. On that series the last two values span .2731–.2785 and .2285–.2357 at 5, .3102–.3159 and .2625–.2699 at 6 to rounding. The largest drift is from changing the tank. The selected unprojected solutions retain tensile pressures below −5 and −6 kPa after release. No physical law for enforcing the limits was supplied or inferred.
+
+[All 1,012 inverse attempts](z3-inverse.csv) include a superseded pilot and 409 completed histories in total. The [2,045 interval checks](z3-inverse-budgets.csv) give maximum absolute momentum and energy differences below .001977 and .006265. Maximum cumulative volume, momentum and energy defects are below .005633, .005526 and .013070.
