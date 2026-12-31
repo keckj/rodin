@@ -25,3 +25,5 @@
 Job 2137241 still needed on c10. The only remaining batch is refine, 16 independent steel runs. The fine W4 time is τ ≈ 7.4 at 15:29. Use JOB=2137241 NODE=kraken-c10 ./on.sh --s3 'bash src/examples/PETSc/FreeSurface/S3/Run.sh progress live'. Leave this reservation to the lead.
 
 18:01. W2 pitch alone, step alone and width finished for off and vent. The speed at the plane changed by about −.023, +.001 and −.042 to −.048 m/s respectively. All 118 archived cases passed the audit. Ten refinements remain on c10. The slowest in physical time is W4 at 1/30 and .005, near τ = 14.4.
+
+20:02. 126 attempts complete. W2 off and vent settle on the tested pair. Joint refinement gives 53.447 m/s for both, about .020 m/s closer to 50.86. Both miss the speed band. W2 angles pass. W4 pitch alone lowers the speed by .176–.178 m/s. Only the two W4 runs at 1/30 and .005 remain. Both are rising near τ = 23. The c10 reservation is still needed.
