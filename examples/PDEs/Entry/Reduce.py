@@ -48,6 +48,9 @@ def reduce(path):
     if row['free']:
         b = mass*(1+.02223*9.81/speed**2*a['t']-a['V'])
         row['bodyResidual'] = max(abs(b-np.cumsum(a['J']+a['air'])))
+    row['J']=sum(a['J'])
+    row['JGross']=sum(abs(a['J']))
+    row['impulseNs']=row['J']*1000*.02223**3*speed
     row['steepNs'] = sum(a['steep'])*1000*.02223**3*speed
     row['maxAngleDeg'] = max(a['contactAngle'])*180/math.pi
     row['maxSpeed'] = max(a['umax'])
@@ -59,6 +62,7 @@ def reduce(path):
         row[k+'Min'] = min(a[k])
     for k in ('massError','momentumError','transpose','energyError',
               'projectionError','mixError','residual'):
+        row[k+'Sum'] = sum(a[k])
         row[k+'Max'] = max(abs(a[k]))
         row[k+'AbsSum'] = sum(abs(a[k]))
     row['reconstructedEnergy'] = abs(row['wallWork']+row['gravityWork']+row['portEnergy']
@@ -72,6 +76,8 @@ def reduce(path):
             row[k+'Gross'] = np.sum(abs(a[k]))
         row['closureMax'] = max(abs(a['closure']))
     if 'turnGap' in a.dtype.names:
+        row['turnLossMin']=min(a['turnLoss'])
+        row['volumeLossMin']=min(a['projection']-a['turnLoss'])
         row['gapMax']=max(abs(a['turnGap']))
         for k in ('turnJ','turnLoss','turnWork','restore','surfaceRows'):
             row[k]=np.sum(a[k])
@@ -89,8 +95,10 @@ def reduce(path):
             row[f'half{j}Deg']=mean(np.rad2deg(a['halfArc']))
             row[f'turnL{j}']=mean(2/np.pi*a['turnJ']/a['dt'])
             row[f'wallMin{j}KPa']=min(a['wallMin'][overlap>0])*speed**2
+    # Work of the water force in L units, averaged over both body kicks.
     row['workL']=np.sum(a['J']*(a['V']+.5*a['J']/mass*int(case[1])))*2/np.pi
-    row['ledgerPass'] = int(min(row['projectionMin'],row['mixingMin'])>=-1.e-9 and
+    row['ledgerPass'] = int(min(row['projectionMin'],row['mixingMin'],
+                                row.get('turnLossMin',0),row.get('volumeLossMin',0))>=-1.e-9 and
                             max(v for k,v in row.items() if k.endswith(('Max','AbsSum','Residual'))
                                 or k in ('reconstructedEnergy','volumeDrift'))<1.e-7)
     row['accepted']=int(row['ledgerPass'] and row['code']==0 and

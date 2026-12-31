@@ -19,6 +19,12 @@ else
 fi
 cd "$Q1"
 case "$1" in
+  verify)
+    for task in "Audit --complete" Compare Report CheckStep; do
+      read -r name opt <<<"$task"
+      ./placement.py env -u LD_LIBRARY_PATH python3 -Bu "src/$P/$name.py" ${opt:+"$opt"} > "$Z1/logs/$name.txt" 2>&1 || { tail -20 "$Z1/logs/$name.txt"; exit 1; }
+    done
+    tail -22 "$Z1/logs/Audit.txt" ;;
   tables)
     for task in Early Reduce Score Contact; do
       ./placement.py env -u LD_LIBRARY_PATH python3 -Bu "src/$P/$task.py" > "$Z1/logs/$task.txt" 2>&1 || { tail -15 "$Z1/logs/$task.txt"; exit 1; }
