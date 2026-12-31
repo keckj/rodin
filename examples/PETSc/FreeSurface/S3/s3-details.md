@@ -59,3 +59,30 @@ The accepted geometry shows distinct radii on every one of the 32 histories. The
 All quantities after first fold in this table are diagnostics through 30 ms. The [energy table](s3-energy.csv) also gives the last step before each fold. A single outer radius omits liquid intervals beneath an overhang. Computing these shots requires resolving the moving material triangles, keeping separate pressure and velocity on disconnected liquid pieces, conservative fluxes as pieces split and reconnect, and verification of small cut cells and work transfer. S2's crease test addressed only the interval geometry. No such solver was developed here.
 
 The solid minimum J exceeded .6537 and the smallest dual capacity ratio was .00009884. Only V2 needed local cut changes, 738 including trial activations. At most 20 coupling iterations were used. No extended solve or material bisection occurred. The largest absolute scaled combined energy residual across the soft histories was below 1.14e−10. The histories show no S1-like energy gain.
+
+## Steel at .04 R and .010
+
+Measured speed and angle are from the L1 transcription. Computed speed in m/s and angle in degrees refer to the first rising bottom return. Times in ms start at tangency. Last speed is at the final observed load. An asterisk means the load persisted to cutoff. Only vent confirmed release. See the [steel records](s3-steel.csv) for components, depth and terminal loads.
+
+|Shot|Measured speed, angle|Law|Plane speed|Plane angle|Plane ms|Last speed|Last ms|
+|---|---|---|---:|---:|---:|---:|---:|
+|W1|56.81, .94|off|57.383|1.012|1.575|57.373|2.293*|
+| | |vent|57.384|1.014|1.577|57.384|1.600|
+| | |bound|57.276|1.026|1.661|57.259|2.379*|
+| | |on|56.357|.957|2.070|56.339|2.788*|
+|W2|50.86, 2.68|off|53.467|2.410|1.798|53.455|2.518*|
+| | |vent|53.466|2.406|1.799|53.466|1.843|
+| | |bound|53.253|2.406|1.858|53.230|2.577*|
+| | |on|51.243|2.356|2.302|51.218|3.022*|
+|W3|47.42, 3.26|off|49.316|3.377|2.168|49.305|2.884*|
+| | |vent|49.313|3.373|2.169|49.313|2.207|
+| | |bound|48.925|3.352|2.261|48.905|2.977*|
+| | |on|44.527|3.344|3.008|44.504|3.725*|
+|W4|38.75, 4.32|off|42.861|4.141|2.794|42.852|3.536*|
+| | |vent|42.856|4.136|2.795|42.856|2.838|
+| | |bound|41.907|4.082|3.014|41.890|3.756*|
+| | |on|34.571|4.140|4.608|34.562|4.939*|
+
+W1 and W3 primary speeds are high by .573–.574 and 1.893–1.896 m/s against .500 and 1.124 allowed. Both angles are within .30°. These are single-setting comparisons. Reported W1 and W2 durations are 1.5 and 2.5 ms. The W2 off last observation is the imposed cutoff. It cannot confirm that duration.
+
+The unlimited film changes W2 to within the speed allowance but misses the angle by .324°. It puts W4 below the speed band. W4 on reached depth 1.102 R, crossed the plane and was still loaded at the overall τ = 80 limit. The tensile controls failed the S2 release test. Their shot comparisons do not change their role.

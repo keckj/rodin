@@ -23,3 +23,5 @@
 15:29. All 16 nominal steel cases finished. W4 on reached the overall τ = 80 limit, still loaded after its crossing. The four nominal S2 histories were byte identical through the crossing. All 112 available records passed the checks. Compared all 96 c48 folders and their inputs to the archive. The first lock check included its own verifier CPU. Excluding that one lock left 83 free and no solver executable. Released only job 2137485 at 15:28 UTC. OAR lists Error after deletion and the job is absent from oarstat -u. No worker was stopped.
 
 Job 2137241 still needed on c10. The only remaining batch is refine, 16 independent steel runs. The fine W4 time is τ ≈ 7.4 at 15:29. Use JOB=2137241 NODE=kraken-c10 ./on.sh --s3 'bash src/examples/PETSc/FreeSurface/S3/Run.sh progress live'. Leave this reservation to the lead.
+
+18:01. W2 pitch alone, step alone and width finished for off and vent. The speed at the plane changed by about −.023, +.001 and −.042 to −.048 m/s respectively. All 118 archived cases passed the audit. Ten refinements remain on c10. The slowest in physical time is W4 at 1/30 and .005, near τ = 14.4.
