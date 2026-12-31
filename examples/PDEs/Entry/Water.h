@@ -8,6 +8,7 @@
 #include <iostream>
 #include "Projection.h"
 #include "Contact.h"
+#include "Wetting.h"
 
 namespace Entry
 {
@@ -83,14 +84,14 @@ namespace Entry
             bool free, const std::string& mode)
         : m_grid(n, h, outer, cylinder, growth), m_projection(m_grid),
           m_water(m_grid.count), m_gap(m_grid.count), m_g(gravity * radius / (speed * speed)),
-          m_inverse(free ? 1 / body : 0), m_velocity(mode == "rest" ? 0 : 1),
-          m_depth(mode == "rest" ? 1 : 0), m_previous(1), m_size(m_grid.count - m_grid.stride),
+          m_inverse(free ? 1 / body : 0), m_velocity((mode == "rest" || mode == "wetrest") ? 0 : 1),
+          m_depth((mode == "rest" || mode == "wetrest") ? 1 : 0), m_previous(1), m_size(m_grid.count - m_grid.stride),
           m_mode(mode)
       {
         for (int i = 0; i < m_grid.count; ++i)
         {
           const auto& node = m_grid.nodes[i];
-          m_water[i].mass = mode == "rest" ?
+          m_water[i].mass = (mode == "rest" || mode == "wetrest") ?
             (i % m_grid.stride <= n ? node.volume : 0) : node.wet;
         }
         // Forward projection of the incident speed, continued over one radius.
@@ -129,12 +130,15 @@ namespace Entry
                      "massError,momentumError,transpose,projection,projectionError,mixing,"
                      "mixError,energyError,gravityWork,wallWork,farWork,K,umax,pmax,"
                      "contactAngle,residual,iterations,retries,wetVolume,wetGas,slack,clipping,"
-                     "mobility,headWork,headPower,pressureNorm,capacityResidual,closure\n";
+                     "mobility,headWork,headPower,pressureNorm,capacityResidual,closure,turnJ,turnWork,turnLoss,turnGap,wetArc,halfArc,wallMin,restore,surfaceRows\n";
         const auto& node = m_grid.nodes;
         auto& p = m_projection.p;
         const int count = m_grid.count;
         Real time = 0;
         Contact contactLog(m_grid);
+        const bool wetted = m_mode == "wetted" || m_mode == "wetrest" || m_mode == "wetdry";
+        std::vector<Real> extra(m_grid.stride);
+        std::vector<Real> debit(m_size);
         std::vector<unsigned char> signedRow(m_size);
         // Limit advective face volume and total donor expenditure separately.
         constexpr Real courant = .46, reserve = .98, minimumStep = 1.e-10;
@@ -142,7 +146,7 @@ namespace Entry
         {
           Real dt = std::min(step, end - time);
           Real V = 0, gas = 0, initialK = 0, workG = 0;
-          int retries = 0;
+          int retries = 0, surfaceRows = 0;
           Real wetGas = 0, airHead = 0;
           for (;;)
           {
@@ -205,6 +209,10 @@ namespace Entry
               const Real f = (port ? 0 : e.area.dot(u)) - e.area[1] * V;
               const int donor = f > 0 ? e.a : e.b;
               e.fraction = fill(donor);
+              // A partial wall volume cannot drain out through its free surface.
+              if (wetted && e.a < m_grid.stride && e.b == e.a + m_grid.stride &&
+                  f > 0 && m_gap[e.a] > 0 && m_gap[e.b] > 0)
+                e.fraction = 0;
               e.flux = f * e.fraction;
               m_water[donor].outgoing += std::abs(f);
               if (port)
@@ -241,10 +249,26 @@ namespace Entry
               for (int i = 0; i < m_size; ++i)
                 signedRow[i] = m_gap[i] == 0 && !contactLog.gas[i];
             }
+            surfaceRows = 0;
+            if (wetted)
+            {
+              for (int i = 0; i < m_size; ++i)
+                signedRow[i] = m_gap[i] == 0;
+            }
             // Re-evaluate the carrier when recoil reverses flow onto a dry donor.
             // Each pass can only disable faces, leaving the full pressure pair intact.
             for (;;)
             {
+              if (wetted)
+              {
+                // Inactive multipliers must be feasible even on an iteration
+                // whose warm start already satisfies the volume tolerance.
+                for (int i = 0; i < m_size; ++i)
+                {
+                  if (!signedRow[i])
+                    p[i] = std::max(0., p[i]);
+                }
+              }
               m_projection.solve(m_gap, dt, m_inverse, signedRow);
               bool rebuild = false;
               for (auto& e : m_grid.faces)
@@ -258,6 +282,35 @@ namespace Entry
                   e.fraction = 0;
                   e.flux = 0;
                   rebuild = true;
+                }
+              }
+              if (wetted && !rebuild)
+              {
+                // A free surface may retreat. Do not feed a signed row from
+                // liquid that is absent or would overdraw a partial support.
+                const auto rate = [&](const Face& e) {
+                  return e.flux + e.mobility * (p[e.a] - p[e.b]) +
+                         e.fraction * e.area[1] * m_inverse * m_projection.impulse;
+                };
+                std::fill(debit.begin(), debit.end(), 0);
+                for (const auto& e : m_grid.faces)
+                {
+                  const Real q = rate(e);
+                  const int donor = q > 0 ? e.a : e.b;
+                  if (donor < m_size)
+                    debit[donor] += dt * std::abs(q);
+                }
+                for (const auto& e : m_grid.faces)
+                {
+                  const Real q = rate(e);
+                  const int donor = q > 0 ? e.a : e.b, to = q > 0 ? e.b : e.a;
+                  if (q && to < m_size && donor < m_size && signedRow[to] && p[to] < 0 &&
+                      m_gap[donor] && debit[donor] > reserve * m_water[donor].mass)
+                  {
+                    signedRow[to] = 0;
+                    ++surfaceRows;
+                    rebuild = true;
+                  }
                 }
               }
               if (!rebuild)
@@ -408,7 +461,6 @@ namespace Entry
               portP -= dm * u[1];
             }
           }
-          contactLog.observe(m_water, p, time, dt);
           Real variance = 0, finalK = 0, umax = 0, volume = 0, cut = 0, cutK = 0;
           for (int i = 0; i < m_size; ++i)
           {
@@ -428,6 +480,22 @@ namespace Entry
               }
             }
           }
+          const Real restored = m_mode == "centred" ? restore(m_grid, m_water, dt, variance) : 0;
+          variance -= restored;
+          Turning turn;
+          if (wetted)
+          {
+            turn.project(m_grid, m_water, V - recoil, m_inverse, dt, p, extra);
+            contact = 0;
+            for (int i = 0; i < m_grid.stride; ++i)
+            {
+              if (p[i] + extra[i] > 0)
+                contact = m_grid.angle * i;
+              peak = std::max(peak, (p[i] + extra[i]) / dt);
+            }
+            momentum -= turn.J;
+          }
+          contactLog.observe(m_water, p, extra, time, dt);
           for (int i = 0; i < m_size; ++i)
           {
             auto& s = m_water[i];
@@ -447,7 +515,7 @@ namespace Entry
             }
             // Suppress roundoff tails before forming reciprocal masses.
             // Account for their complete mass, momentum and energy as outflow.
-            constexpr Real dry = std::numeric_limits<Real>::epsilon() / 100;
+            const Real dry = m_mode == "wetdry" ? 1.e-12 : std::numeric_limits<Real>::epsilon() / 100;
             if ((s.mass > 0 && fill(i) < dry && !p[i]) || vent(i) || (m_mode == "jet" && i < m_grid.stride &&
                             2 * i > m_grid.equator && fill(i) < .1 && !p[i] &&
                             s.u[1] < V))
@@ -473,25 +541,28 @@ namespace Entry
             finalK += kinetic(s);
             umax = std::max(umax, s.u.norm());
           }
-          const Real mixing = kickK + portK - cutK - finalK;
+          const Real mixing = kickK + portK - cutK - finalK + turn.work - turn.loss;
           const Real residual = initialK + workG + wall + portK - cutK -
-                                finalK - projected - variance;
-          m_velocity = V - recoil;
+                                finalK - projected - variance + turn.work - turn.distance;
+          m_velocity = V - recoil - m_inverse * turn.J;
           m_depth += m_velocity * dt;
           time += dt;
           const Real closure = loss - (slack + mobility - norm + J * recoil / 2 -
             clipping - headWork - headPower - capacityResidual);
           std::cout << time << ',' << dt << ',' << m_velocity << ',' << m_depth << ','
-                    << J + wetGas << ',' << steep << ',' << gas << ',' << cut << ',' << cutK << ','
+                    << J + wetGas + turn.J << ',' << steep + turn.steep << ',' << gas << ',' << cut << ',' << cutK << ','
                     << port << ',' << portK << ',' << deltaMass - port + cut << ','
-                    << momentum - portP << ',' << transpose << ',' << loss << ','
-                    << loss - projected << ',' << mixing << ',' << mixing - variance << ','
-                    << residual << ',' << workG << ',' << wall << ',' << 0 << ','
+                    << momentum - portP << ',' << transpose + turn.transpose << ',' << loss + turn.loss << ','
+                    << loss - projected + turn.loss - turn.distance << ',' << mixing << ',' << mixing - variance << ','
+                    << residual << ',' << workG << ',' << wall + turn.work << ',' << 0 << ','
                     << finalK << ',' << umax << ',' << peak << ',' << contact << ','
                     << m_projection.error << ',' << m_projection.iterations << ','
                     << retries << ',' << volume << ',' << wetGas << ',' << slack << ','
                     << clipping << ',' << mobility << ',' << headWork << ',' << headPower
-                    << ',' << norm << ',' << capacityResidual << ',' << closure << std::endl;
+                    << ',' << norm << ',' << capacityResidual << ',' << closure
+                    << ',' << turn.J << ',' << turn.work << ',' << turn.loss << ',' << turn.gap
+                    << ',' << turn.wet << ',' << turn.half << ',' << turn.minimum << ','
+                    << restored << ',' << surfaceRows << std::endl;
         }
         contactLog.save();
       }

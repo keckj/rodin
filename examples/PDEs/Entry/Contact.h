@@ -108,7 +108,8 @@ namespace Entry
       }
 
       template <class States>
-      void observe(const States& water, const std::vector<Real>& p, Real t, Real dt)
+      void observe(const States& water, const std::vector<Real>& p,
+                   const std::vector<Real>& extra, Real t, Real dt)
       {
         if (!m_log.is_open() || t + dt <= .6)
           return;
@@ -160,19 +161,21 @@ namespace Entry
             fullAngle = theta;
           if (s.mass >= node.volume / 2)
             wetAngle = theta;
-          if (p[i] > 0)
+          const Real load = p[i] + extra[i];
+          minimum = std::min(minimum, load / dt);
+          if (load > 0)
             loaded = theta;
           for (int j = 0; j < 2; ++j)
           {
             const Real span = std::max(0., std::min(t + dt, .8 + .2 * j) -
                                           std::max(t, .6 + .2 * j));
             auto& w = m_wall[j * stride + i];
-            w.pressure += span * p[i] / dt;
+            w.pressure += span * load / dt;
             w.full += span * full;
             w.wet += span * s.mass / node.volume;
             w.clip += span * clip * full;
             w.sealed += span * clip * full * (!gas[i]);
-            w.tension += span * (p[i] < 0);
+            w.tension += span * (load < 0);
             if (!i)
               m_duration[j] += span;
           }

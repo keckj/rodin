@@ -56,6 +56,21 @@ case "$1" in
     "$Q1/placement.py" g++ $opts -c "$Q1/src/$P/Entry.cpp" -o Diagnostic.o
     sed -e "s|CMakeFiles/AxisEntry.dir/Entry/Entry.cpp.o|Diagnostic.o|" -e "s| -o AxisEntry | -o Diagnostic |" -e "s|CMakeFiles/AxisEntry.dir/link.d|Diagnostic.d|" "$flags/link.txt" >Diagnostic.sh
     "$Q1/placement.py" bash Diagnostic.sh ;;
+  wetbuild)
+    cd build/examples/PDEs
+    flags=CMakeFiles/AxisEntry.dir
+    opts=$(sed -n "s/^CXX_.* = //p" "$flags/flags.make")
+    "$Q1/placement.py" g++ $opts -c "$Q1/src/$P/Entry.cpp" -o Wetted.o
+    sed -e "s|CMakeFiles/AxisEntry.dir/Entry/Entry.cpp.o|Wetted.o|" -e "s| -o AxisEntry | -o Wetted |" -e "s|CMakeFiles/AxisEntry.dir/link.d|Wetted.d|" "$flags/link.txt" >Wetted.sh
+    "$Q1/placement.py" bash Wetted.sh ;;
+  steady) ./placement.py build/examples/PDEs/Wetted steady | tee "$Z1/logs/steady.txt" ;;
+  wetunit)
+    ./placement.py build/examples/PDEs/Wetted >"$Z1/logs/wetmass.txt"
+    cat "$Z1/logs/wetmass.txt"
+    for n in 40 80 160 320; do
+      ./placement.py build/examples/PDEs/Wetted "$n" "$(./placement.py python3 -c "print(1.6/$n)")" 6 0 .1 4 0 wetrest .001 .01 >"$Z1/logs/wetrest$n.csv"
+      tail -1 "$Z1/logs/wetrest$n.csv"
+    done ;;
   batch) cp "src/$P/Campaign.py" .; python3 -Bu Campaign.py "$2" 2>&1 | tee "$Z1/logs/$2.txt" ;;
   remesh) ./placement.py build/examples/PDEs/AxisRemesh >"$Z1/logs/remesh.txt" 2>&1; grep -E "layer |failure |start " "$Z1/logs/remesh.txt" ;;
   *) exec ./placement.py "$@" ;;

@@ -24,7 +24,39 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
     cases.append((name, args))
 
 
-if phase == "remaining":
+if phase.startswith("wet"):
+    binary = "build/examples/PDEs/Wetted"
+    if phase.startswith("wetcheck"):
+        for n in (80,160,320):
+            add(n,4000,6,1,1,mode="wetted")
+    elif phase == "wetdiff":
+        add(320,4000,6,1,1,mode="centred")
+        add(320,4000,6,1,1,mode="wetdry")
+        add(320,4000,6,1,0,mode="centred")
+    else:
+        for speed,free in ((6,0),(6,1),(4,1)):
+            for cylinder in (0,1):
+                def wet(n,steps,**kw):
+                    add(n,steps,speed,free,cylinder,mode="wetted",**kw)
+                if phase == "wetbase":
+                    for n in (80,160,320):
+                        for steps in (2000,4000):
+                            wet(n,steps)
+                elif phase == "wetfine":
+                    wet(640,8000)
+                    wet(640,8000,outer=8)
+                    wet(640,4000)
+                    wet(640,8000,radial=320)
+                    wet(320,8000,radial=640)
+                    wet(320,8000)
+                elif phase == "wetwide":
+                    wet(320,4000,outer=8)
+                    wet(320,4000,outer=12)
+                    wet(320,4000,growth=.05)
+                else:
+                    raise ValueError(phase)
+        cases.sort(key=lambda c:(-int(c[1][0]),float(c[1][8]),-int(c[1][2])))
+elif phase == "remaining":
     binary = "build/examples/PDEs/Diagnostic"
     phases = ("signedfine","signedaxes","signedwide","model")
     for group in phases:
@@ -140,7 +172,8 @@ if phase == "fine":
     print("Next offset",len(pool),flush=True)
 active = {}
 previous = {}
-if phase == "remaining":
+waiting = {}
+if phase in ("remaining","wetbase","wetfine","wetwide"):
     # Only use slots of this job whose previous monitored runs have returned.
     for log in (archive/'logs').glob('*.jsonl'):
         for line in log.read_text().splitlines():
@@ -158,7 +191,7 @@ while active or cases:
     for node, cpu in pool:
         if not cases or cpu in active:
             continue
-        if phase=="remaining" and any(not (Path("runs")/r/"code").exists()
+        if any(not (Path("runs")/r/"code").exists()
                                        for r in waiting.get(cpu,())):
             continue
         name, args = cases.pop(0)
