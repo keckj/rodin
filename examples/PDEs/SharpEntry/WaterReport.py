@@ -206,7 +206,15 @@ def reduce(path):
 
 def attach():
     """Add the nominal shot, halved and transfer histories to the main table."""
-    entries = list(csv.DictReader(open("out/z4-table.csv")))
+    # Keep the scored quantities together even when the controls extend past the record.
+    first = (
+        "U bin left right measured computed error band verdict source sdUpper limit "
+        "maxChange variation marginal missing"
+    ).split()
+    with open("out/z4-table.csv") as stream:
+        table = csv.DictReader(stream)
+        order = first + [k for k in table.fieldnames if k not in first and not k.startswith("S2_")]
+        entries = [{k: row[k] for k in order} for row in table]
     bykey = {(int(v["U"]), int(v["bin"])): v for v in entries}
     for v in bins:
         if v["chart"] == "vertical":
