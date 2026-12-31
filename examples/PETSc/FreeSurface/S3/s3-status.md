@@ -1,5 +1,15 @@
 # S3 log in UTC
 
+**Finished. The lead can use all of job 2137241 on kraken-c10. S3 no longer needs it. It was left running.** Dedicated job 2137485 was released after its workers finished. No S3 solver or batch monitor remains.
+
+## Closeout
+
+22:31 UTC, 31 December 2026. All 128 runs completed without a numerical stop or restart. The [final report](s3-final.md), [details](s3-details.md), [methods](s3-methods.md), [tables](s3-changes.csv) and [audit](s3-audit.txt) are on fork/skipping-ball-soft. The post-scoring comparison uses the nominal grid only. The missing aggregate W4 vent completion line is documented below.
+
+Archived at `/hoyt/keckj/splash-soft/s3` from 0ac5cfaad. All 128 case folders matched node scratch. All 3,658 entries in MANIFEST.sha256 verified. Its SHA-256 is `87bd6ee1743fc2f2a6caeac8fb7bba3c079fc8a43c13c75cb2ff0b16314d614e`. The archive occupies 494 MiB by du. This handoff follows the sealed snapshot.
+
+## Campaign history
+
 31 December 2026. Branch skipping-ball-soft from e48296086. Read S1, S2 and Z4. Checked oarstat -u. On the lead's 2137241, kraken-c10, 48 physical cores on domains 6–7 (144–191). Keep this job. The base build began under /tmp/keckj-splash-soft-s3-2137241. The source copy and outputs go only to /hoyt/keckj/splash-soft/s3. Use explicit JOB and NODE with ./on.sh --s3.
 
 13:11. The first request with -n was rejected before submission. With --name the full node request 2137485 started immediately on kraken-c48 for 12 h. 192 physical cores on domains 0–7, 384 allowed logical CPUs. Its initial stage extracted the stack then reached an undefined stage action. No solver ran. The load action will stage the finished binaries. Release only this reservation after its workers finish.
