@@ -11,7 +11,7 @@ if [[ $1 == --s3 ]]; then
   H=kraken-cpu.ciment
   W=$(dirname "$(readlink -f "$0")")
   D=/hoyt/keckj/splash-soft/s3
-  export RSYNC_RSH="ssh -T -o BatchMode=yes -o ServerAliveInterval=20 -o ConnectTimeout=20"
+  export RSYNC_RSH="ssh -T -o BatchMode=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ControlMaster=auto -o ControlPath=$W/.s3-%C -o ControlPersist=15"
   info=$($RSYNC_RSH "$H" "oarstat -fj $JOB" </dev/null)
   grep -Eq 'state *= *Running' <<<"$info" && grep -E "network_adresses *=" <<<"$info" | grep -qw "$NODE" || {
     echo "Missing running allocation $JOB on $NODE" >&2
@@ -20,7 +20,7 @@ if [[ $1 == --s3 ]]; then
   case "$1" in
     sync)
       $RSYNC_RSH "$H" "OAR_JOB_ID=$JOB oarsh $NODE 'mkdir -p $D/src'" </dev/null
-      exec rsync -az --exclude=.git --exclude=/resources --exclude=/doc --exclude=/third-party \
+      exec rsync -az --exclude=.git --exclude=__pycache__ --exclude=/resources --exclude=/doc --exclude=/third-party \
         --exclude=/build --exclude=/build-* "$HOME/Documents/rodin-splash-soft/" "$H:$D/src/" </dev/null ;;
     collect) exec rsync -a "$H:$D/report/" "$W/astra/" </dev/null ;;
     *) exec $RSYNC_RSH "$H" "OAR_JOB_ID=$JOB oarsh $NODE 'cd $D && ${1//\'/\'\\\'\'}'" </dev/null ;;

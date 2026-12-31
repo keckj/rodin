@@ -49,17 +49,27 @@ PY
     tail -4 compile.log ;;
   rebuild)
     rsync -a "$STORE/src/$P/" "src/$P/"
+    touch src/$P/{L1/Water.h,S1/SoftEntry.cpp,S2/Power.h}
     trap 'cp -f rebuild.log "$STORE/logs/"' EXIT
     cmake --build build --target PowerEntry SoftEntry -j "$(./placement.py)" > rebuild.log 2>&1 || { tail -30 rebuild.log; exit 1; }
-    cp build/$P/{PowerEntry,SoftEntry} .
+    for binary in PowerEntry SoftEntry; do
+      if [[ $binary == PowerEntry && -f $binary ]]; then
+        cmp "$binary" "build/$P/$binary"
+      else
+        cp "build/$P/$binary" .
+      fi
+    done
+    grep -aq S3_RAYS SoftEntry
+    grep -aq endpointHits SoftEntry
     sed 's/for n in (4, 8):/for n in (6,):/' src/$P/E1/SoftMesh.py > Mesh6.py
-    ./placement.py env -u LD_LIBRARY_PATH python3 Mesh6.py
+    test -f ball6h.mesh || ./placement.py env -u LD_LIBRARY_PATH python3 Mesh6.py
     cp Mesh6.py ball{4,6}h.mesh PowerEntry SoftEntry "$STORE/"
     for binary in SoftEntry PowerEntry; do ldd "$binary" > "$STORE/logs/ldd-$binary"; done
     tail -4 rebuild.log ;;
+  soft) cp "$STORE/SoftEntry" .; grep -aq S3_RAYS SoftEntry ;;
   stage|load)
     cp "$STORE"/{PowerEntry,SoftEntry,ball6h.mesh} .
-    for binary in SoftEntry PowerEntry; do ldd "$binary" | head -18; done ;;
+    for binary in SoftEntry PowerEntry; do ldd "$binary" | sed -n "1,18p"; done ;;
   batch)
     shift
     cp "$STORE/src/$P/S3/Batch.py" "Batch-$1.py"
