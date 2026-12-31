@@ -92,3 +92,46 @@ The unlimited film changes W2 to within the speed allowance but misses the angle
 On the nominal grid the measured speeds of W1, W3 and W4 lie 44%, 60% and 50% of the way from on to either off or vent, rounded to the nearest percent. W2 is .383 m/s below on, the slowest of the three. All four measured angles are outside the three computed angles. Relative to the nearest endpoint, the differences in W1–W4 order are −.017°, +.270°, −.084° and +.179°.
 
 This compares values at the plane. Off and vent passed S2's controlled release test. On failed it and has only one steel grid. The percentages locate the measurements within the computed speed ranges. They supply no film coefficient.
+
+## Steel refinement
+
+Both primary laws give the same direction of change. Finer pitch brings the speed closer to measurement. Halving the time step moves it slightly farther away at either pitch. Increasing the radius alone brings it closer. These changes are small compared with the discrepancy.
+
+The table gives plane speeds and changes in m/s. Start at .04 R and .010. Pitch alone uses R/30. Step alone uses .005. Joint uses both. Wide raises the minimum radius from 4 R to 8 R at the start setting. Range covers the four crossed settings. [All signed changes](s3-changes.csv) include the second pitch and step comparisons.
+
+|Shot and law|Start|Δ pitch|Δ step|Δ joint|Δ wide|Range|Joint speed|Joint angle|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|W2 off|53.4666|−.0227|+.0009|−.0197|−.0479|.0236|53.4469|2.4044°|
+|W2 vent|53.4663|−.0228|+.0010|−.0193|−.0416|.0238|53.4470|2.4011°|
+|W4 off|42.8605|−.1783|+.0100|−.1675|−.1750|.1882|42.6931|4.1387°|
+|W4 vent|42.8560|−.1758|+.0113|−.1640|−.1722|.1872|42.6920|4.1354°|
+
+The speed ranges and radius changes satisfy .3775 m/s for W2 and .897 for W4. All off and vent plane speeds exceed the measurements by more than .755 and 1.794 m/s respectively. The largest plane angle range is .0053° or less and the largest radius change is .0557° or less against .15° allowed. All primary plane angles are within .30° of the measurements. Settling here refers only to these tests.
+
+### Plane and last load on the joint refinement
+
+|Shot and law|Plane ms|Last load ms|Plane m/s|At last load m/s|Release confirmed|
+|---|---:|---:|---:|---:|---|
+|W2 off|1.8073|2.5266|53.4469|53.4381|No, cutoff|
+|W2 vent|1.8079|1.8492|53.4470|53.4467|Yes|
+|W4 off|2.8374|3.5784|42.6931|42.6864|No, cutoff|
+|W4 vent|2.8380|2.8761|42.6920|42.6917|Yes|
+
+All 12 steel runs with vent confirmed release. None of the other 20 did. For vent, scoring at last load also gives high speeds and passing angles on W2 and W4. The largest change between events is −.0102 m/s on wide W4 vent. The larger differences seen with off on the wide domain, −.0797 and −.0663 m/s, end under load.
+
+### Work on the water
+
+The S2 figures of about 52% and 38% are **projection plus mixing** as fractions of wall work. The entries below separate the losses through the whole crossing step. Both laws round to the same tenths of a percent except as shown. The [ledger](s3-energy.csv) also gives the full history and the last observed load in J.
+
+|Shot|Projection, start → joint|Mixing, start → joint|Combined, start → joint|
+|---|---:|---:|---:|
+|W2|4.4% → 3.1%|47.2% → 44.2%|51.6% → 47.3%|
+|W4|2.6% → 1.7%|35.2% → 33.0–33.1%|37.8% → 34.8%|
+
+Halving the step alone raises mixing to 48.5% for W2 and 36.0% for W4. Pitch alone lowers it to 42.8% and 32.2%. At 8 R it reaches 52.0% and 39.9%. No share of the speed error can be assigned to these losses from the comparisons.
+
+## Verification
+
+The [audit](s3-audit.txt) covers all 128 attempts. All completed their specified windows and passed the ledger tests. W2 and W4 off and vent reproduced all S2 rows byte for byte through the crossing. Velocity reconstructed from impulse differed by at most 2.88e−11 m/s. The largest scaled combined energy residual was below 7.70e−9. No pressure, film or mixing step gained more than 1e−9 in scaled units.
+
+All 157,007 sampled CPUs matched their assignments. Repeated samples counted 4,755,491,288 local and 151,039 remote anonymous page observations. Median usage was .99977 CPU per worker. Domain medians across the mixed workloads ranged from .848 to 1.488 steps/s. The final two steel runs finished with return code zero after the workstation reboot. Their individual records and node-local copies match. The aggregate batch log lacks the last vent completion line. The audit uses the case records.

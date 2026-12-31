@@ -29,3 +29,7 @@ Job 2137241 still needed on c10. The only remaining batch is refine, 16 independ
 20:02. 126 attempts complete. W2 off and vent settle on the tested pair. Joint refinement gives 53.447 m/s for both, about .020 m/s closer to 50.86. Both miss the speed band. W2 angles pass. W4 pitch alone lowers the speed by .176–.178 m/s. Only the two W4 runs at 1/30 and .005 remain. Both are rising near τ = 23. The c10 reservation is still needed.
 
 20:52. Demeter rebooted at 20:46. The lead reported both W4 runs advancing near τ = 28.7 at 20:51. No restart. Interim final report uses the 126 completed histories. The nominal comparison of on with off and vent is an addition after scoring. The next check is at least 20 minutes after the lead's observation. Keep 2137241.
+
+21:28. Both original W4 workers and the monitor were running on c10. Off at τ = 34.215, vent at 33.920. Both on assigned CPUs with over 99.99% local anonymous pages at this observation.
+
+22:29. Both finished, off at τ = 57.960 and vent at 48.585. No run restarted. The batch log ends with the off line. Both individual result files record zero exit codes, and all 32 c10 folders match scratch including the two traces. No solver remained. All 128 attempts passed the final audit. Refined W4 gives 42.6931 and 42.6920 m/s against 38.75. Finishing the archive on c10.

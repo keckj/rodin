@@ -1,0 +1,32 @@
+main/W2-off-0.04-0.01-4 S2 through crossing 3001 byte identical True max field change 0.0
+main/W2-vent-0.04-0.01-4 S2 through crossing 3003 byte identical True max field change 0.0
+main/W4-off-0.04-0.01-4 S2 through crossing 4526 byte identical True max field change 0.0
+main/W4-vent-0.04-0.01-4 S2 through crossing 4528 byte identical True max field change 0.0
+128 attempts Counter({'done': 128}) 0 missing
+Max reconstruction differences {'initial_J': 3.552713678800501e-15, 'depth_mm': 3.552713678800501e-15, 'impulse_m_s': 2.878408622564166e-11, 'plane_ms': 3.552713678800501e-15, 'last_ms': 3.552713678800501e-15, 'compression_pct': 0.0, 'projection_J': 3.9968028886505635e-15, 'mixing_J': 4.218847493575595e-15, 'loss_fraction': 3.0531133177191805e-16, 'ledger_J': 2.6067167774180895e-11, 'duration_ms': 2.8066438062523957e-13, 'fold_ms': 8.881784197001252e-16, 'fit_m_s': 9.201528428093297e-13}
+Scaled energy checks Counter({'True': 128})
+Placement by physical NUMA domain. Node domain cases samples misses local remote median_CPU median_steps/s
+kraken-c10 6 16 59887 0 1972760183 59887 0.99963 0.90517
+kraken-c10 7 16 50052 0 1793176131 50052 0.99985 0.84767
+kraken-c48 0 13 4841 0 101470917 4841 0.99977 1.48846
+kraken-c48 1 13 5968 0 123876674 0 0.99978 1.25903
+kraken-c48 2 12 5288 0 110162326 5288 0.9998 1.04467
+kraken-c48 3 11 6585 0 136363796 6585 0.99979 1.2013
+kraken-c48 4 13 5334 0 113186860 5334 0.99948 1.23101
+kraken-c48 5 13 6586 0 138168939 6586 0.99978 1.09325
+kraken-c48 6 11 5164 0 109363524 5164 0.99977 1.01113
+kraken-c48 7 10 7302 0 156961938 7302 0.99978 1.11809
+No samples []
+Failures
+After scoring at the nominal plane crossing
+W1 speed_m_s measured 56.81 on 56.35727652545243 off 57.38311671728285 vent 57.38366489623486 signed distance outside range 0.0
+Fraction from on toward off and vent 0.44131968912211583 0.4410839867587897
+W1 deg measured 0.94 on 0.9567027004160742 off 1.0115818078672454 vent 1.0143554045652465 signed distance outside range -0.016702700416074245
+W2 speed_m_s measured 50.86 on 51.24283342441454 off 53.4666079422442 vent 53.466276505338776 signed distance outside range -0.3828334244145424
+W2 deg measured 2.68 on 2.355913430270873 off 2.4096876336257367 vent 2.405896463643261 signed distance outside range 0.2703123663742635
+W3 speed_m_s measured 47.42 on 44.52660920834877 off 49.3158248067114 vent 49.313272902415264 signed distance outside range 0.0
+Fraction from on toward off and vent 0.6041471159996314 0.6044692037248934
+W3 deg measured 3.26 on 3.3443783335081494 off 3.377151871372263 vent 3.3726875557105656 signed distance outside range -0.0843783335081496
+W4 speed_m_s measured 38.75 on 34.5708572310799 off 42.8605208754257 vent 42.855998710570326 signed distance outside range 0.0
+Fraction from on toward off and vent 0.5041390034890745 0.5044141707495787
+W4 deg measured 4.32 on 4.140205192226573 off 4.140728916663863 vent 4.136378876797991 signed distance outside range 0.17927108333613706
