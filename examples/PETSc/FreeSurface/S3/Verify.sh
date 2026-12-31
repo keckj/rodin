@@ -23,7 +23,10 @@ import fcntl
 import os
 from pathlib import Path
 root = Path(os.environ["Q1"])
-locks = list(root.glob("slot-*"))
+# The D1 launcher holds the monitor's own physical slot until this check exits.
+cpu, = os.sched_getaffinity(0)
+locks = [p for p in root.glob("slot-*") if p.name != f"slot-{cpu}"]
+print("Verifier CPU", cpu)
 for path in locks:
     with path.open() as f:
         fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
