@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="510" viewBox="0 0 1060 510">
+<title>Force over the first radius of free entry</title><desc>Hemisphere with cylindrical continuation   ·   Mean upward force divided by ½ρπR²U²   ·   Initial speed U</desc>
+<rect width="1060" height="510" fill="white"/>
+<g font-family="Manrope,DejaVu Sans,sans-serif">
+<text x="30" y="37" text-anchor="start" font-weight="700" fill="#172d44" font-size="24">Force over the first radius of free entry</text>
+<text x="30" y="66" text-anchor="start" font-weight="400" fill="#172d44" font-size="16">Hemisphere with cylindrical continuation   ·   Mean upward force divided by ½ρπR²U²   ·   Initial speed U</text>
+<text x="78" y="116" text-anchor="start" font-weight="700" fill="#172d44" font-size="20">6 m/s</text>
+<rect x="78" y="428.5" width="423" height="1" fill="#d1dce4"/>
+<text x="68" y="434.0" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0</text>
+<text x="78.0" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0</text>
+<rect x="78" y="377.9" width="423" height="1" fill="#d1dce4"/>
+<text x="68" y="383.4" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.2</text>
+<text x="162.60000000000002" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.2</text>
+<rect x="78" y="327.3" width="423" height="1" fill="#d1dce4"/>
+<text x="68" y="332.8" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.4</text>
+<text x="247.20000000000002" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.4</text>
+<rect x="78" y="276.70000000000005" width="423" height="1" fill="#d1dce4"/>
+<text x="68" y="282.20000000000005" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.6</text>
+<text x="331.79999999999995" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.6</text>
+<rect x="78" y="226.1" width="423" height="1" fill="#d1dce4"/>
+<text x="68" y="231.6" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.8</text>
+<text x="416.40000000000003" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.8</text>
+<rect x="78" y="175.5" width="423" height="1" fill="#d1dce4"/>
+<text x="68" y="181.0" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">1</text>
+<text x="501.0" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">1</text>
+<text x="289" y="487" text-anchor="middle" font-weight="400" fill="#172d44" font-size="16">Time in Ut/R</text>
+<text x="418" y="116" text-anchor="start" font-weight="700" fill="#172d44" font-size="15">Measured</text>
+<path d="M 114.30,214.76 120.30,208.76 126.30,214.76 120.30,220.76 114.30,214.76" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 198.90,226.27 204.90,220.27 210.90,226.27 204.90,232.27 198.90,226.27" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 283.50,308.08 289.50,302.08 295.50,308.08 289.50,314.08 283.50,308.08" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 368.10,349.15 374.10,343.15 380.10,349.15 374.10,355.15 368.10,349.15" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 452.70,360.78 458.70,354.78 464.70,360.78 458.70,366.78 452.70,360.78" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<text x="310" y="116" text-anchor="start" font-weight="700" fill="#b83c10" font-size="15">Released</text>
+<rect x="121.56899999999999" y="190.2356137330223" width="35.95500000000001" height="6" fill="#b83c10"/>
+<rect x="206.16899999999998" y="234.1914521959132" width="35.95500000000001" height="6" fill="#b83c10"/>
+<rect x="290.769" y="299.04496100124135" width="35.954999999999984" height="6" fill="#b83c10"/>
+<rect x="375.36899999999997" y="317.4938631851167" width="35.954999999999984" height="6" fill="#b83c10"/>
+<rect x="459.969" y="324.2644752838286" width="35.954999999999984" height="6" fill="#b83c10"/>
+<text x="200" y="116" text-anchor="start" font-weight="700" fill="#224da5" font-size="15">Attached</text>
+<rect x="83.076" y="190.2356137330223" width="35.95500000000001" height="6" fill="#224da5"/>
+<rect x="167.67600000000002" y="237.20378147922696" width="35.95500000000001" height="6" fill="#224da5"/>
+<rect x="252.276" y="322.1050723667005" width="35.954999999999984" height="6" fill="#224da5"/>
+<rect x="336.876" y="370.44533364717284" width="35.954999999999984" height="6" fill="#224da5"/>
+<rect x="421.476" y="392.550804195312" width="35.954999999999984" height="6" fill="#224da5"/>
+<text x="583" y="116" text-anchor="start" font-weight="700" fill="#172d44" font-size="20">4 m/s</text>
+<rect x="583" y="428.5" width="423" height="1" fill="#d1dce4"/>
+<text x="573" y="434.0" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0</text>
+<text x="583.0" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0</text>
+<rect x="583" y="377.9" width="423" height="1" fill="#d1dce4"/>
+<text x="573" y="383.4" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.2</text>
+<text x="667.6" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.2</text>
+<rect x="583" y="327.3" width="423" height="1" fill="#d1dce4"/>
+<text x="573" y="332.8" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.4</text>
+<text x="752.2" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.4</text>
+<rect x="583" y="276.70000000000005" width="423" height="1" fill="#d1dce4"/>
+<text x="573" y="282.20000000000005" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.6</text>
+<text x="836.8" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.6</text>
+<rect x="583" y="226.1" width="423" height="1" fill="#d1dce4"/>
+<text x="573" y="231.6" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">0.8</text>
+<text x="921.4000000000001" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">0.8</text>
+<rect x="583" y="175.5" width="423" height="1" fill="#d1dce4"/>
+<text x="573" y="181.0" text-anchor="end" font-weight="400" fill="#172d44" font-size="14">1</text>
+<text x="1006.0" y="451" text-anchor="middle" font-weight="400" fill="#172d44" font-size="14">1</text>
+<text x="794" y="487" text-anchor="middle" font-weight="400" fill="#172d44" font-size="16">Time in Ut/R</text>
+<text x="923" y="116" text-anchor="start" font-weight="700" fill="#172d44" font-size="15">Measured</text>
+<path d="M 619.30,209.03 625.30,203.03 631.30,209.03 625.30,215.03 619.30,209.03" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 703.90,225.11 709.90,219.11 715.90,225.11 709.90,231.11 703.90,225.11" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 788.50,309.86 794.50,303.86 800.50,309.86 794.50,315.86 788.50,309.86" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 873.10,360.24 879.10,354.24 885.10,360.24 879.10,366.24 873.10,360.24" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<path d="M 957.70,379.55 963.70,373.55 969.70,379.55 963.70,385.55 957.70,379.55" fill="#172d44" stroke="#172d44" stroke-width="1" stroke-linejoin="round" />
+<text x="815" y="116" text-anchor="start" font-weight="700" fill="#b83c10" font-size="15">Released</text>
+<rect x="626.569" y="189.63821708379757" width="35.95500000000004" height="6" fill="#b83c10"/>
+<rect x="711.169" y="232.56715489700198" width="35.95500000000004" height="6" fill="#b83c10"/>
+<rect x="795.769" y="296.60877541951066" width="35.95499999999993" height="6" fill="#b83c10"/>
+<rect x="880.3689999999999" y="314.4224390249701" width="35.95500000000004" height="6" fill="#b83c10"/>
+<rect x="964.969" y="320.6154951088847" width="35.95499999999993" height="6" fill="#b83c10"/>
+<text x="705" y="116" text-anchor="start" font-weight="700" fill="#224da5" font-size="15">Attached</text>
+<rect x="588.076" y="189.63821708379757" width="35.95499999999993" height="6" fill="#224da5"/>
+<rect x="672.676" y="235.62774205088726" width="35.95499999999993" height="6" fill="#224da5"/>
+<rect x="757.2760000000001" y="319.8372386777281" width="35.95499999999993" height="6" fill="#224da5"/>
+<rect x="841.876" y="367.4643415739903" width="35.95499999999993" height="6" fill="#224da5"/>
+<rect x="926.476" y="388.75242270249896" width="35.95500000000004" height="6" fill="#224da5"/>
+</g></svg>

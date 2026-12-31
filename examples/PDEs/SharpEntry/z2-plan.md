@@ -41,3 +41,7 @@ One smaller Courant step trial at coarse pitch folded a curved boundary element 
 ## Geometric check
 
 At saved times the spline following dry-side contact removal occasionally overshoots the solid by a few millionths of a radius (up to 4.57e−6 R in the current samples). Repeat release with post-redistribution and quadratic trace points projected out of the solid when needed. Also change just the late cut limits on the common primary trajectory to distinguish early cut effects from later truncation.
+
+## Timing of tension
+
+In prescribed 6 the second panel inside the cut becomes tensile at .2536, close to the change in cut rule at .25. Move the transition depth alone to .20, .30 and .35 R at .025 pitch. Check both the attached and released solutions, the time of this sign change and the onset of the dry branch. Include sensitivity in the extended uncertainty. The first sign of tension is not an independent prediction of a physical release time.
