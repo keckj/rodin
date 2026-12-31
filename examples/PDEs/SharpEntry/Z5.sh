@@ -15,7 +15,7 @@ if [[ $1 == init ]]; then
   cp inputs/* "$Q1/"
   mkdir "$Q1"/{out,runs,code}
 fi
-cp code/*.py code/Z5*.sh code/z3-records.csv "$Q1/code/"
+cp code/*.py code/Z5*.sh code/z3-records.csv code/z3-table.csv "$Q1/code/"
 cd "$Q1"
 case "$1" in
   init)

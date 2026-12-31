@@ -10,9 +10,9 @@ os.environ["Z2"] = "."
 from Reduce import history, write
 
 rows, profiles = [], []
-for run in sorted(Path("runs/steady").glob("*/")):
-    if run.name == "src":
-        continue
+for run in sorted(
+    p.parent for phase in ("steady", "reading") for p in Path("runs", phase).glob("*/code")
+):
     h, radius, length, sigma, angle = map(float, (run / "args").read_text().split()[:5])
     x, w = (history(run / f) for f in ("history.csv", "wall.csv"))
     a, p, q = (w[k] for k in ("angle", "Cp", "q"))
@@ -27,9 +27,9 @@ for run in sorted(Path("runs/steady").glob("*/")):
     # A separate trapezoidal integral uses only angle and wall speed.
     f = p * np.sin(2 * np.deg2rad(a))
     d = np.trapezoid(f, np.deg2rad(a))
-    for j in np.arange(0, len(a), 4):
-        for i in range(j, j + 4):
-            profiles.append(dict(run=run.name, **{k: v[i] for k, v in w.items()}))
+    speedError = abs(np.loadtxt(run / "speed.csv") - np.sqrt(1 + sigma))
+    for i in range(len(a)):
+        profiles.append(dict(run=run.name, **{k: v[i] for k, v in w.items()}))
     e = abs(end["momentum"] - end["drag"])
     rows.append(
         dict(
@@ -40,6 +40,9 @@ for run in sorted(Path("runs/steady").glob("*/")):
             sigma=sigma,
             **end,
             drift=np.ptp(x["drag"][-5:]),
+            peakPanel=np.argmax(speedError) // speedError.shape[1] + 1,
+            wakePanels=len(speedError),
+            peakInterior=speedError[1:-1].max(),
             fluxError=e,
             trap=d,
             trapError=d - end["drag"],
@@ -53,7 +56,7 @@ for run in sorted(Path("runs/steady").glob("*/")):
             passFlux=int(e < 0.01),
         )
     )
-    if h == 0.01 or run.name.startswith("free"):
+    if h == 0.005 or run.name.startswith("free"):
         print(
             run.name,
             *(

@@ -72,6 +72,22 @@ class Prediction(Test):
         if self.limit is None:
             return False
         j = np.searchsorted(np.degrees(self.profile[:, 0]), self.limit)
+        if self.a.trace:
+            strip = self.profile[j:-1, 2]
+            # Save the pressure test before any opening. Keep stdout identical.
+            with open("test.csv", "a") as out:
+                print(
+                    self.t,
+                    self.limit,
+                    len(strip),
+                    max(strip, default=np.nan),
+                    min(strip, default=np.nan),
+                    np.count_nonzero(strip >= 0),
+                    np.degrees(self.profile[-1, 1]),
+                    self.parameter,
+                    sep=",",
+                    file=out,
+                )
         if j < 1 or len(self.profile) - 1 - j < 3 or np.max(self.profile[j:-1, 2]) >= 0:
             return False
         gap = project(self.state.f[0], self.state.d, self.cyl)[1]
@@ -90,7 +106,7 @@ class Prediction(Test):
 
 
 if __name__ == "__main__":
-    speed, tag, rule, offset = sys.argv[1:]
+    speed, tag, rule, offset, *extra = sys.argv[1:]
     # Last complete fifth of the supplied time support, independent of force.
     ends = {2: 1.2, 3: 1.6, 4: 2.2, 5: 2.0, 6: 1.8}
     a = SimpleNamespace(
@@ -117,7 +133,8 @@ if __name__ == "__main__":
         ramp=False,
         rule=rule,
         offset=float(offset),
+        trace=bool(extra),
         end=ends[int(speed)],
     )
-    vars(a).update(controls[tag])
+    vars(a).update({"pitch": 0.016} if tag == "finer" else controls[tag])
     Prediction(a).run()

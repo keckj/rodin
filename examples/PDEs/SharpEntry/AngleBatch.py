@@ -23,10 +23,20 @@ pool = slots()
 
 
 def jobs():
-    if phase == "steady":
+    if phase in ("steady", "reading"):
         for i, (sigma, angle) in enumerate(
             [(0.042, 77.7), (0.049, 78), (0.050, 76.2), (0.060, 77), (0.083, 80), (0.126, 81.3)]
         ):
+            if phase == "reading":
+                for ds in (-0.002, 0.002):
+                    for da in (-0.3, 0.3):
+                        yield (
+                            f"H{i}-read{ds:+}-{da:+}",
+                            "FixedWake.py",
+                            [0.01, 24, 10, sigma + ds, angle + da],
+                        )
+                yield f"H{i}-refine", "FixedWake.py", [0.005, 24, 10, sigma, angle]
+                continue
             for pitch, radius, length in [
                 (0.04, 24, 10),
                 (0.02, 24, 10),
@@ -39,8 +49,18 @@ def jobs():
                     "FixedWake.py",
                     [pitch, radius, length, sigma, angle],
                 )
+        if phase == "reading":
+            return
         for sigma in [0, 0.04, 0.05]:
             yield f"free-{sigma}", "FixedWake.py", [0.02, 24, 16, sigma, 60, "free"]
+    elif phase == "finer":
+        for u, offset in [(4, 0), (4, 3), (4, -3), (5, 0), (6, 0)]:
+            yield f"M{u}-finer-{offset}", "Angle.py", [u, "finer", "M", offset]
+    elif phase == "replay":
+        for u in range(2, 7):
+            yield f"T{u}-base", "Angle.py", [u, "base", "T", 0, "test"]
+        yield "M4-base-0", "Angle.py", [4, "base", "M", 0, "test"]
+        yield "H2-0.01-24-10", "FixedWake.py", [0.01, 24, 10, 0.050, 76.2]
     elif phase == "pitch":
         tokens = (root / "s4-input").read_text().split()
         assert tokens[2] == "off" and float(tokens[11]) == 0.06
@@ -135,7 +155,7 @@ while active or queue:
         )
         active[cpu] = node, run, proc, time.monotonic(), lock
         print("start", name, proc.pid, node, cpu)
-    time.sleep(0.4 if phase == "steady" else 2)
+    time.sleep(0.4 if phase in ("steady", "reading") else 2)
     for cpu, (node, run, proc, start, lock) in list(active.items()):
         rc = proc.poll()
         elapsed = time.monotonic() - start

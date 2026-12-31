@@ -243,6 +243,11 @@ def table():
                 missing=" ".join(missing),
                 **{"d" + k: v for k, v in shifts.items()},
             )
+            finer = get(tag="finer")
+            if finer is not None and y is not None:
+                row["dfiner"] = finer - y
+                if get(tag="fine") is not None:
+                    row["lastFine"] = finer - get(tag="fine")
             if law == "M":
                 vals = {f"L{j:+}": get(j) for j in range(-3, 4)}
                 valid = [v for v in vals.values() if v is not None]
@@ -256,11 +261,42 @@ def table():
             yield row
 
 
+def endpoints():
+    for (u, key), ref in records.items():
+        if key in ("late", "peak") and u != 4:
+            continue
+        target = float(ref["L"])
+        tol, _bound = limits(key, target)
+        for offset in (-3, 3):
+            values = {
+                tag: entry.get(key)
+                for (law, speed, off, tag), entry in scores.items()
+                if law == "M" and speed == u and off == offset
+            }
+            valid = [x for x in values.values() if x is not None]
+            if not valid:
+                continue
+            yield dict(
+                U=u,
+                bin=key,
+                offset=offset,
+                target=target,
+                band=tol,
+                minimum=min(valid),
+                maximum=max(valid),
+                n=len(valid),
+                low=sum(x < target - tol for x in valid),
+                high=sum(x > target + tol for x in valid),
+                **values,
+            )
+
+
 if __name__ == "__main__":
     for phase in sys.argv[1:]:
         for path in sorted(Path("runs", phase).glob("*/code")):
             reduce(path.parent)
     rows = list(table())
+    write("z5-edges.csv", list(endpoints()))
     write("z5-runs.csv", attempts)
     write("z5-budgets.csv", budgets)
     write("z5-table.csv", rows)
