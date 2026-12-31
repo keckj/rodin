@@ -55,6 +55,10 @@ controls.update(
 )
 
 
+for key in ("tank", "tankFine", "tankFiner", "ultraTwelve"):
+    controls[key + "Seed"] = dict(controls[key], seed=0.15)
+
+
 class Cap(Entry):
     radius = radius
     mass = 0.537 / (1000 * radius**3)
