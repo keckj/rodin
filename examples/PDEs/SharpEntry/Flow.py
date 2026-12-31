@@ -217,9 +217,10 @@ class Entry:
         cut = line(wall[-1], f[0, :2], max(1, round(gap / size)))
         w = self.width
         n = int(np.ceil(1 / (2 * self.h)))
-        side = line(fs[-1, :2], (w, -w), n)
-        floor = line((w, -w), (0.0, -w), n)
-        heights = bisect(grid(w - d, min(self.h, theta / 6), self.growth, 2 * w * self.h))
+        depth = getattr(self.a, "tankDepth", w)
+        side = line(fs[-1, :2], (w, -depth), int(np.ceil(n * (depth / w))))
+        floor = line((w, -depth), (0.0, -depth), n)
+        heights = bisect(grid(depth - d, min(self.h, theta / 6), self.growth, 2 * w * self.h))
         axis = np.column_stack((np.zeros_like(heights), -d - heights))[::-1]
         if state.inner is not None:
             a = state.inner

@@ -12,6 +12,14 @@ import time
 from placement import slots, bind
 
 phase, *options = sys.argv[1:]
+
+
+def skipped(path, reason):
+    path.mkdir()
+    (path / "skipped").write_text(reason + "\n")
+    print(path, reason, flush=True)
+
+
 dest = Path("runs", phase)
 dest.mkdir(exist_ok=False)
 src = dest / "src"
@@ -138,12 +146,16 @@ while active or cases:
         name, args = cases.pop(0)
         if args[4] != "-":
             previous = Path(args[4]).parent
+            if (previous / "skipped").exists():
+                skipped(dest / name, f"skipped parent {previous}")
+                lock.close()
+                continue
             if not (previous / "code").exists():
                 cases.append((name, args))
                 lock.close()
                 continue
             if not Path(args[4]).exists():
-                print(name, "missing parent", previous)
+                skipped(dest / name, f"missing start from {previous}")
                 lock.close()
                 continue
         env = dict(os.environ)

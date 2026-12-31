@@ -27,6 +27,7 @@ main = {
     "capTrim",
     "capSeedCheck",
     "capCubic",
+    "capBath",
 }
 extensions = {
     "capExtend",
@@ -37,6 +38,7 @@ extensions = {
     "capSeedLong",
     "capSupLong",
     "capCubicLong",
+    "capBathLong",
 }
 
 

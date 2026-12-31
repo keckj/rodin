@@ -25,6 +25,8 @@ for law in ("off", "vent", "bound", "on"):
         grids = dict(
             steel=(0.04, 0.01),
             finer=(1 / 30, 0.005),
+            finerSpace=(1 / 30, 0.01),
+            finerTime=(0.04, 0.005),
             softFine=(0.05, 25e-6 * u / 0.02964),
             half=(0.0625, 25e-6 * u / 0.02964),
         )
@@ -32,6 +34,8 @@ for law in ("off", "vent", "bound", "on"):
             for us in (50, 25):
                 grids[f"h{h}us{us}"] = (h, us * 1e-6 * u / 0.02964)
         for tag, (h, dt) in grids.items():
+            if not labels and tag in ("finerSpace", "finerTime"):
+                continue
             if labels and tag not in labels:
                 continue
             end = 1.8 if u == 4 else 2.6

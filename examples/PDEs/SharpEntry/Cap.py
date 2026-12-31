@@ -16,6 +16,10 @@ edge = np.arcsin(rim)
 
 
 controls.update(
+    tank=dict(width=0.5 / radius, tankDepth=1 / radius),
+    tankFine=dict(width=0.5 / radius, tankDepth=1 / radius, pitch=0.014),
+    tankFiner=dict(width=0.5 / radius, tankDepth=1 / radius, pitch=0.012),
+    ultraTwelve=dict(width=12.0, pitch=0.014),
     finer=dict(pitch=0.016),
     ultra=dict(pitch=0.014),
     ultraWide=dict(pitch=0.014, width=9.0),
@@ -105,7 +109,7 @@ class Cap(Entry):
         da[0] = (0, -V, (V * V - q * q) / 2 - self.G * a[0, 1])
 
     def compute(self, state):
-        if state.d >= self.width - self.h:
+        if state.d >= getattr(self.a, "tankDepth", self.width) - self.h:
             raise ArithmeticError("tank bottom")
         rate, info = super().compute(state)
         if self.step and self.state is state:
