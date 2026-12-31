@@ -20,7 +20,7 @@ if [[ $1 == init ]]; then
 else
   cp code/CapWater.cpp "$Q1/src/$P/S2/PowerEntry.cpp"
   cp code/WaterBatch.py "$Q1/"
-  cp code/ReplayWater.sh "$Q1/"
+  cp code/ReplayWater.sh code/CheckWater.sh "$Q1/"
   cd "$Q1"
 fi
 S=$Q1/stack
