@@ -40,3 +40,7 @@ Use full-domain scales ρR³, ρR³U, ρR³U². Require each projection and tran
 ## Before entry, after the first static test
 
 Use prescribed laboratory rest at the outer radial face (zero disturbance normal velocity), with relative inflow, atmospheric support in gas and a width check. Use the same hydrostatic pressure difference for the force and volume predictors in full liquid. Scale that difference by the square of the smaller adjacent fill in the transition since the mobility can grow inversely with fill. The pressure face flux and its transpose use full area. Fraction upwinding applies to advected volume, with the corresponding recoil term solved simultaneously. Use n = 40, 80, 160, 320 intervals to the equator and first radial pitch 1.6/n, outer radius 6, radial growth 10% or less. Start the early comparison with step caps .001 and .0005, reducing for outflow CFL. Keep failed prefixes.
+
+## Supplemental refinement before the control runs
+
+At cap .00025 the early first-bin increments increase through .005. Add n=640 (first radial pitch .0025, angular pitch .00245437), cap .000125 and .00025 plus its width and one-coordinate neighbours. Compare once more at n=320 and .000125 for the joint spatial change at fixed cap. Use the same law, tolerances and scoring. Keep the .005 closure and grading controls. Include the larger of the last joint spatial change and sum of separate coordinate changes in the resolution estimate to guard against cancellation.

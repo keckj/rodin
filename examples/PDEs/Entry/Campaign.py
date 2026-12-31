@@ -1,6 +1,5 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Run independent serial meridians, never sharing a physical core."""
-import csv
 import json
 import os
 from pathlib import Path
@@ -29,7 +28,7 @@ if phase.startswith("early"):
     for n in (320, 160, 80, 40):
         for steps in (4000, 2000, 1000):
             add(n, steps)
-elif phase in ("radius", "controls"):
+elif phase in ("radius", "controls", "fine"):
     for speed, free in ((6, 0), (6, 1), (4, 1)):
         for cylinder in (0, 1):
             def run(n=320, steps=4000, **kw):
@@ -42,6 +41,13 @@ elif phase in ("radius", "controls"):
                 run(80)
                 run(40)
                 run(outer=8)
+            elif phase == "fine":
+                run(640, 8000, outer=8)
+                run(640, 8000)
+                run(640)
+                run(640, 8000, radial=320)
+                run(320, 8000, radial=640)
+                run(320, 8000)
             else:
                 run(radial=160)
                 run(160, radial=320)
@@ -51,8 +57,16 @@ elif phase in ("radius", "controls"):
 else:
     raise ValueError(phase)
 
-pool = slots()
+pool = slots()[:-2]
+if phase == "fine":
+    pool = pool[:len(cases)]
+if phase == "controls":
+    pool = pool[int(os.environ.get("ENTRY_OFFSET", "0")):]
+if not pool:
+    raise ValueError("No available physical core")
 print(pool, flush=True)
+if phase == "fine":
+    print("Next offset",len(pool),flush=True)
 active = {}
 path = archive/'logs'/f'{phase}.jsonl'
 shutil.copy2(binary, archive/phase)
@@ -67,14 +81,18 @@ while active or cases:
         with (dest/'history.csv').open('w') as out, (dest/'log').open('w') as log:
             proc = subprocess.Popen(bind(node, cpu) + [binary, *args], stdout=out, stderr=log)
         active[cpu] = node, dest, proc, time.monotonic()
-    time.sleep(.6)
+    time.sleep(3 if phase in ("fine","controls") else .6)
     for cpu, (node, dest, proc, start) in list(active.items()):
         code = proc.poll()
         elapsed = time.monotonic() - start
         hist = dest/'history.csv'
-        lines = hist.read_text().splitlines()
+        with hist.open('rb') as raw:
+            raw.seek(max(0, hist.stat().st_size-2048))
+            lines = raw.read().decode().splitlines()
         last = lines[-1].split(',')[0] if len(lines) > 1 else '0'
         if code is None:
+            with hist.open('rb') as raw:
+                steps = max(0, raw.read().count(b'\n')-1)
             try:
                 root = Path('/proc')/str(proc.pid)
                 stat = (root/'stat').read_text().split()
@@ -88,7 +106,7 @@ while active or cases:
                 sample = dict(case=dest.name, pid=proc.pid, cpu=cpu, node=node,
                               observed=int(stat[38]), pages=pages, elapsed=elapsed,
                               load=(int(stat[13])+int(stat[14]))/os.sysconf('SC_CLK_TCK')/elapsed,
-                              rate=(len(lines)-1)/elapsed, t=last)
+                              rate=steps/elapsed, t=last)
                 with path.open('a') as stream:
                     print(json.dumps(sample), file=stream)
             except (OSError, IndexError):
@@ -97,6 +115,6 @@ while active or cases:
             (dest/'code').write_text(str(code))
             (dest/'seconds').write_text(str(elapsed))
             shutil.copytree(dest, archive/dest)
-            print(dest.name, code, len(lines)-1, last, round(elapsed, 2),
+            print(dest.name, code, hist.read_bytes().count(b"\n")-1, last, round(elapsed, 2),
                   (dest/'log').read_text()[-300:], flush=True)
             del active[cpu]
