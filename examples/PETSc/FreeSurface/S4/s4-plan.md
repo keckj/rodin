@@ -30,3 +30,7 @@ B at depth 1 has full wall supports and force on the original chart edge. Repeat
 The time-marching runs fail the volume test or lose the outer surface. Add a separate steady calculation with Z2's original harmonic mesh, Rodin forms, wall quadrature and smooth free boundary. Solve for a tangent free streamline of unit speed leaving a translating sphere in a zero-σ liquid. Solve for angle and shape together. No spray cut, imposed angle or experimental inputs. This is a supplemental steady boundary problem. Keep the time-marching verdict separate.
 
 Check the wake speed residual, pressure sign, clearance, linear residual and the axial momentum flux at the outside boundaries. Seek peak speed error below .02, integrated force error against momentum below .01, minimum wall Cp above −.02, and require the same pitch and domain force/angle checks. Compare at least three pitches and extend the wake outlet and tank. A solution that fails these checks is diagnostic only.
+
+## Supplemental refinement and finite σ
+
+Halving outer grading growth with .12 late trim reached full immersion within the volume limit, then drifted. Try factors .25 and .125 and refine pitch at .25. Keep the same gates. For the steady independent check, vary the initial angle, pitch and downstream length. Add σ = .04 by changing the free speed to √(1+σ) and referencing all pressures to the cavity. Check the change against the zero case and test outlet sensitivity. This ideal auxiliary comparison cannot correct S2.

@@ -22,6 +22,8 @@ def matrix():
     for tag, jet in [('retain', .05), ('light', .12),
                             ('moderate', .20), ('grading', .12)]:
         yield 'spray', 'Z', 'release', tag, .04, .002, 16, .58, jet, 10
+    for tag, h in [('quarter', .04),('eighth', .04),('quarterFine', .032)]:
+        yield 'refine', 'Z', 'release', tag, h, .002, 16, .58, .12, 10
     for law in ('off','vent'):
         yield 'extend', 'A', law, 'edgeFine', .06, .0125, 5, 6, 0, 10
         yield 'extend', 'B10', law, 'edgeFine', .06, .0125, 5, 6, 0, 10
@@ -49,7 +51,15 @@ def launch(name):
     groups = defaultdict(list)
     locks = {}
     chosen = []
+    # Detached children no longer hold a compiler lock.
+    occupied = set()
+    for path in (root/'runs/sharp').glob('*/meta.json'):
+        pid = json.loads(path.read_text())['pid']
+        if (Path('/proc')/str(pid)/'cwd').resolve() == path.parent:
+            occupied.add(json.loads(path.read_text())['cpu'])
     for node, cpu in slots():
+        if cpu in occupied:
+            continue
         lock = (root/f"slot-{cpu}").open("a")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -78,6 +88,8 @@ def launch(name):
         tokens = []
         if case == 'Z':
             env.pop('LD_LIBRARY_PATH', None)
+            if name == 'refine':
+                env['LATE'] = '.125' if tag == 'eighth' else '.25'
             if name == 'spray':
                 env['LATE'] = '1' if tag == 'grading' else '0.5'
             os.symlink(root/'Element.txt', folder/'Element.txt')

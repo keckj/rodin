@@ -15,3 +15,7 @@ Plan frozen after the source check. Unchanged S2 dynamics imply zero cavity numb
 22:44. B at .7 is running. B at 1 touches the original angular port under load. A has a dilute trace at the edge, with fill under .1 in the first coarse result. Extended the domain checks. Z2 alternate trim split the boundary at τ ≈ 5.29, after exceeding the balance limits.
 
 22:45. The original sharp .032 solution split its boundary near τ = 5.91. Smaller time steps also exceed the volume limit. In the spray tests .05 late trim folded at 1.10. Started the extra angular controls and planned a steady version of the Z2 harmonic calculation.
+
+22:48. The sharp batch parent lost its pipe after copying three cases. Two remaining workers continued on their assigned CPUs. Resume placement sampling by PID, mark three return codes unknown and use the histories and errors. The first steady pilot missed the moving top endpoint in the derivative and divided by an almost zero row sum on the axis. Replaced that quotient by a consistent boundary mass solve and included the end term. Reissued two pilots after fixing a shell working-directory error. At pitch .04 the corrected test gave about .308 and 59°.
+
+The first refinement launcher read the previous batch file while transfer was in flight. No workers started. Relaunched after sync with an additional check of live sharp PIDs before slot selection.
