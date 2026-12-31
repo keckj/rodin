@@ -6,7 +6,7 @@
 
 Two checks support a direct join, with important limits.
 
-- Section 3.2 stops Fig. 3b at nominal contact of the outer edge with **undisturbed** water. The three dashed experimental paths end near τ=.326–.328 by [vector coordinates](RimFigure.py). A 22.225 mm rim gives height 10.029 mm or .33837 R. The plot is close on that scale. The end of a dash is too imprecise to establish the exact height.
+- Section 3.2 stops Fig. 3b at nominal contact of the outer edge with **undisturbed** water. The three dashed experimental paths end near τ=.326–.328 by [vector coordinates](https://github.com/keckj/rodin/blob/38dc2323565129ac9629b4737eb2b313c37c84be/examples/PDEs/SharpEntry/RimFigure.py). A 22.225 mm rim gives height 10.029 mm or .33837 R. The plot is close on that scale. The end of a dash is too imprecise to establish the exact height.
 - If the rigid body alone is .514 kg in both assemblies, the added masses are .023 and .064 kg. Their ratio .359 is close to .361 for the proposed cap volume divided by the 22.23 mm hemisphere volume. This assumes comparable material and mounting details.
 
 The edge radius, sharpness and dry side remain assumptions. No observed separation time is supplied. The [source files](https://github.com/harrislab-brown/WaterEntrySHO/tree/2334a0effd2a035de13272a1c9b0b82a3102b862) extend well beyond the published cutoff. Later data test the total load on the assembly. They do not measure pressure on the nose alone.
