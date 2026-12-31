@@ -12,6 +12,7 @@ pi = np.pi
 out = Path("report")
 out.mkdir(exist_ok=True)
 table, sectors, history, tests = [], [], [], []
+matched = []
 placements = defaultdict(list)
 wake, nose, samples = [], [], []
 
@@ -133,6 +134,37 @@ def shells(path, key, end):
             wake.append(item)
 
 
+def compare(key, t, impulse, angle, rings, sharp=False):
+    """Use midpoint impulse and separate trapezoidal ring estimates for Z2."""
+    ends = np.arange(4) + 2.38
+    lo, hi = ends[0], ends[-1]
+    units = np.diff(np.interp(ends, t, impulse)) * 2 / pi
+    weights = np.diff(np.clip(t, lo, hi), prepend=lo) / (hi - lo)
+
+    def mean(x):
+        return weights @ ((x + np.roll(x, 1)) / 2 if sharp else x)
+
+    item = dict(
+        run=key,
+        begin=lo,
+        end=hi,
+        D=units.mean(),
+        Dspan=np.ptp(units),
+        angle=mean(angle),
+        first=units[0],
+        second=units[1],
+        third=units[2],
+    )
+    total = 0.0
+    for start, stop in [(0, 3), (3, 6), (6, 9), (9, 12), (12, 36)]:
+        drag = sum(mean(v) for j, v in rings.items() if start <= j < stop)
+        item[f"from{5 * start}"] = drag
+        total += drag
+    item.update(ringError=total - units.mean())
+    matched.append(item)
+    return item
+
+
 def wall(path, m, d, row):
     t = d["t"]
     a = m["case"] == "A"
@@ -249,6 +281,9 @@ def wall(path, m, d, row):
         pressureDrag=scaled(d["wallP"]),
     )
     if a:
+        compare(
+            key, t, np.cumsum(d["lift"]), alpha, {k: g["drag"][:, j] for j, k in enumerate(bins)}
+        )
         rear = bins >= 18
         # The peak of each 5 degree bin (not an azimuthal mean).
         rearPeak = g["peak"][select][:, rear].max()
@@ -316,6 +351,8 @@ def sharp(path, m, d, row):
     row.update(
         growthFactor={
             "quarter": 0.25,
+            "quarterWide": 0.25,
+            "quarterTime": 0.25,
             "quarterFine": 0.25,
             "eighth": 0.125,
             "light": 0.5,
@@ -332,6 +369,16 @@ def sharp(path, m, d, row):
         minKPa=d["pmin"].min(),
         endGap=d["gap"][-1],
     )
+    if m["end"] < 10 and valid.all() and abs(t[-1] - m["end"]) < 1e-7:
+        row["use"] = "short control"
+    if last >= 5.38:
+        item = compare(
+            row["run"], t, d["J"], d["angle"], {j: d[f"ring{j}"] for j in range(36)}, True
+        )
+        for k in ("dm", "dp", "de"):
+            item[k] = np.diff(np.interp([2.38, 5.38], t, d[k]))[0]
+        item["momentum"] = item["D"] - 2 * item["dp"] / (3 * pi)
+        item["work"] = item["D"] + 2 * item["de"] / (3 * pi)
     # Never score a failed prefix. Give the last valid time after immersion.
     if last > 2:
         row.update(
@@ -342,26 +389,25 @@ def sharp(path, m, d, row):
         def diff(label):
             return np.diff(np.interp([j, j + 1], t, d[label]))[0]
 
-        take = (t > j) & (t <= j + 1)
         history.append(
             dict(
                 run=row["run"],
                 start=j,
                 drag=2 / pi * diff("J"),
-                active=d["angle"][take].mean(),
+                active=np.average(d["angle"][1:], weights=np.diff(np.clip(t, j, j + 1))),
                 valid=j + 1 <= last + 1.0e-8,
                 dm=diff("dm"),
                 dp=diff("dp"),
                 de=diff("de"),
             )
         )
-    if abs(t[-1] - m["end"]) < 1.0e-7:
+    if abs(t[-1] - 10) < 1.0e-7:
         select = t > m["end"] - 3
         row.update(
             begin=m["end"] - 3,
             D=np.mean([x["drag"] for x in history[-3:]]),
             Dspan=np.ptp([x["drag"] for x in history[-3:]]),
-            contact=np.average(d["angle"][select], weights=delta(t)[select]),
+            contact=np.average(d["angle"][select], weights=delta(np.clip(t, 7, 10))[select]),
         )
         row.update(steady=row["Dspan"] <= 0.01)
 
@@ -400,7 +446,7 @@ for path in sorted(Path("steady").glob("*")):
     auxiliary(path)
     args = (path / "args").read_text().split()
     if not (path / "result").exists():
-        continue
+        raise RuntimeError(f"Pending {path.name}")
     d = read(path / "trace.csv")
     row = dict(
         run="steady-" + path.name,
@@ -462,6 +508,7 @@ for row in table:
             )
         nose.append(item)
     assert abs(sum(x["drag"] for x in nose if x["run"] == row["run"]) - row["D"]) < 1e-8
+write("matched", matched)
 write("aux", samples)
 write("nose", nose)
 write("wake", wake)
@@ -493,6 +540,8 @@ for base in table:
             "wet",
             "mix",
             "mixPct",
+            "pressureDrag",
+            "filmDrag",
             "pressLoss",
             "filmLoss",
             "retainedExport",
@@ -528,3 +577,47 @@ print(
     },
 )
 print("smallest loss", min(a["minLoss"] for a in tests))
+
+print("max work split error", max(abs(r["splitError"]) for r in table if "mix" in r))
+print("unsteady", [r["run"] for r in table if "mix" in r and not r["steady"]])
+print("matched", [r["run"] for r in matched if "momentum" in r])
+
+
+def previous():
+    """Reconstruct water impulse at the existing S3 steel crossings."""
+    s3 = Path("src/examples/PETSc/FreeSurface/S3")
+    with (s3 / "s3-energy.csv").open() as stream:
+        energy = {r["run"]: r for r in csv.DictReader(stream) if r["event"] == "plane"}
+    with (s3 / "s3-steel.csv").open() as stream:
+        data = list(csv.DictReader(stream))
+    for steel in data:
+        if steel["case"] not in ("W2", "W3", "W4"):
+            continue
+        row = energy[steel["run"]]
+        mass = 1000 * float(steel["mass_kg"])
+        speed = float(steel["U_m_s"])
+        angle = np.deg2rad(float(steel["down_deg"]))
+        gravity = 0.00981 * float(steel["plane_ms"])
+        drag = mass * (speed * np.cos(angle) - float(steel["plane_vx_m_s"]))
+        lift = mass * (speed * np.sin(angle) + float(steel["plane_vz_m_s"]) + gravity)
+        yield dict(
+            run=steel["run"],
+            shot=steel["case"],
+            law=steel["law"],
+            h=steel["h_R"],
+            dt=steel["dt_tau"],
+            outer=steel["outer_min_R"],
+            depth=steel["depth_R"],
+            time_ms=steel["plane_ms"],
+            speed=steel["plane_speed_m_s"],
+            drag_mNs=drag,
+            lift_mNs=lift,
+            tilt=degrees(drag, lift),
+            work_J=row["wall_J"],
+            mix_J=row["mixing_J"],
+            mixPct=100 * float(row["mixing_frac_wall"]),
+            projection_J=row["projection_J"],
+        )
+
+
+write("existing", list(previous()))

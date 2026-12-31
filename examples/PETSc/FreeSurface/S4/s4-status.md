@@ -29,3 +29,5 @@ The first refinement launcher read the previous batch file while transfer was in
 23:01. The first complete reduction gave 115 cases. All water ledgers passed. The larger probe finds a dilute core where the chart covers it. At .8 R the original edge carries a small load. Added twelve runs including controls and separate step and size checks for the two extra depths.
 
 23:03. Two quarter-growth sharp runs retain enough history to check an earlier three-unit interval. Added two short controls for this interval only. The six sharp runs reaching 10 still fail the cumulative budgets there.
+
+23:07. Z2 at .032 gives .3341 on 2.38–5.38. The S2 .06 mean on the same interval is .3795 and still drifting beyond the limit. Added an impulse reduction of the existing S3 plane crossings. Rechecked Shlien at source and excluded the paired coefficients fitted to paths. Staged the archived stack, launch copies, build flags, probe headers and version record.
