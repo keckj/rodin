@@ -29,7 +29,7 @@ At σ=.050, Cp starts at 1.050, falls to .162 at 45°, −.174 at 60°, then rec
 |5|222.3|79.93|.486|.509|79.96|80.23|−5.53|
 |6|266.8|78.75|.474|.498|78.83|79.13|−7.48|
 
-These are calculations, with initial Re inferred at the assumed viscosity. The resolved negative strip has 6–7 panels and spans 2.01–2.38 gaps. The predicted opening at 5 and 6 precedes the fitted Z3 times by .042 and .052. No angle ramp was used.
+These are calculations, with initial Re inferred at the assumed viscosity. The resolved negative strip has 6–7 panels and spans 2.01–2.38 gaps. The predicted opening at 5 and 6 precedes the fitted Z3 times by .042 and .052. The full angle sweep gives opening times of .482–.539 at 5 and .471–.526 at 6. Even the latest precedes the fitted .55. No angle ramp was used.
 
 |U|Measured 4 / 5|Computed 4 / 5|Sensitivity 4|Sensitivity 5|Measured / computed mean to 1|
 |---:|---:|---:|---:|---:|---:|
@@ -39,9 +39,9 @@ These are calculations, with initial Re inferred at the assumed viscosity. The r
 |5|.278 / .235|.280 / .252|.255–.310|.219–.286|.538 / .527|
 |6|.316 / .270|.287 / .260|.260–.318|.226–.293|.542 / .529|
 
-The seven offsets all pass every fifth at 5 and 6. Their central fifth 5 values differ by only .0075 against .0343 measured. The angle band alone is broad enough to reverse this small computed difference if varied independently. At 4 the .05 rolling maximum is 1.033, the late half .2846, and the maximum contribution beyond 45° is .115. These pass.
+The seven offsets all pass every fifth at 5 and 6. The computed rise from 5 to 6 in fifth 5 is .0075 at the centre, .0070–.0076 at common offsets, against .0343 measured. The angle band alone is broad enough to reverse this small computed difference if varied independently. At 4 the .05 rolling maximum is 1.033, the late half .2846, and the maximum contribution beyond 45° is .115. These pass.
 
-All 35 primary runs cover the requested intervals. The central value at 2 in fifth 3 is .4701 against .5905, low by .0022 beyond tolerance. At 3 it runs high in fifths 7 and 8. At 4 it runs high from fifth 6. Even the smallest result in fifth 11 is .2368 against .1372, above the .2172 upper limit. The series at 4 should fall below the faster records but stays close to them. The 2–4 data were outside Z3’s inverse search. All other rigid records have the incomplete 29.64 mm nose. With the inferred join at 48.58°, the rim interrupts attachment well before these smooth limits. [Z4](z4-final.md) reports 5/5, 9/9 and 13/13 passes with pinning at 2, 4 and 6. They give no independent late smooth-wall test.
+All 35 primary runs cover the requested intervals. The central value at 2 in fifth 3 is .4701 against .5905, low by .0022 beyond tolerance. At 3 it runs high in fifths 7 and 8. At 4 it runs high from fifth 6. Even the smallest result in fifth 11 is .2368 against .1372, above the .2172 upper limit. In fifth 8 the measured rise from 4 to 5 is .0848. Keeping one offset at both speeds gives a fall of .0046–.0056 for every offset. The larger bath also gives a fall of .0048 at the centre. This comparison of speed dependence is descriptive. There is no new acceptance test on the difference. The 2–4 data were outside Z3’s inverse search. All other rigid records have the incomplete 29.64 mm nose. With the inferred join at 48.58°, the rim interrupts attachment well before these smooth limits. [Z4](z4-final.md) reports 5/5, 9/9 and 13/13 passes with pinning at 2, 4 and 6. They give no independent late smooth-wall test.
 
 ## Which misses survive the original checks?
 
@@ -68,6 +68,8 @@ The volume limit stops the central bath case at 2.005. Its sixth now just passes
 
 At 6 R the difference between pitches .018 and .020 stays below .00033 per fifth for central angles at 4, 5 and 6. At 4 the .018 mesh also completes −3° but loses +3°. Every .016 trial with the original cap loses the detached face at opening, even in the bath. There is no demonstrated continuum limit for this release.
 
+The five .016 replays at 6 R show why. The first step opens a gap at all interior nodes. On the second update the first six interior nodes remain outside the wall. The two nearest the cut and the tip cross inside. The tip is 1.12–1.67×10⁻⁵ R inside, about .25–.37 μm. The single connected face model removes the whole strip up to this last collision. The .001 cap leaves the same pattern in all five cases. This numerical stop cannot be read as physical rewetting.
+
 ## Secondary test from wall slip
 
 |m/s|First threshold τ|Arc °|Nonnegative / tested panels|L in fifth 4|L in fifth 5|Last usable τ|
@@ -78,7 +80,36 @@ At 6 R the difference between pitches .018 and .020 stays below .00033 per fifth
 |5|.813|89.37|15/26|.224|.137|1.025|
 |6|.815|89.46|15/26|.220|.132|1.026|
 
-The threshold first occurs near the join to the cylinder, when the cut is already at 111–113° of arc. [Replays](z5-layer.csv) find nonnegative pressure somewhere in every candidate strip at all 783 full states with a threshold crossing. Each strip has at least three panels. The lack of a continuous tensile path prevents opening. All five remain attached and fold soon after τ=1. The 2 m/s third fifth is marginal, 5 misses the fifth and 6 misses the fourth and fifth. The first five at 3 and 4 pass. Treat the other 19 fifths as unavailable. This test combines an instantaneous estimate of a shear zero with an assumed gas access rule. Failure cannot distinguish these assumptions or rule out viscous delay.
+The threshold first occurs near the join to the cylinder, when the cut is already at 111–113° of arc. [Replays](z5-layer.csv) find nonnegative pressure somewhere in every candidate strip at all 783 full states with a threshold crossing. Each strip has at least three panels. The lack of a continuous tensile path prevents opening. All five remain attached and fold soon after τ=1. At 2 m/s the third and fourth are marginal and the cut control fails before the fifth ends. At 5 the fifth runs low. At 6 the fourth and fifth run low. The first five at 3 and 4 pass. Treat the other 19 fifths as unavailable. This test combines an instantaneous estimate of a shear zero with an assumed gas access rule. Failure cannot distinguish these assumptions or rule out viscous delay.
+
+## How much of S2 drag comes from the grid?
+
+These are prescribed A calculations at σ=0. The first three rows come from [S4](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S4/s4-table.csv). The next two were withheld from the old line. The final row checks time at .05.
+
+|Pitch|Step|Drag 7–10|Old line|Pressure part|Film part|Pressure extent °|Wet equivalent °|
+|---:|---:|---:|---:|---:|---:|---:|---:|
+|.100|.0125|.40089|.40091|.34464|.05625|60.07|85.36|
+|.075|.0125|.38041|.38035|.35857|.02183|58.61|82.04|
+|.060|.0125|.36799|.36802|.36065|.00734|58.97|79.75|
+|.050|.0125|.36029|.35980|.35921|.00108|58.43|78.02|
+|.045|.0125|.35750|.35569|.35860|−.00109|58.52|77.13|
+|.050|.00625|.36023|.35980|.35312|.00711|58.18|77.94|
+
+**Computed.** The .06 repeat matches S4 history and rings byte for byte. All four new runs pass the [checks](z5-pitch.csv). Unit means at .045 are .35810, .35742, .35700. All spans are below .00111. No angular port load or rear pressure remains after 2. At .045 the signed film correction is negative. The combined wall impulse never pulls. Halving the time step moves about .006 between stages while changing total drag by −.000068.
+
+Of the .01048 drop from .06 to .045, .00798 comes from the first 45°. Axial force per area on the first 15° drops from 1.055 to 1.036 in dynamic pressure units. Pressure extent stays close to the smooth angle. Wet area alone would suggest a misleading match to the photographs.
+
+**Inferred.** The old line .31869 + .82220 h predicts the new values to .00050 and .00182. Successive slopes are .819, .828, .769 and .558. A first-order trend explains much of the change, with flattening on the last pair. Actual chart and outer radii vary with pitch. S4’s separate domain effects reached .0052, larger than the last .00279 refinement. There is no clean asymptotic order here.
+
+|[Fit](z5-fits.csv)|Zero pitch|Fraction of .06 excess over .309 removed|
+|---|---:|---:|
+|Old three|.31869|84%|
+|All five|.32070|80%|
+|Last three|.32531|72%|
+|Last pair|.33240|60%|
+|Quadratic, all five|.32702|69%|
+
+The two new grids directly remove 18% of the .059 excess over .309. Removing most of it requires extrapolation. The all-five line would remove only 46–58% of the .06 gap to measured .265–.287 and would still sit .034–.056 high. Those measurements have positive σ. Even the smooth solver rises from .3088 at zero to .3251 at .04 at fixed .02 pitch. Grid refinement alone gives no agreement with the tunnel.
 
 ## What transfers to oblique entry?
 
