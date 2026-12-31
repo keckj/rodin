@@ -25,16 +25,22 @@ controls.update(
     fineStep=dict(pitch=0.016, cap=0.001),
     fineStart=dict(pitch=0.016, start=0.0025),
     fineCut=dict(pitch=0.016, cut=1.15, drain=0.25, jet=0.33),
+    fineJet=dict(pitch=0.016, jet=0.27),
+    fineLength=dict(pitch=0.016, cut=1.0),
+    fineJetSmall=dict(pitch=0.016, jet=0.31),
     fineLate=dict(pitch=0.016, drain=0.25, jet=0.33),
     fineSeed=dict(pitch=0.016, seed=0.15),
     fineEarly=dict(pitch=0.016, transition=0.20),
     fineInside=dict(pitch=0.016, interior=True, seed=0.15),
+    fineSlowSeed=dict(pitch=0.016, cap=0.001, cfl=0.29, seed=0.15),
     fineSlow=dict(pitch=0.016, cap=0.001, cfl=0.29),
     fineAlt=dict(pitch=0.018),
     earlySeed=dict(transition=0.20, seed=0.15),
     insideSeed=dict(interior=True, seed=0.15),
     seed=dict(seed=0.3),
     interior=dict(interior=True),
+    cubic=dict(cubic=True),
+    fineCubic=dict(pitch=0.016, cubic=True),
     first=dict(seed=0.0),
     firstCoarse=dict(seed=0.0, pitch=0.04),
     slope=dict(wall=False),
@@ -89,6 +95,11 @@ class Cap(Entry):
             s, t = self.panelCenters[-3:-1]
             p, v = self.slip[-3:-1]
             q = v + (edge - t) * (v - p) / (t - s)
+        if getattr(self.a, "cubic", False):
+            # One-sided cubic interpolant of wall potential on the last four nodes.
+            wall = self.wall[-4:]
+            phi = CubicSpline(project(wall, 1 - np.cos(edge) - a[0, 1], True)[0], wall[:, 2])
+            q = phi(edge, 1) + V * np.sin(edge)
         if not self.a.wall:
             q = CubicSpline(arc(a), a[:, 2] + V * a[:, 1])(0, 1)
         da[0] = (0, -V, (V * V - q * q) / 2 - self.G * a[0, 1])
