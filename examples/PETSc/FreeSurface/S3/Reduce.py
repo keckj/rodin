@@ -8,6 +8,7 @@ import sys
 import numpy as np
 from Batch import matrix
 
+reference = {'W1':(56.81,.94), 'W2':(50.86,2.68), 'W3':(47.42,3.26), 'W4':(38.75,4.32)}
 out = Path("report")
 out.mkdir(exist_ok=True)
 shots, rigid, budgets = [], [], []
@@ -104,6 +105,8 @@ def reduce(path):
                    plane_speed_m_s=math.hypot(vx,vz), plane_deg=math.degrees(math.atan2(vz,vx)))
         events["plane"] = j+1
     load = a.normal if n else a.loadedAbs
+    row.update(end_lift_N=a.lift[-1]*E/(radius*dt[-1]), end_film_lift_N=a.filmLift[-1]*E/(radius*dt[-1]),
+               end_support_N=load[-1]*E/(radius*dt[-1]), end_film_R2=a.film[-1])
     wet = np.flatnonzero(load > (0 if n else 1.e-10))
     if len(wet):
         start = t[wet[0]]-dt[wet[0]]*1000*radius/u
@@ -149,14 +152,24 @@ def reduce(path):
                 positions = [np.cumsum(dt*a.vx)*radius, a.z*radius]
                 fx, fz = [np.polyfit(grid, np.interp(grid,t,q*1000),1)[0] for q in positions]
                 row.update(fit_vx_m_s=fx, fit_vz_m_s=fz, fit_et=fx/(u*vx0), fit_en=-fz/(u*vz0))
+        row["diagnostic_from_ms"] = row.get("first_fold_ms","")
+        row["first_endpoint_fold_ms"] = t[np.argmax(a.endpointHits>0)] if max(a.endpointHits)>0 else None
+        row["first_water_fold_ms"] = t[np.argmax(a.multiple>0)] if max(a.multiple)>0 else None
+        row["max_water_separation_R"] = max(a.separation)
+        row["max_endpoint_separation_R"] = max(a.endpointSpread)
         row['event'] = 'departure' if 'exit_ms' in row else 'unresolved'
     else:
         confirmed = bool(len(wet) and len(crossing) and a.z[-1]>=1 and a.t[-1]-a.t[wet[-1]]>=2-1.e-8)
+        speed, angle_ref = reference[tag]
+        row.update(measured_speed_m_s=speed,measured_deg=angle_ref,measured_ms={'W1':1.5,'W2':2.5}.get(tag))
+        if len(crossing):
+            row.update(plane_error_m_s=row["plane_speed_m_s"]-speed, plane_error_deg=row["plane_deg"]-angle_ref)
         row.update(released=confirmed, depth_R=max(depth), quiet_tau=a.t[-1]-a.t[wet[-1]] if len(wet) else None)
         if code=='0' and not confirmed:
             assert a.z[-1]<=-.25 or a.t[-1]>=80-1.e-8 or (len(crossing) and a.t[-1]-a.t[crossing[0]+1]>=12-1.e-8)
         row['event'] = 'released' if confirmed else 'censored'
         if confirmed:
+            row.update(load_error_m_s=row["last_speed_m_s"]-speed,load_error_deg=row["last_deg"]-angle_ref)
             row.update(load_speed_m_s=row["last_speed_m_s"], load_deg=row["last_deg"],
                        load_minus_plane_m_s=row["last_speed_m_s"]-row["plane_speed_m_s"])
     # S2 pressure and film work use kick velocities. Translation uses the full step.
@@ -187,6 +200,10 @@ def reduce(path):
         checks["min_"+k] = min(a[k])
         checks["gain_steps_"+k] = int(sum(a[k]<-1.e-9))
         ok = ok and min(a[k])>=-1.e-9
+    for k,j in events.items():
+        if k in ('plane','end') and wall[j]:
+            row[k+"_projection_frac_wall"] = projection[j]/wall[j]
+            row[k+"_mixing_frac_wall"] = mix[j]/wall[j]
     row.update(ledger_pass=bool(ok), max_combined_error=checks["combined_error"],
                projection_frac_K0=projection[-1]*E/K, mixing_frac_K0=mix[-1]*E/K)
     row["eligible"] = bool(ok and code=="0" and first_fold==count and

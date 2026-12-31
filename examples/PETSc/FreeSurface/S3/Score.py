@@ -1,10 +1,9 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Apply the prelaunch ranges to matched pairs only."""
 import csv
-from Reduce import out, write
+from Reduce import out, write, reference
 from Batch import laws, steel
 
-reference = {'W1':(56.81,.94), 'W2':(50.86,2.68), 'W3':(47.42,3.26), 'W4':(38.75,4.32)}
 targets = {'A':[('et',.825,.785,.865,.020), ('en',.700,.660,.740,.020)],
            'B':[('contact_ms',15,13,17,1)],
            'V2':[('fit_et',.475,.439,.517,.020), ('fit_en',.573,.533,.650,.020)]}
