@@ -49,20 +49,25 @@ PY
       -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
     cmake --build build --target PowerEntry -j "$SLOT_LIMIT" > compile.log 2>&1 || { tail -30 compile.log; exit 1; }
     tail -4 compile.log ;;
-  cap)
+  cap|tall)
     cmp "$STORE/src/Power.h" "src/$P/S2/Power.h"
     cmp "$STORE/src/Shell.h" "src/$P/S1/Shell.h"
     # Add only an initial mesh hook. Leave both time evolution and Power.h unchanged.
     sed '/^  class Water;$/a\  void capGeometry(const std::array<Line, 3>\&, std::vector<Node>\&, std::vector<Row>\&, std::vector<Edge>\&, std::vector<Port>\&);
          /Ambient dynamic pressure one dual width/{n;n;a\      capGeometry(axis, m_nodes, m_rows, m_edges, m_ports);
          }' "$STORE/src/Water.h" > "src/$P/L1/Water.h"
-    diff -u "$STORE/src/Water.h" "src/$P/L1/Water.h" > "$STORE/logs/geometry.patch" || test $? == 1
+    if [[ $1 == tall ]]; then
+      # Keep the whole side above still water through the last measured fifth.
+      sed -i 's/grid(0, 2.4, h, growth, patch)/grid(0, 9.2, h, growth, patch)/' "src/$P/L1/Water.h"
+    fi
+    diff -u "$STORE/src/Water.h" "src/$P/L1/Water.h" > "$STORE/logs/$1.patch" || test $? == 1
     test "$(grep -c capGeometry "src/$P/L1/Water.h")" = 2
-    trap 'cp -f cap.log "$STORE/logs/"' EXIT
-    cmake --build build --target PowerEntry -j 1 > cap.log 2>&1 || { tail -30 cap.log; exit 1; }
-    cp build/$P/PowerEntry CapWater
-    cp CapWater "$STORE/"
-    ldd CapWater | tee "$STORE/logs/ldd" ;;
+    trap 'cp -f "$1".log "$STORE/logs/"' EXIT
+    cmake --build build --target PowerEntry -j 1 > "$1".log 2>&1 || { tail -30 "$1".log; exit 1; }
+    cp build/$P/PowerEntry "$1"
+    cp "$1" "$STORE/"
+    if [[ $1 == cap ]]; then cp cap CapWater; fi
+    ldd "$1" | tee "$STORE/logs/ldd-$1" ;;
   batch) shift; exec python3 -Bu WaterBatch.py "$@" ;;
   *) exec ./placement.py "$@" ;;
 esac

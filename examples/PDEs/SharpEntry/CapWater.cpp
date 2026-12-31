@@ -26,7 +26,7 @@ namespace Entry
     constexpr Real rim = 44.45 / (2 * 29.64);
     const Real cosine = std::sqrt(1 - rim * rim);
     Shell shell(axis);
-    std::vector<Real> radii, capacity, swept;
+    std::vector<Real> radii, capacity(nodes.size()), swept(nodes.size());
     for (const Vec& ray : shell.rays)
       radii.push_back(-ray.z() >= cosine ? 1 : rim / ray.head<2>().norm());
     // Map the initial shape before the first water inventory. No sweep during entry.

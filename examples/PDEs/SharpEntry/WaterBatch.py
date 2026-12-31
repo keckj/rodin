@@ -37,7 +37,9 @@ for law in ("off", "vent", "bound", "on"):
             end = 1.8 if u == 4 else 2.6
             label = f"{tag}-{law}-{u}"
             line = f"{law} {u} drop 0.02964 {u} 90 0.537 {h} {2 * h} 4 {end} {dt} 35 0\n"
-            jobs.append((label, [str(root / "CapWater")], line))
+            jobs.append(
+                (label, [str(root / ("tall" if name.startswith("tall") else "CapWater"))], line)
+            )
 groups = defaultdict(list)
 locks = []
 for node, cpu in slots():
@@ -60,9 +62,7 @@ for k, (node, cores) in enumerate(groups.items()):
         folder.mkdir()
         (folder / "input").write_text(line)
         env = dict(os.environ, OMP_PROC_BIND="true")
-        env.pop("S2_LAW", None)
-        prefix = "S2_LAW=" + env["S2_LAW"] + " " if "S2_LAW" in env else ""
-        (folder / "command").write_text(prefix + " ".join(cmd))
+        (folder / "command").write_text(" ".join(cmd))
         with (folder / "input").open() as stdin, (folder / "log").open("w") as log:
             proc = subprocess.Popen(
                 bind(node, cpu) + cmd,
