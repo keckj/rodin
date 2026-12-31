@@ -15,3 +15,7 @@ At 50 μs only vent gives a confirmed departure. The horizontal ratio falls by .
 |on|.0625|18.12|30*|—|—|—|6.94%|18.04%|
 
 An asterisk means censored. Times start at initialization. Energy fractions include all 30 ms. On .10 R, halving the step changes vent to .8803 and .6487. B vent gives 18.70 and 18.30 ms on this grid against 13–17 ms. All eight .10 R V2 runs show a fold by 5.70 ms, before the fit. No verdict yet. The [plan](s3-plan.md) requires the finer pair, both steps and the independent checks.
+
+## Both steps on the first two grids
+
+At 25 μs on .0625 R the A vent ratios are .8789 and .6557. The independent N6 ball gives .8822 and .6473. On this pitch the 50 to 25 μs change alone is +.0120 and −.0189 with N4. B vent gives 20.15 and 19.075 ms, a change of −1.075 ms. This already exceeds the 1 ms allowance on the scored pair. Off remains loaded at 30 ms in all eight A and B records on .10 and .0625 R. On .0625 R at 25 μs its last support sums divided by step duration are .00114 N for A and .000232 N for B. Even those small values count under S1.

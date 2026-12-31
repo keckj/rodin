@@ -11,3 +11,5 @@
 13:24. All 128 planned histories launched, including wide on c48 after a login became available. First complete A pair at 50 μs reported in s3-early.md. First snapshot had 29 complete runs, all passed ledger checks and independent event review. All eight .10 R V2 cases folded. Shell and energy checks continue.
 
 13:27. Through 34 archived records, 34 ledger passes. B vent at 50 μs changed from 18.70 ms on .10 R to 20.15 ms on .0625 R. Still waiting for matched steps and independent checks. The recorded CPU agreed with the assignment in every sample in this snapshot. Added endpoint film, support and fold fields to the reduction.
+
+13:31. All 16 first cases completed at 30 ms. Updated the early report for both steps. Among 45 archived cases the event audit agrees within 1.7e−12 m/s for velocity from impulse. The N6 ball mass is .069413 kg versus .067998 kg on N4 at the same density. Keep that discretization change in the interpretation. All 16 refined steel cases are advancing on c10. Its slowest observed rate is about .20 step/s on the large domain.
