@@ -6,6 +6,14 @@ import numpy as np
 from Compare import R
 
 
+def records_on_disk(path, partial):
+    """A stopped worker can leave its final buffered row incomplete."""
+    with path.open() as stream:
+        for line in stream:
+            if not partial or line.endswith("\n"):
+                yield line
+
+
 def ledger(path, a, row, steps, sector_x=None):
     """Compare the mass-metric kick, transpose work and complete step separately."""
     speed = row["speed"]
@@ -16,11 +24,12 @@ def ledger(path, a, row, steps, sector_x=None):
     momentum = mass * speed
     energy = momentum * speed
     stages = defaultdict(list)
-    with (path / "budget.csv").open() as stream:
-        for record in csv.DictReader(stream):
-            stages[record["stage"]].append(record)
-    pr, tr = (np.atleast_1d(np.genfromtxt(path / (key + ".csv"), delimiter=",",
-                                          names=True)) for key in ("projection", "transfer"))
+    partial = row.get("status", "active") in ("censored", "active")
+    for record in csv.DictReader(records_on_disk(path/"budget.csv", partial)):
+        stages[record["stage"]].append(record)
+    pr, tr = (np.atleast_1d(np.genfromtxt(records_on_disk(path/(key+".csv"), partial),
+                                          delimiter=",", names=True))
+              for key in ("projection", "transfer"))
     n = min(len(pr), len(tr), len(a)-1, len(stages["end"]))
     row["ledger_steps"] = n
     if not n:

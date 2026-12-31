@@ -9,7 +9,7 @@ import numpy as np
 from Campaign import root, archive
 from Compare import R, history
 from Reduce import placement
-from Ledger import ledger
+from Ledger import ledger, records_on_disk
 from Matrix import commands
 
 
@@ -62,20 +62,25 @@ def force(path, args, row, a):
             physical_mean_N=L.mean()*scale*(.02223/R)**2)
         for j in range(1, 5):
             row[f"C_{j}0"] = L[j*n//10-width:j*n//10+width].mean()
-    if row["status"] == "active":
+    if row["status"] == "active" and "--prefix" not in sys.argv:
         return
     with (path / "window.csv").open() as stream:
         assert not list(csv.DictReader(stream))
-    data = np.loadtxt(path/"cuts.csv", delimiter=",", skiprows=1, ndmin=2,
+    partial = row["status"] in ("censored", "active")
+    data = np.loadtxt(records_on_disk(path/"cuts.csv", partial), delimiter=",", skiprows=1, ndmin=2,
                       usecols=(0, 7, 8, 9, 17, 19))
-    k, normal, ix, iz, nx, nz = data[data[:, 0] <= m].T
+    # Cuts are buffered. For a time limit the next step's first cut
+    # certifies that all cuts in the previous step were written.
+    stop = min(m, int(data[-1, 0])-1) if partial else m
+    row["cut_steps"] = stop
+    k, normal, ix, iz, nx, nz = data[data[:, 0] <= stop].T
     k = k.astype(int)
     np.testing.assert_allclose(normal*nx, -ix, atol=1e-15, rtol=0)
     np.testing.assert_allclose(normal*nz, -iz, atol=1e-15, rtol=0)
     assert (normal >= 0).all()
     sectors = 4 if quadrant else 2
     sector_x = sectors*np.bincount(k, weights=ix, minlength=m+1)[1:]
-    residual = [sectors*np.bincount(k, weights=f, minlength=m+1).cumsum()-u
+    residual = [sectors*np.bincount(k, weights=f, minlength=stop+1).cumsum()-u[:stop+1]
                 for f, u in [(ix*0 if quadrant else ix, a.ix), (iz, a.iz)]]
     row["cut_error_Ns"] = max(np.hypot(*residual))
     row["past45_Ns"] = sectors*normal[-nz < np.sqrt(.5)].sum()*(.02223/R)**3
@@ -132,6 +137,10 @@ for batch in ("first", "omit", "match", "refine", "free", "geometry", "shape", "
             log = (path/"log").read_text().strip().splitlines()
             row.update(status="complete" if code == 0 else "failed", code=code,
                        stop=log[-1] if log else "")
+            if (path/"walltime.json").is_file() and code:
+                marker = json.loads((path/"walltime.json").read_text())
+                assert marker["run"] == name and marker["pid"] > 0
+                row.update(status="censored", stop="OAR time limit approaching, stopped by PID")
             actual = (path/"command").read_text().split()
             assert actual[-len(args):] == [str(root/args[0]), *map(str, args[1:])]
             for file in path.iterdir():
