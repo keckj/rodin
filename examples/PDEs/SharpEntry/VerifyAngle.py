@@ -29,6 +29,7 @@ def monitor():
         "layer": 45,
         "band": 38,
         "gap": 10,
+        "contact": 18,
         "bath": 18,
         "tank": 3,
         "finer": 5,
@@ -45,15 +46,30 @@ def monitor():
             m = json.loads((run / "meta.json").read_text())
             pid = m["pid"]
             pids.add(pid)
-            obs = np.loadtxt(run / "placement", ndmin=2)
+            obs = (
+                np.loadtxt(run / "placement", ndmin=2)
+                if (run / "placement").exists()
+                else np.empty((0, 8))
+            )
             assert np.all(obs[:, 1] == m["node"]) and np.all(obs[:, 2] == m["cpu"])
             samples = obs[obs[:, 4] > 0]
-            assert len(samples)
+            if not len(samples):
+                print("no placement sample before exit", run)
+            assert m["command"][:8] == [
+                "hwloc-bind",
+                "--physical",
+                "--cpubind",
+                f"pu:{m['cpu']}",
+                "--membind",
+                f"node:{m['node']}",
+                "--strict",
+                "--",
+            ]
             with (run / "history.csv").open() as f:
                 next(f)
                 n = sum(1 for _ in f)
             rate = n / float((run / "seconds").read_text())
-            groups[phase, m["node"]].append((samples, rate))
+            groups[phase, m["node"]].append((samples, rate, m["cpu"]))
     for pid in pids:
         path = Path(f"/proc/{pid}/cwd")
         assert not path.resolve().is_relative_to(Path.cwd())
@@ -63,7 +79,8 @@ def monitor():
             "phase": phase,
             "node": node,
             "workers": len(tasks),
-            "cores": len(set(s[:, 2])),
+            "sampledWorkers": sum(len(v[0]) > 0 for v in tasks),
+            "cores": len({v[2] for v in tasks}),
             "samples": len(s),
             "wrong": int(sum(s[:, 2] != s[:, 3])),
             "local": int(sum(s[:, 4])),
@@ -71,6 +88,21 @@ def monitor():
             "medianCPU": np.median(s[:, 6]),
             "medianRowsPerSec": np.median([v[1] for v in tasks]),
         }
+
+
+def check_opening():
+    cases = sorted(Path("runs/gap").glob("*-diagnose-*/code"))
+    assert len(cases) == 5
+    for code in cases:
+        run = code.parent
+        source = Path("runs/finer", run.name.replace("diagnose", "finer"))
+        for name in ("history.csv", "onset.csv", "code"):
+            assert filecmp.cmp(run / name, source / name, shallow=False)
+        trace = Path("runs/contact", run.name.replace("diagnose", "trace"))
+        for name in ("history.csv", "onset.csv", "opening.csv", "code"):
+            assert filecmp.cmp(run / name, trace / name, shallow=False)
+        assert (trace / "collision.csv").exists()
+    print("first opening replays match", len(cases))
 
 
 def replay():
@@ -111,12 +143,13 @@ def scores():
     scored = rows("out/z5-table.csv")
     measured = rows("code/z3-records.csv")
     ref = {(r["U"], r["bin"]): float(r["L"]) for r in measured}
-    assert len(records) == 194 and len(scored) == 102
+    assert len(records) == 212 and len(scored) == 102
     controls = {
         (r["U"], r["bin"]): float(r["computed"])
         for r in rows("code/z3-table.csv")
         if r["law"] == "A" and r["computed"]
     }
+    assert len({r["case"] for r in records}) == len(records)
     for law in ("M", "T"):
         subset = [r for r in scored if r["law"] == law and r["bin"].isdigit()]
         assert len(subset) == 44
@@ -132,6 +165,15 @@ def scores():
             if law == "M":
                 vals = [float(r[f"L{o:+}"]) for o in range(-3, 4)]
                 assert min(vals) == float(r["minimum"]) and max(vals) == float(r["maximum"])
+                bath = [
+                    float(b[r["bin"]])
+                    for b in records
+                    if b["tag"] == "bath" and b["U"] == key[0] and b[r["bin"]]
+                ]
+                assert len(bath) == int(r["nBath"])
+                if bath:
+                    assert min(bath) == float(r["bathMin"]) and max(bath) == float(r["bathMax"])
+                    assert int(r["bathHits"]) == sum(abs(b - y) <= max(0.08, 0.2 * y) for b in bath)
         print(
             law,
             [(p, sum(r["point"] == p for r in subset)) for p in ["pass", "low", "high", "missing"]],
@@ -153,6 +195,7 @@ def scores():
 
 if __name__ == "__main__":
     replay()
+    check_opening()
     scores()
     placement = list(monitor())
     write("z5-placement.csv", placement)

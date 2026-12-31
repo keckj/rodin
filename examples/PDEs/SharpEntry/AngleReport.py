@@ -93,6 +93,7 @@ def reduce(run):
         bins=int(5 * end + 1e-9),
         lastAngle=x["angle"][ok][-1],
         minKPa=min(x["stageMin"][ok]),
+        pressureWarning=int(min(x["stageMin"][ok]) < -99),
         residual=max(x["stageResidual"][ok]),
         clearance=min(x["clearance"][ok]),
         recoil=max(abs(recoil[ok])),
@@ -133,6 +134,16 @@ def reduce(run):
     if (run / "opening.csv").exists():
         gap = history(run / "opening.csv")["gap"]
         row.update(firstGapMin=min(gap[1:-1]), firstGapMax=max(gap[1:-1]), firstGapTip=gap[-1])
+    if (run / "collision.csv").exists():
+        gap = history(run / "collision.csv")["gap"]
+        assert gap[-1] <= 0
+        row.update(
+            gapMin=min(gap[1:-1]),
+            gapMax=max(gap[1:-1]),
+            gapTip=gap[-1],
+            outward=int(sum(gap[1:-1] > 0)),
+            interior=len(gap) - 2,
+        )
     if law == "T":
         row.update(
             minLambda=np.nanmin(x["minLambda"]),
@@ -258,6 +269,7 @@ def table():
                     bath=get(tag="bath"),
                     bathFine=get(tag="bathFine"),
                     intermediate=get(tag="intermediate"),
+                    short=get(tag="short"),
                 )
                 vals = {f"L{j:+}": get(j) for j in range(-3, 4)}
                 valid = [v for v in vals.values() if v is not None]
@@ -267,6 +279,15 @@ def table():
                     maximum=max(valid, default=None),
                     hits=sum(point(v, target, tol) == "pass" for v in valid),
                     **vals,
+                )
+                bath = {f"B{j:+}": get(j, "bath") for j in range(-3, 4)}
+                present = [v for v in bath.values() if v is not None]
+                row.update(
+                    nBath=len(present),
+                    bathMin=min(present, default=None),
+                    bathMax=max(present, default=None),
+                    bathHits=sum(point(v, target, tol) == "pass" for v in present),
+                    **bath,
                 )
             yield row
 
@@ -281,7 +302,7 @@ def endpoints():
             values = {
                 tag: entry.get(key)
                 for (law, speed, off, tag), entry in scores.items()
-                if law == "M" and speed == u and off == offset
+                if law == "M" and speed == u and off == offset and tag not in ("diagnose", "trace")
             }
             valid = [x for x in values.values() if x is not None]
             if not valid:

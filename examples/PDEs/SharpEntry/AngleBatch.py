@@ -53,6 +53,13 @@ def jobs():
             return
         for sigma in [0, 0.04, 0.05]:
             yield f"free-{sigma}", "FixedWake.py", [0.02, 24, 16, sigma, 60, "free"]
+    elif phase == "contact":
+        for tag in ("short", "trace"):
+            for u, offset in [(4, 0), (4, -3), (4, 3), (5, 0), (6, 0)]:
+                yield f"M{u}-{tag}-{offset}", "Angle.py", [u, tag, "M", offset]
+        for u in [4, 3]:
+            for offset in (-2, -1, 1, 2):
+                yield f"M{u}-bath-{offset}", "Angle.py", [u, "bath", "M", offset]
     elif phase == "gap":
         for tag in ("diagnose", "intermediate"):
             for u, offset in [(4, 0), (4, -3), (4, 3), (5, 0), (6, 0)]:

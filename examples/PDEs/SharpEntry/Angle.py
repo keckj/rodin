@@ -77,6 +77,20 @@ class Prediction(Test):
                 header="arc,gap",
                 comments="",
             )
+        if self.a.contacts:
+            original = x.inner.copy()
+            try:
+                return super().contact(x, side)
+            except ArithmeticError:
+                arc, gap = project(original, x.d, side)
+                np.savetxt(
+                    "collision.csv",
+                    np.column_stack((arc, gap)),
+                    delimiter=",",
+                    header="arc,gap",
+                    comments="",
+                )
+                raise
         return super().contact(x, side)
 
     def depart(self):
@@ -147,10 +161,14 @@ if __name__ == "__main__":
         rule=rule,
         offset=float(offset),
         trace=bool(extra),
-        contacts=tag in ("intermediate", "diagnose"),
+        contacts=tag in ("intermediate", "diagnose", "trace", "short"),
         end=ends[int(speed)],
     )
-    if tag in ("intermediate", "diagnose"):
+    if tag in ("trace", "short"):
+        a.pitch = 0.016
+        if tag == "short":
+            a.cap = 0.001
+    elif tag in ("intermediate", "diagnose"):
         a.pitch = 0.018 if tag == "intermediate" else 0.016
     elif tag in ("bath", "bathFine"):
         a.width = 0.5 / Prediction.radius
