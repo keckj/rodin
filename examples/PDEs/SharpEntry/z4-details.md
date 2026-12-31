@@ -45,7 +45,7 @@ The Z2 smooth-wall criterion never fires before the lip. The following times bra
 |4|.223384|.224190|.222959|−2.32|+.043|
 |6|.223352|.224158|.222678|−5.21|+.103|
 
-The last column uses saved wall samples. The previous column includes midpoint stages. At 6 the largest post-pin last-panel contribution to L through 1 falls from .00203 at .040 to .00129 at .025 and .00096 at .014. The corresponding peak relative slips are 3.274, 3.274 and 3.296 times U. The terminal force is small. This does not resolve a pointwise singularity. The .014 minimum including startup is −62.1 kPa. The 1.15-gap starts at .025 reach −164, −654 and −1471 kPa. The 1.00-gap .016 start reaches −184 kPa. These violate the pressure warning. Their integrated forces are sensitivities only. No pressure was clipped.
+The last column uses saved wall samples. The previous column includes midpoint stages. At 6 the largest post-pin last-panel contribution to L through 1 falls from .00203 at .040 to .00129 at .025 and .00096 at .014. The corresponding peak relative slips are 3.274, 3.274 and 3.296 times U. The terminal force is small. This does not resolve a pointwise singularity. The .014 minimum including startup is −62.1 kPa. The 1.15-gap starts at .025 reach −164, −654 and −1471 kPa. At .016 the 1.00-gap start reaches −184 kPa and the failed 1.15-gap start reaches −1817 kPa. These violate the pressure warning. Their integrated forces are sensitivities only. No pressure was clipped.
 
 The free-side derivative pilot violated energy or clearance within .31. Wall differentiation and direct pinning succeeded. At 6 the .025 early transition and inward derivative and .016 early transition and slower step folded near launch. Adding .15 pitch of strip let them reach 1. The .016 long cut folded at startup. The inward derivative lost momentum accuracy before 1.6. A separate cubic wall derivative reaches all measured fifths. [Attempts and stops](z4-runs.csv)
 
@@ -65,7 +65,7 @@ As a check, integrate the recorded acceleration twice from the nominal speed usi
 |6|.016|2.6|.00892|.01590|.01379|
 |6|.014|2.6|.00778|.01394|.01411|
 
-[Motion and maximum defects](z4-motion.csv) use the units in [Methods](z4-methods.md). Over the 27 scored intervals the maximum absolute changes in these defects are .00139, .00620 and .00303. The largest difference between midpoint impulse and the separate endpoint trapezoid is .00019. Fluid momentum is a much less precise check on local force than body recoil. At 6 in the last fifth the .016 pressure impulse is .09844, while water momentum and tank impulse give .10184. [All interval checks](z4-budgets.csv)
+[Motion and maximum defects](z4-motion.csv) use the units in [Methods](z4-methods.md). Over the 27 scored intervals the maximum absolute changes in these defects are .00139, .00620 and .00303. Across all accepted segments the largest linear residual is 1.95e−14. Recoil and body work agree with the integrated pressure to 2.54e−13 and 2.99e−8 respectively. The largest difference between midpoint impulse and the separate endpoint trapezoid is .00019. Fluid momentum is a much less precise check on local force than body recoil. At 6 in the last fifth the .016 pressure impulse is .09844, while water momentum and tank impulse give .10184. [All interval checks](z4-budgets.csv)
 
 ## How much does tank size matter?
 

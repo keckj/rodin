@@ -160,7 +160,9 @@ def verify_water():
     print("Water", len(valid), "accepted", len(s), "intervals")
     for test in ("dataFirstPass", "dataFullPass", "axisFirstPass", "axisFullPass"):
         print(test, [r["case"] for r in valid if r[test] == "0"])
-    for r in read("water-changes"):
+    changes = read("water-changes")
+    print("Paired changes", len(changes), "outside band", sum(bool(r["miss"]) for r in changes))
+    for r in changes:
 
         def values(chart, tag):
             return [
@@ -176,7 +178,38 @@ def verify_water():
             )
         ]
         close(max(map(abs, delta)), r["maximum"])
+        n = 9 if r["U"] == "4" else 13
+        assert len(delta) == n
+        failed = []
+        for i, d in enumerate(delta, 1):
+            close(d, r[str(i)])
+            y = float(axis[r["U"], str(i)]["measured"])
+            if abs(d) > max(0.05, 0.1 * y):
+                failed.append(str(i))
+        assert " ".join(failed) == r["miss"]
+        close(max(map(abs, delta[:5])), r["maxFirst"])
+        close(mean(delta[:5]), r["first"])
         close(mean(delta), r["full"])
+    v = {(r["tag"], r["law"], r["U"]): r for r in valid if r["chart"] == "vertical"}
+    for coarse, fine in (
+        ("h0.125us50", "half"),
+        ("h0.1us50", "softFine"),
+        ("steel", "finer"),
+        ("steel", "finerTime"),
+        ("steel", "finerSpace"),
+    ):
+        for fields in (("gross_lossP", "gross_lossF"), ("gross_mixStep",)):
+
+            def gross(r):
+                return sum(float(r[key]) for key in fields)
+
+            change = [
+                gross(v[fine, law, u]) / gross(r) - 1
+                for (tag, law, u), r in v.items()
+                if tag == coarse
+            ]
+            assert len(change) == 8
+            print(coarse, fine, fields, min(change), max(change))
     svg = ET.parse("out/z4-force.svg")
     assert len(svg.findall(".//{*}path")) > 100
     print("Figure and changes verified")
