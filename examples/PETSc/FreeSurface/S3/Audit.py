@@ -133,3 +133,19 @@ print("Failures")
 for r in rows:
     if r["status"]!="done" or r["ledger_pass"]!="True":
         print(r['run'],r["end_ms"],r["reason"],"ledger",r["ledger_pass"])
+
+# These nominal comparisons were requested after scoring. They cannot change a score.
+print("After scoring at the nominal plane crossing")
+for shot in ("W1", "W2", "W3", "W4"):
+    nominal = {r["law"]:r for r in rows if r["case"]==shot and r["run"].startswith("main/")}
+    if not all(law in nominal and nominal[law].get("plane_ms") for law in ("off","vent","on")):
+        continue
+    for quantity in ("speed_m_s", "deg"):
+        measured = float(nominal["on"]["measured_"+quantity])
+        on, off, vent = [float(nominal[law]["plane_"+quantity]) for law in ("on","off","vent")]
+        low, high = min(on,off,vent), max(on,off,vent)
+        distance = measured - min(max(measured,low),high)
+        print(shot,quantity,"measured",measured,"on",on,"off",off,"vent",vent,
+              "signed distance outside range",distance)
+        if quantity=="speed_m_s" and on<measured<min(off,vent):
+            print("Fraction from on toward off and vent", (measured-on)/(off-on), (measured-on)/(vent-on))

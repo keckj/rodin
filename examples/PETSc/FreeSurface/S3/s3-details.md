@@ -86,3 +86,9 @@ Measured speed and angle are from the L1 transcription. Computed speed in m/s an
 W1 and W3 primary speeds are high by .573–.574 and 1.893–1.896 m/s against .500 and 1.124 allowed. Both angles are within .30°. These are single-setting comparisons. Reported W1 and W2 durations are 1.5 and 2.5 ms. The W2 off last observation is the imposed cutoff. It cannot confirm that duration.
 
 The unlimited film changes W2 to within the speed allowance but misses the angle by .324°. It puts W4 below the speed band. W4 on reached depth 1.102 R, crossed the plane and was still loaded at the overall τ = 80 limit. The tensile controls failed the S2 release test. Their shot comparisons do not change their role.
+
+### Comparison made after scoring
+
+On the nominal grid the measured speeds of W1, W3 and W4 lie 44%, 60% and 50% of the way from on to either off or vent, rounded to the nearest percent. W2 is .383 m/s below on, the slowest of the three. All four measured angles are outside the three computed angles. Relative to the nearest endpoint, the differences in W1–W4 order are −.017°, +.270°, −.084° and +.179°.
+
+This compares values at the plane. Off and vent passed S2's controlled release test. On failed it and has only one steel grid. The percentages locate the measurements within the computed speed ranges. They supply no film coefficient.
