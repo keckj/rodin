@@ -38,3 +38,7 @@ Halving outer grading growth with .12 late trim reached full immersion within th
 ## Depth and cavity diagnostics
 
 S3 depths are closer to .38, .59 and .81 R for W2–4. Retain the three planned immersions and add .6 and .8 on the same .075, .06 and extended .075 settings. These give more direct fixed-depth context for W3 and W4. Check the void away from the wall by saving occupancy in the rear on A chart 6 and 10. Repeat the .075 histories for this diagnostic. Compare histories byte for byte. No changes to the main scores.
+
+## Last tow checks
+
+B at .8 has a small edge load (.0000375 absolute at .06). Repeat at .06 on chart 6. Complete the step and radius checks there at .075 and on the default chart at .6. Repeat the two B controls at 1 on chart 6. No change to the original comparisons or tolerances.

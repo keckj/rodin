@@ -50,6 +50,7 @@ PY
       -DCMAKE_CXX_COMPILER_LAUNCHER="$Q1/placement.py" \
       -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
     cmake --build build --target PowerEntry -j "$SLOT_LIMIT" > compile.log 2>&1 || { tail -30 compile.log; exit 1; }
+    cp "build/$P/PowerEntry" Original
     tail -4 compile.log ;;
   probe|loads)
     binary=Loads
