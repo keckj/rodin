@@ -60,7 +60,7 @@ namespace Entry
           for (int i = 0; i < g.stride; ++i)
           {
             const Real left = std::max(0., (i - .5) * g.angle);
-            const Real right = std::min(pi, (i + .5) * g.angle);
+            const Real right = std::min((g.stride - 1) * g.angle, (i + .5) * g.angle);
             const Real side = cylinder ? std::max(0., right - std::max(pi / 2, left)) : 0.;
             m_area[j * g.stride + i] = (hi - lo) *
               ((right - left - side) * (hi + lo) / 2 + side);

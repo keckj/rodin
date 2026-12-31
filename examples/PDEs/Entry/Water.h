@@ -139,7 +139,7 @@ namespace Entry
         const int count = m_grid.count;
         Real time = 0;
         Contact contactLog(m_grid);
-        const bool wetted = m_mode == "wetted" || m_mode == "wetrest" || m_mode == "wetdry";
+        const bool wetted = m_mode == "wetted" || m_mode == "wetrest" || m_mode == "wetdry" || m_mode == "tall";
         std::vector<Real> extra(m_grid.stride);
         std::vector<unsigned char> signedRow(m_size);
         // Limit advective face volume and total donor expenditure separately.
@@ -465,7 +465,8 @@ namespace Entry
               }
             }
           }
-          const Real restored = m_mode == "centred" ? restore(m_grid, m_water, dt, variance) : 0;
+          const Real restored = m_mode == "centred" || m_mode == "minmod" ?
+            restore(m_grid, m_water, dt, variance, m_mode == "minmod") : 0;
           variance -= restored;
           Turning turn;
           if (wetted)

@@ -84,7 +84,7 @@ namespace Entry
 
   /// Limit a conservative correction by half the donor dissipation.
   template <class States>
-  Real restore(const Grid& g, States& water, Real dt, Real variance)
+  Real restore(const Grid& g, States& water, Real dt, Real variance, bool limited)
   {
     const int size = g.count - g.stride;
     for (int i = 0; i < size; ++i)
@@ -96,7 +96,26 @@ namespace Entry
       auto& a = water[e.a];
       auto& b = water[e.b];
       const Real dm = std::min({ std::abs(e.flux) * dt, a.mass, b.mass, a.after, b.after });
-      const Pair2 d = (.25 * dm) * (a.u - b.u);
+      if (!dm)
+        continue;
+      Pair2 d = (.25 * dm) * (a.u - b.u);
+      if (limited)
+      {
+        const int offset = e.b - e.a;
+        const int donor = e.flux > 0 ? e.a : e.b;
+        const int back = donor + (e.flux > 0 ? -offset : offset);
+        if (back < 0 || back >= size || !water[back].mass ||
+            (offset == 1 && back / g.stride != donor / g.stride))
+          continue;
+        const Pair2 slope = e.flux > 0 ? water[back].u - a.u : b.u - water[back].u;
+        d = Pair2::Zero();
+        for (int j = 0; j < 2; ++j)
+        {
+          const Real delta = a.u[j] - b.u[j];
+          if (slope[j] * delta > 0)
+            d[j] = .5 * dm * std::copysign(std::min(std::abs(slope[j]), std::abs(delta)), delta);
+        }
+      }
       a.kick += d;
       b.kick -= d;
     }

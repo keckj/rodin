@@ -60,15 +60,16 @@ case "$1" in
     cd build/examples/PDEs
     flags=CMakeFiles/AxisEntry.dir
     opts=$(sed -n "s/^CXX_.* = //p" "$flags/flags.make")
-    "$Q1/placement.py" g++ $opts -c "$Q1/src/$P/Entry.cpp" -o Surface.o
-    sed -e "s|CMakeFiles/AxisEntry.dir/Entry/Entry.cpp.o|Surface.o|" -e "s| -o AxisEntry | -o Surface |" -e "s|CMakeFiles/AxisEntry.dir/link.d|Surface.d|" "$flags/link.txt" >Surface.sh
-    "$Q1/placement.py" bash Surface.sh ;;
-  steady) ./placement.py build/examples/PDEs/Surface steady | tee "$Z1/logs/steady.txt" ;;
+    "$Q1/placement.py" g++ $opts -c "$Q1/src/$P/Entry.cpp" -o Extended.o
+    "$Q1/placement.py" g++ $opts -c "$Q1/src/$P/Grid.cpp" -o ExtendedGrid.o
+    sed -e "s|CMakeFiles/AxisEntry.dir/Entry/Grid.cpp.o|ExtendedGrid.o|" -e "s|CMakeFiles/AxisEntry.dir/Entry/Entry.cpp.o|Extended.o|" -e "s| -o AxisEntry | -o Extended |" -e "s|CMakeFiles/AxisEntry.dir/link.d|Extended.d|" "$flags/link.txt" >Extended.sh
+    "$Q1/placement.py" bash Extended.sh ;;
+  steady) ./placement.py build/examples/PDEs/Extended steady | tee "$Z1/logs/steady.txt" ;;
   wetunit)
-    ./placement.py build/examples/PDEs/Surface >"$Z1/logs/wetmass.txt"
+    ./placement.py build/examples/PDEs/Extended >"$Z1/logs/wetmass.txt"
     cat "$Z1/logs/wetmass.txt"
     for n in 40 80 160 320; do
-      ./placement.py build/examples/PDEs/Surface "$n" "$(./placement.py python3 -c "print(1.6/$n)")" 6 0 .1 4 0 wetrest .001 .01 >"$Z1/logs/wetrest$n.csv"
+      ./placement.py build/examples/PDEs/Extended "$n" "$(./placement.py python3 -c "print(1.6/$n)")" 6 0 .1 4 0 wetrest .001 .01 >"$Z1/logs/wetrest$n.csv"
       tail -1 "$Z1/logs/wetrest$n.csv"
     done ;;
   batch) cp "src/$P/Campaign.py" .; python3 -Bu Campaign.py "$2" 2>&1 | tee "$Z1/logs/$2.txt" ;;

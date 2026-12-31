@@ -13,7 +13,7 @@ namespace Entry
   using namespace Variational;
 
   Grid::Grid(int n, Real h, Real outer, bool cylinder, Real growth)
-    : equator(n), stride(2 * n + 1), angle(pi / (2 * n))
+    : equator(n), stride((cylinder && std::getenv("ENTRY_TALL") ? 3 : 2) * n + 1), angle(pi / (2 * n))
   {
     std::vector<Real> radius = { 1 };
     while (radius.back() + 1.5 * h < outer)
@@ -72,7 +72,7 @@ namespace Entry
         const int a = i + j * stride;
         auto& v = nodes[a];
         const Real t = i * angle, lower = std::max(0., t - angle / 2);
-        const Real upper = std::min(pi, t + angle / 2);
+        const Real upper = std::min((stride - 1) * angle, t + angle / 2);
         const Real end = cylinder ? std::min(pi / 2, upper) : upper;
         const Real start = std::min(end, lower);
         const Real side = upper - std::max(end, lower);
