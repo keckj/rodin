@@ -78,3 +78,56 @@ At 2 and 4 the .014 bath runs folded at the lip. With the .15 h strip the full m
 ## Surface comparison
 
 The [small-nose audit](z4-surface.md) gives masses, early normalization, oscillator corrections, trial spread and common time windows. The printed proxy at 4–6 stays above both the rigid and the stiff aluminium late signals on matched windows. At 5 the late printed minus rigid contrast exceeds the sum of the individual SD bounds. The records cannot separate wetting from changes in the assembly and its response.
+
+## Unchanged S2 water on the cap
+
+The 3D calculation uses a faceted cap on a cylindrical body with no imposed separation. Tests at 4 and 6 m/s use the same measured fifths and initial-speed scaling. S2 applies gravity to the translating body. Part A also includes it on the free surface. The ranges below span all four film laws at the original chart extent.
+
+|h/R|Step|4 through 1|4 full|6 through 1|6 full|
+|:--|:--|--:|--:|--:|--:|
+|Measured|—|.548|.454|.531|.390|
+|Part A|—|.555|.465|.545|.409|
+|.125|50 µs|.581–.617|.477–.515|.574–.611|.419–.454|
+|.125|25 µs|.581–.617|.477–.515|.574–.610|.419–.454|
+|.10|50 µs|.566–.592|.465–.491|.559–.585|.408–.433|
+|.10|25 µs|.566–.591|.465–.491|.560–.585|.409–.433|
+|.0625|25 µs|.550–.560|.452–.462|.542–.553|.396–.406|
+|.05|25 µs|.542–.551|.445–.454|.535–.544|.390–.398|
+|.04|.010 τ|.540–.545|.444–.448|.534–.539|.390–.394|
+|.04|.005 τ|.544–.546|.447–.449|.532–.540|.389–.394|
+|1/30|.010 τ|.534–.541|.439–.445|.528–.535|.386–.391|
+|1/30|.005 τ|.538–.542|.442–.446|.530–.536|.387–.391|
+
+**All 1,496 [individual fifths](z4-water-fifths.csv) pass against both references.** All 136 completed drops pass both mean tests against Part A and the mean through τ=1 against the measurements. The full measured mean rejects six cases. Four use the standard chart and two repeat the failure on the longer one. The [run table](z4-water.csv) also keeps the 64 failed starts, which produced no intervals.
+
+**Two film laws fail on the coarsest grid.** Off and vent both forbid net tension and give larger means on this grid. At 6 m/s the largest error through τ=1 is +14.98%, just inside the 15% limit. With off at 25 µs the fourth fifth is .442 against .364 measured. It clears the .08 band by only .00194. At .125 and 6 m/s, off and vent exceed the full measured mean by 15.95–16.32% at 50 or 25 µs.
+
+In 12 of the 208 paired checks, off or vent exceeds the .05 change allowance in fifths 4 and 5 at **both** speeds on halving pitch to .0625 at 25 µs. Shifts are .052–.055 with the step held fixed or halved from 50 µs. The .10 to .05 comparison passes. Halving the time step alone at either coarse pitch changes a fifth by at most .01072. Starting at the .04, .010 transfer setting the separate changes are at most .01228 in pitch and .01287 in step. [All paired changes](z4-water-changes.csv)
+
+At 1/30 and .005 the full means differ from the measurements by −2.77 to −1.84% at 4 and −.84 to +.20% at 6. Relative to Part A the differences are −4.95 to −4.04% and −5.26 to −4.27%. The largest change in a fifth from .04 and .010 is .01308. The last fifth at 6 is .279–.282 against .286 measured, .313 pinned and .293 in the larger bath.
+
+## Extent and film
+
+The short chart ends on the cylinder at heights as low as 1.14 R above the pole. The longer chart keeps the boundary above still water through the last fifth. The largest force change over 40 matched cases is .00052 and the largest full mean shift .00011. The tensile film area in the .04, 6 m/s case rises from 5.654 to 6.166 R².
+
+Moving the open outer boundary from at least 4 R to at least 8 R increases the full mean in all sixteen matched cases by .00338–.00638. The largest change in a fifth is .00822. Radial grading gives actual radii 4.504 and 8.357 at .10 pitch, 4.085 and 8.167 at .05. This also changes the radial mapping. Part A uses closed walls.
+
+**Force cannot identify the film law.** At .04, Δτ=.010 and 6 m/s, fifth 13 gives .282–.284 against .286 measured and .313 in Part A. The two tensile rules flag 5.654 R² in film at the end. Faces with any cap corner cover only 2.2375 R². Thus at least 3.416 R² of flagged area lies on faces with four cylindrical corners. Off and vent both give 2.0155 R² total, consistent in area with a cap film. This does not locate the contact line. The film flag counts full dual faces even for partial water content. On this grid allowing tension also produces cumulative negative normal impulse of magnitude .355–.356 in units ρR³U.
+
+At 1/30 and .005 the same contrast persists at both speeds. The tensile rules flag at least 3.367 R² on the side. Off and vent flag 2.047 R² in total. The smooth-wall rejection in S2 still stands. No shot was run.
+
+## Energy and geometry in 3D
+
+The maximum absolute balance residual over all 136 drops was 1.65e−10. All step losses were nonnegative. The largest absolute horizontal mean was .000040. The projected area was .99967–.99997 of the target and the smallest capacity was .485 times its reference value.
+
+Halving pitch and step from .125 or .10 at 50 µs reduces gross projection loss by 28.7–32.7% and gross mixing loss by 23.8–30.8%. Halving the step alone at either pitch raises mixing by 1.4–5.5%.
+
+From .04 and .010 to 1/30 and .005, projection loss falls 19.1–29.0%. Mixing falls .57–1.56% for off and vent and **rises .11–1.45% for bound and on**. At 4 m/s with bound it goes from .33092 to .33571. Changing pitch alone gives .29563 and changing step alone .36860. The two tensile rules would fail the joint decrease test from the S2 controlled experiments on this pair. Passing the cap force tests gives no general convergence result.
+
+## Placement and replay
+
+[Axisymmetric placement](z4-placement.csv) on kraken-c10 gives 9,313 matches to assigned CPUs and 111,010,827 local versus 809,757 other anonymous page observations. On the main batch the two domains had median loads .993 and .993 CPU per worker, with 36.2 and 36.3 steps/s on completed runs. The unit checks and four repeated histories, including the final balance stop on .016 at 6 m/s, matched byte for byte.
+
+On kraken-c56 all eight allowed domains contributed. Of 392 samples before the first trace write, 364 missed the target CPU during startup. All 21,337 samples after output began matched. There were 627,005,034 local and 18,056 other anonymous page observations. Median load was .999 CPU. Median rates at .125 and .10 with 25 µs were 64.7 and 36.6 steps/s, then .336 at .04 with .010 and .162 at 1/30 with .005. Three replays across both chart extents matched exactly.
+
+[Methods and archive](z4-methods.md) · [Run log](z4-status.md) · [Force figure](z4-force.svg)
