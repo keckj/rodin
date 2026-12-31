@@ -246,7 +246,7 @@ namespace Entry
             peak = std::max(peak, p[i] / dt);
           }
           const Real wall = J * (V - recoil / 2);
-          Real far = 0, dual = 0, norm = 0, power = 0, kickK = 0;
+          Real dual = 0, norm = 0, power = 0, kickK = 0;
           for (const auto& e : m_grid.faces)
           {
             if (e.a >= m_size)
@@ -264,13 +264,9 @@ namespace Entry
             b.kick += (1 - w) * load;
             Pair2 u = w * a.u + (1 - w) * b.u;
             u[1] -= V;
-            dual += p[e.a] * e.area.dot(u);
-            if (e.b < m_size)
-              dual -= p[e.b] * e.area.dot(u);
-            else
-              far -= p[e.b] * (e.area.dot(u) + e.area[1] * V);
+            dual += (p[e.a] - p[e.b]) * e.area.dot(u);
           }
-          Real momentum = 0, deltaMass = 0, axis = 0;
+          Real momentum = 0, deltaMass = 0;
           for (int i = 0; i < count; ++i)
           {
             auto& s = m_water[i];
@@ -283,32 +279,18 @@ namespace Entry
                 s.kick[0] = 0;
               power += s.u.dot(s.kick);
               norm += .5 * s.kick.squaredNorm() / s.mass;
-              if (i < m_size)
-              {
-                momentum -= s.kick[1];
-                s.u += s.kick / s.mass;
-                kickK += kinetic(s);
-              }
-              else
-              {
-                // The reservoir absorbs its assigned share at prescribed velocity.
-                axis += s.u.dot(s.kick);
-              }
+              momentum -= s.kick[1];
+              s.u += s.kick / s.mass;
+              kickK += kinetic(s);
             }
             if (i >= m_size)
               s.u.setZero();
             s.after = s.mass;
             s.momentum = s.mass * s.u;
           }
-          const Real transpose = power - J * V - dual - far;
-          const Real loss = wall + far - axis - (kickK - initialK - workG);
-          Real reservoirNorm = 0;
-          for (int i = m_size; i < count; ++i)
-          {
-            if (m_water[i].mass)
-              reservoirNorm += .5 * m_water[i].kick.squaredNorm() / m_water[i].mass;
-          }
-          const Real projected = -dual - J * recoil / 2 - norm + reservoirNorm;
+          const Real transpose = power - J * V - dual;
+          const Real loss = wall - (kickK - initialK - workG);
+          const Real projected = -dual - J * recoil / 2 - norm;
           Real port = 0, portK = 0, portP = 0;
           for (const auto& e : m_grid.faces)
           {
@@ -365,7 +347,10 @@ namespace Entry
               variance += .5 * s.mass * s.u[0] * s.u[0];
               s.u[0] = 0;
             }
-            if (vent(i) || (m_mode == "jet" && i < m_grid.stride &&
+            // Suppress roundoff tails before forming reciprocal masses.
+            // Account for their complete mass, momentum and energy as outflow.
+            constexpr Real dry = std::numeric_limits<Real>::epsilon() / 100;
+            if ((s.mass > 0 && fill(i) < dry && !p[i]) || vent(i) || (m_mode == "jet" && i < m_grid.stride &&
                             2 * i > m_grid.equator && fill(i) < .1 && !p[i] &&
                             s.u[1] < V))
             {
@@ -376,7 +361,11 @@ namespace Entry
               s.mass = 0;
             }
             if (s.mass < 0 || fill(i) > 1 + 1.e-9 || !s.u.allFinite())
-              Alert::Exception() << "Invalid mass or velocity at " << i << Alert::Raise;
+            {
+              Alert::Exception() << "Invalid mass or velocity at " << i << " old=" << old
+                                 << " after=" << s.mass << " fill=" << fill(i) << " p="
+                                 << p[i] << " u=" << s.u.transpose() << Alert::Raise;
+            }
             // Keep the solved saturation, removing only the algebraic residual.
             if (p[i] > 0 || s.mass > node[i].volume)
               s.mass = node[i].volume;
@@ -387,7 +376,7 @@ namespace Entry
             umax = std::max(umax, s.u.norm());
           }
           const Real mixing = kickK + portK - cutK - finalK;
-          const Real residual = initialK + workG + wall + far - axis + portK - cutK -
+          const Real residual = initialK + workG + wall + portK - cutK -
                                 finalK - projected - variance;
           m_velocity = V - recoil;
           m_depth += m_velocity * dt;
@@ -397,7 +386,7 @@ namespace Entry
                     << port << ',' << portK << ',' << deltaMass - port + cut << ','
                     << momentum - portP << ',' << transpose << ',' << loss << ','
                     << loss - projected << ',' << mixing << ',' << mixing - variance << ','
-                    << residual << ',' << workG << ',' << wall << ',' << far - axis << ','
+                    << residual << ',' << workG << ',' << wall << ',' << 0 << ','
                     << finalK << ',' << umax << ',' << peak << ',' << contact << ','
                     << m_projection.error << ',' << m_projection.iterations << ','
                     << retries << ',' << volume << std::endl;

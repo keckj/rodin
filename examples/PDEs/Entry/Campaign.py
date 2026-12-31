@@ -27,8 +27,27 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
 
 if phase.startswith("early"):
     for n in (320, 160, 80, 40):
-        for steps in (2000, 1000):
+        for steps in (4000, 2000, 1000):
             add(n, steps)
+elif phase in ("radius", "controls"):
+    for speed, free in ((6, 0), (6, 1), (4, 1)):
+        for cylinder in (0, 1):
+            def run(n=320, steps=4000, **kw):
+                add(n, steps, speed, free, cylinder, **kw)
+            if phase == "radius":
+                run()
+                run(320, 2000)
+                run(160)
+                run(160, 2000)
+                run(80)
+                run(40)
+                run(outer=8)
+            else:
+                run(radial=160)
+                run(160, radial=320)
+                for mode in ("air", "jet", "vent"):
+                    run(mode=mode)
+                run(growth=.05)
 else:
     raise ValueError(phase)
 
@@ -48,7 +67,7 @@ while active or cases:
         with (dest/'history.csv').open('w') as out, (dest/'log').open('w') as log:
             proc = subprocess.Popen(bind(node, cpu) + [binary, *args], stdout=out, stderr=log)
         active[cpu] = node, dest, proc, time.monotonic()
-    time.sleep(2)
+    time.sleep(.6)
     for cpu, (node, dest, proc, start) in list(active.items()):
         code = proc.poll()
         elapsed = time.monotonic() - start
