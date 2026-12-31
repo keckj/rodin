@@ -135,6 +135,7 @@ namespace Entry
         const int count = m_grid.count;
         Real time = 0;
         Contact contactLog(m_grid);
+        std::vector<unsigned char> signedRow(m_size);
         // Limit advective face volume and total donor expenditure separately.
         constexpr Real courant = .46, reserve = .98, minimumStep = 1.e-10;
         while (time < end - 1.e-13)
@@ -232,7 +233,34 @@ namespace Entry
               ++retries;
               continue;
             }
-            m_projection.solve(m_gap, dt, m_inverse);
+            if (m_mode == "attached")
+            {
+              contactLog.classify(m_water);
+              for (int i = 0; i < m_size; ++i)
+                signedRow[i] = m_gap[i] == 0 && !contactLog.gas[i];
+            }
+            // Re-evaluate the carrier when recoil reverses flow onto a dry donor.
+            // Each pass can only disable faces, leaving the full pressure pair intact.
+            for (;;)
+            {
+              m_projection.solve(m_gap, dt, m_inverse, signedRow);
+              bool rebuild = false;
+              for (auto& e : m_grid.faces)
+              {
+                if (!e.fraction || (m_water[e.a].mass && m_water[e.b].mass))
+                  continue;
+                const Real flow = e.flux + e.mobility * (p[e.a] - p[e.b]) +
+                                  e.fraction * e.area[1] * m_inverse * m_projection.impulse;
+                if (flow && !m_water[flow > 0 ? e.a : e.b].mass)
+                {
+                  e.fraction = 0;
+                  e.flux = 0;
+                  rebuild = true;
+                }
+              }
+              if (!rebuild)
+                break;
+            }
             Real ratio = 0;
             for (auto& e : m_grid.faces)
             {
@@ -435,7 +463,7 @@ namespace Entry
                                  << p[i] << " u=" << s.u.transpose() << Alert::Raise;
             }
             // Keep the solved saturation, removing only the algebraic residual.
-            if (p[i] > 0 || s.mass > node[i].volume)
+            if (signedRow[i] || p[i] > 0 || s.mass > node[i].volume)
               s.mass = node[i].volume;
             deltaMass += s.mass - old;
             momentum += s.mass * s.u[1];

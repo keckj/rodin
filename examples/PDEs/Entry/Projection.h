@@ -107,10 +107,13 @@ namespace Entry
       {}
 
       /// Solve in pressure impulse units. Far Dirichlet values are supplied in p.
-      void solve(const std::vector<Real>& gap, Real dt, Real inverseMass)
+      void solve(const std::vector<Real>& gap, Real dt, Real inverseMass,
+                 const std::vector<unsigned char>& signedRow)
       {
         constexpr Real volumeTolerance = 2.e-11;
-        constexpr int maxPasses = 60, maxIterations = 1500;
+        // Allow a moving active front to cross the radial grid twice.
+        const int maxPasses = std::max(60, 2 * m_grid.layers);
+        constexpr int maxIterations = 1500;
         iterations = 0;
         std::fill(m_rows.begin(), m_rows.end(), Row{});
         for (int i = 0; i < m_size; ++i)
@@ -153,10 +156,10 @@ namespace Entry
             if (i >= m_width)
               off += a.down * p[i - m_width];
             const Real rhs = a.rhs + off - a.recoil * impulse * inverseMass;
-            const Real projected = std::max(0., rhs);
+            const Real projected = signedRow[i] ? rhs : std::max(0., rhs);
             error = std::max(error, std::abs(projected - a.diag * p[i]) * dt /
                                     m_grid.nodes[i].volume);
-            if (rhs > 0 || (pass == 0 && gap[i] == 0))
+            if (signedRow[i] || rhs > 0 || (pass == 0 && gap[i] == 0))
             {
               m_active.push_back(i);
               m_c[i + m_width] = p[i];
@@ -201,7 +204,7 @@ namespace Entry
             previous = norm;
           }
           for (int i : m_active)
-            p[i] = std::max(0., m_c[i + m_width]);
+            p[i] = signedRow[i] ? m_c[i + m_width] : std::max(0., m_c[i + m_width]);
         }
         Alert::Exception() << "Pressure active set failed at " << error << Alert::Raise;
       }

@@ -24,7 +24,32 @@ def add(n, steps, speed=6, free=0, cylinder=0, outer=6, mode='water',
     cases.append((name, args))
 
 
-if phase in ("diagnose", "profile", "wider", "model", "grade"):
+if phase in ("attached", "signedfine", "signedaxes", "signedwide", "repair", "grading"):
+    binary = "build/examples/PDEs/Diagnostic"
+    for speed, free in ((6, 0), (6, 1), (4, 1)):
+        for cylinder in (0,1):
+            def signed(n,steps,**kw):
+                add(n,steps,speed,free,cylinder,mode="attached",**kw)
+            if phase == "attached":
+                for n in (80,160,320):
+                    for steps in (2000,4000):
+                        signed(n,steps)
+            elif phase == "signedfine":
+                signed(640,8000)
+                signed(640,4000)
+                signed(640,8000,outer=8)
+            elif phase == "signedaxes":
+                signed(640,8000,radial=320)
+                signed(320,8000,radial=640)
+                signed(320,8000)
+            elif phase == "signedwide":
+                signed(320,4000,outer=8)
+                signed(320,4000,outer=12)
+            elif phase == "repair":
+                add(320,4000,speed,free,cylinder,mode="jet")
+            else:
+                add(320,4000,speed,free,cylinder,growth=.025)
+elif phase in ("diagnose", "profile", "wider", "model", "grade"):
     binary = "build/examples/PDEs/Diagnostic"
     for speed, free in ((6, 0), (6, 1), (4, 1)):
         for cylinder in (0,1):
@@ -83,6 +108,8 @@ if "ENTRY_CPUS" in os.environ:
     allowed = set(map(int, os.environ["ENTRY_CPUS"].split(',')))
     pool = [(node,cpu) for node,cpu in pool if cpu in allowed]
     assert len(pool)==len(allowed)>0
+if phase=="attached":
+    cases.sort(key=lambda c:(int(c[1][0]),-float(c[1][8])))
 print(pool, flush=True)
 if phase == "fine":
     print("Next offset",len(pool),flush=True)
