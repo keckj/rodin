@@ -44,6 +44,8 @@ class Sheet(Entry):
             * dict(Z2=0.02223, Z4=0.02964, E1=0.0035).get(a.case, 0)
             / (100 if self.oblique else 36)
         )
+        if a.zero:
+            self.G = 0.0
         if a.case == "Z4":
             t, d, v = np.loadtxt(root + "/cap.csv", skiprows=1, delimiter=",", usecols=(1, 2, 3)).T
             self.path = CubicHermiteSpline(t, d, v)
@@ -63,6 +65,15 @@ class Sheet(Entry):
         if self.a.case == "Z4":
             return float(self.path(t)), 0.0, float(self.path(t, 1)), 0.0, float(self.path(t, 2))
         return t, self.a.speed if self.oblique else 0.0, 1.0, 0.0, 0.0
+
+    @staticmethod
+    def adjoint(azload, vol):
+        # Adjoint of the centered angular derivative in the trapezoidal norm.
+        load = np.zeros_like(azload)
+        edge = vol.weights[1:-1, None] * azload[1:-1] / (2 * vol.step)
+        load[2:] += edge / vol.weights[2:, None]
+        load[:-2] -= edge / vol.weights[:-2, None]
+        return load
 
     def derivative(self, v):
         # Reflect the scalar data at y=0.
@@ -194,9 +205,7 @@ class Sheet(Entry):
             angular.append(b.load(wn * qa / b.r, n))
         rhs, azload = replicate(wallRhs), replicate(angular)
         # Transpose of centered differentiation for even test functions.
-        edge = azload[1:-1] / (2 * vol.step)
-        rhs[2:] -= edge / weights[2:, None]
-        rhs[:-2] += edge / weights[:-2, None]
+        rhs -= self.adjoint(azload, vol)
         fixed = np.r_[c.ids[:-1], s.ids]
         vals = np.column_stack((np.repeat(bc[:, :1], len(c.ids) - 1, axis=1), bc))
         psi = vol.solve(fixed, vals, rhs)
@@ -288,6 +297,22 @@ class Sheet(Entry):
                 k -= 1
             if p.shape[1] - 2 - k >= 3:
                 patch[j] = (theta[j, -3] - theta[j, 2 * k + 2]) / gap[j]
+        # Identify interior tensile bands even when positive pressure remains at the root.
+        band = np.zeros(m)
+        for j in np.flatnonzero(p[:, :-1].min(axis=1) < 0):
+            cuts = np.flatnonzero(np.diff(np.r_[False, p[j, :-1] < 0, False])).reshape(-1, 2)
+            for lo, hi in cuts:
+                if hi - lo >= 3:
+                    band[j] = max(band[j], (theta[j, 2 * hi] - theta[j, 2 * lo]) / gap[j])
+        sector, panel = np.unravel_index(p[:, :-1].argmin(), p[:, :-1].shape)
+        if (
+            self.a.save
+            and self.t == t
+            and (self.step % 100 == 0 or t >= self.a.end - 1e-12 or band.max() >= 2.0)
+        ):
+            np.savez_compressed(
+                "surface-%06d.npz" % self.step, t=t, theta=theta, p=p, f=f, vel=vel, gap=gap, q=q
+            )
         stats = dict(
             volume=volume,
             Px=Px,
@@ -304,6 +329,11 @@ class Sheet(Entry):
             wake=f[-1, :, 1].min(),
             pmin=p.min(),
             patch=patch.max(),
+            band=band.max(),
+            tensileSector=band.argmax(),
+            pInside=p[sector, panel],
+            pAzimuth=self.alpha[sector],
+            pTheta=theta[sector, 2 * panel + 1],
             qmin=q.min(),
             qmax=q.max(),
             dt=dt,
@@ -380,8 +410,36 @@ class Sheet(Entry):
         writer = None
         stageRes = 0.0
         stagePatch = 0.0
+        if self.a.resume:
+            with np.load(self.a.resume) as saved:
+                for key in saved.files:
+                    v = saved[key]
+                    if v.ndim == 0:
+                        v = v.item()
+                    if key == "initial":
+                        initial = v
+                    else:
+                        setattr(self, key, v)
         while True:
             d, U, V, ax, az = self.motion(self.t)
+            if self.a.save:
+                state = {
+                    k: getattr(self, k)
+                    for k in (
+                        "step",
+                        "t",
+                        "f",
+                        "out",
+                        "impulse",
+                        "work",
+                        "abswork",
+                        "sectors",
+                        "tank",
+                    )
+                }
+                if self.step:
+                    state["initial"] = initial
+                np.savez("state.npz", **state)
             first = self.evaluate(self.f, self.t)
             a = first["diag"]
             state = np.array([a[k] for k in ["volume", "Px", "Pz", "E"]])
@@ -431,6 +489,8 @@ class Sheet(Entry):
                 sys.stdout.flush()
             if np.any(np.abs(defect) > [0.005, 0.02, 0.02, 0.02]):
                 raise ArithmeticError("absolute balance")
+            if self.a.release and (a["band"] >= 2 or a["qmin"] <= 0):
+                raise ArithmeticError("attached topology lost")
             if self.t >= self.a.end - 1e-12 or self.step >= self.a.limit:
                 break
             dt = min(a["dt"], self.a.end - self.t)
@@ -455,7 +515,11 @@ class Sheet(Entry):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("case")
+    parser.add_argument("case", choices=["Z2", "Z4", "E1"])
+    parser.add_argument("--save", action="store_true")
+    parser.add_argument("--resume")
+    parser.add_argument("--zero", action="store_true")
+    parser.add_argument("--release", action="store_true")
     parser.add_argument("--map", default="harmonic")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--limit", type=int, default=30000)

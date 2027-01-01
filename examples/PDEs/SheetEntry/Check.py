@@ -4,6 +4,7 @@
 import csv
 import numpy as np
 from Volume import Volume
+from Sheet import Sheet
 from Meridian import line
 
 
@@ -22,6 +23,13 @@ def test(count, intervals, amplitude, full, method="harmonic"):
         ]
 
     v = Volume([profile(a) for a in angles], method, full)
+    rng = np.random.default_rng(42)
+    a, b = rng.normal(size=(2, intervals + 1, 19))
+    derivative = np.zeros_like(b)
+    derivative[1:-1] = (b[2:] - b[:-2]) / (2 * v.step)
+    np.testing.assert_allclose(
+        v.weights @ (a * derivative), v.weights @ (Sheet.adjoint(a, v) * b), atol=2e-14
+    )
     fixed = np.concatenate([p.ids[:-1] for p in v.parts[0][:3]])
     fixed = np.r_[fixed, v.parts[0][2].ids[-1]]
     exact = v.x[:, :, 0] * np.cos(angles[:, None])
