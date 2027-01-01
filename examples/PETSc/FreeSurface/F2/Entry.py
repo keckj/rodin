@@ -53,6 +53,9 @@ try:
         elif case in ("ram","gate","harmonic"):
             from Controls import simulate
             gap = end = 1.
+        elif case=="A":
+            from Shot import simulate
+            gap = end = .030*16.35/.0262
         elif case=="tow":
             from Tow import simulate
             gap = end = 10.

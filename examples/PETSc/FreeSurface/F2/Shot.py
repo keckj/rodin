@@ -1,0 +1,315 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""S3 soft A, material triangles against tetrahedral water. Units R, U and rho."""
+import csv
+import os
+from copy import copy
+from time import monotonic
+from pathlib import Path
+import numpy as np
+from scipy import sparse as sp
+from scipy.sparse.linalg import cg
+from Fraction import UnitMesh,dot,norm,volume,support,geometric,portion
+from Early import obstacle
+from Step import Material,attach,recoil
+from Tow import inlet_mass
+import Water
+
+U = 16.35
+R = .0262
+angle = np.deg2rad(15.6)
+gravity = np.array([0.,0.,-9.81*R/U**2])
+
+def subdivision(f,size,r):
+    # Refine every true material triangle, keeping coincident edge vertices.
+    table = {}
+    tris,weights = [],[]
+    for face in f:
+        ids = {}
+        for j in range(r+1):
+            for k in range(r-j+1):
+                key = tuple((int(i),w) for i,w in zip(face,(r-j-k,j,k)) if w)
+                if key not in table:
+                    table[key] = len(table)
+                    weights.extend((table[key],i,w/r) for i,w in key)
+                ids[j,k] = table[key]
+        for j in range(r):
+            for k in range(r-j):
+                tris.append((ids[j,k],ids[j+1,k],ids[j,k+1]))
+                if j+k<r-1:
+                    tris.append((ids[j+1,k],ids[j+1,k+1],ids[j,k+1]))
+    a,b,w = zip(*weights)
+    return sp.csr_matrix((w,(a,b)),shape=(len(table),size)),np.sort(tris,axis=1)
+
+class Tank:
+    def __init__(self,s,n,pitch,outer,extend):
+        self.ref = s.x.copy()
+        r = int(np.ceil(1/(pitch*n)))
+        B,f = subdivision(s.f,s.size,r)
+        inner = B@s.x
+        size = len(inner)
+        radii = [1.]
+        dr = 2*pitch
+        while radii[-1]<outer:
+            radii.append(radii[-1]+dr)
+            dr *= 1.16
+        self.radii = np.array(radii)
+        directions = inner/np.linalg.norm(inner,axis=1)[:,None]
+        x = np.vstack([inner]+[a*directions for a in radii[1:]])
+        prism = np.column_stack([f,f+size])
+        t = np.vstack([prism[:,cols]+j*size for j in range(len(radii)-1)
+                       for cols in ([0,1,2,5],[0,1,4,5],[0,3,4,5])])
+        neg = volume(x,t)<0
+        t[neg] = t[neg][:,[0,1,3,2]]
+        h = UnitMesh(x,t)
+        self.start = h
+        self.wall = (h.f<size).all(axis=1)
+        self.port = (h.f>=len(x)-size).all(axis=1)
+        self.mirror = h.left[h.bound & ~self.wall & ~self.port]//4
+        assert norm(h.face[h.bound & ~self.wall & ~self.port][:,[0,2]])<1.e-12
+        assert self.wall.sum()==len(f)
+        self.trace = sum(B[h.f[self.wall,j]] for j in range(3))/3
+        self.B = B
+        if extend=="cut":
+            weight = np.zeros(len(radii))
+            weight[0] = 1.
+        elif extend=="spread":
+            weight = (self.radii[-1]-self.radii)/(self.radii[-1]-1)
+        elif extend=="decay":
+            weight = np.maximum(0,2-self.radii)
+        else:
+            raise ValueError(extend)
+        self.weight = weight[:,None,None]
+        self.triples = t[:,np.array([[j for j in range(4) if j!=i] for i in range(4)])]
+        print("pitch",pitch,"split",r,"skin",len(f),"cells",len(t),"outer",radii[-1],flush=True)
+
+    def geometry(self,x):
+        return self.start.x+(self.weight*(self.B@(x-self.ref))).reshape(-1,3)
+
+    def current(self,x,dt):
+        # Push the reference Rodin area basis by the exact affine cofactor.
+        h = copy(self.start)
+        h.x,h.dt = x,dt
+        h.v = volume(x,h.t)
+        h.s = self.area(x)
+        h.grad = -h.s/(3*h.v[:,None,None])
+        h.face = h.s.reshape(-1,3)[h.left]
+        assert h.v.min()>0
+        return h
+
+    def area(self,x):
+        a,b,c = x[self.triples].transpose(2,0,1,3)
+        return .5*np.cross(b-a,c-a)*np.array([1,-1,1,-1])[None,:,None]
+
+    def move(self,h,y,velocity):
+        h.new = volume(y,h.t)
+        ratio = h.new/self.start.v
+        if ratio.min()<=0:
+            i = ratio.argmin()
+            raise ValueError(f"turned water cell {i} layer {h.t[i].min()//self.B.shape[0]} J {ratio[i]}")
+        h.avg = (h.s+4*self.area((h.x+y)/2)+self.area(y))/6
+        h.w = (y-h.x)/h.dt+velocity
+        h.face = h.avg.reshape(-1,3)[h.left]
+        h.sweep = h.dt*dot(h.avg,h.w[h.f].mean(axis=1)[h.ids].reshape(-1,4,3))
+        h.gcl = norm(h.new-h.v-h.sweep.sum(axis=1))
+        assert h.gcl<1.e-11
+        return ratio.min()
+
+class Pressure:
+    """Hold geometry fixed in the impulse. Apply the accepted sweeps in transport."""
+    def __init__(self,tank,h,m,u,active):
+        self.h,self.m,self.u,self.tank = h,m,u,tank
+        self.wall = tank.wall
+        wet = m>1.e-12*h.v
+        ids = h.ids.reshape(-1,4)
+        free = ~h.bound | active
+        free[ids[~wet].ravel()] = False
+        self.p = np.zeros(len(free))
+        self.ids = ids
+        self.free = free
+        self.inv = np.divide(1,m,out=np.zeros_like(m),where=wet)
+        self.s = h.s.copy()
+        self.s[tank.mirror,:,1] = 0.
+        area = np.linalg.norm(h.s,axis=2)
+        self.budget = np.maximum(0,h.v-m)[:,None]*area/area.sum(axis=1)[:,None]/h.dt
+        self.b = np.bincount(h.ids,weights=(dot(self.s,u[:,None,:])-self.budget).ravel())
+        block = (self.s@self.s.transpose(0,2,1))*self.inv[:,None,None]
+        A = sp.coo_matrix((block.ravel(),(np.repeat(ids,4,axis=1).ravel(),np.tile(ids,(1,4)).ravel())),
+                          shape=(len(free),len(free))).tocsr()
+        self.A = A[free][:,free]
+        self.scale = 1/np.sqrt(self.A.diagonal())
+        D = sp.diags(self.scale)
+        self.H = (D@self.A@D).tocsr()
+        self.mask = np.ones(len(self.scale),bool)
+        self.y = np.zeros(len(self.scale))
+        self.steps = 0
+
+    def solve(self,guess):
+        h,wall = self.h,self.wall
+        rhs = self.b.copy()
+        rhs[wall] -= dot(h.face[wall],self.tank.trace@guess)
+        b = rhs[self.free]
+        g = self.scale*b
+        if g.max(initial=0)<=0:
+            self.y.fill(0.)
+        else:
+            for i in range(120):
+                mask = self.mask
+                M = self.H[mask][:,mask]
+                val,code = cg(M,g[mask],x0=self.y[mask],rtol=1.e-11,atol=5.e-15,maxiter=10000)
+                if code:
+                    raise ValueError(f"pressure CG {code}")
+                self.steps += 1
+                self.y.fill(0.)
+                self.y[mask] = val
+                test = self.y+g-self.H@self.y
+                new = test>0
+                if norm(test[new!=mask])<1.e-13:
+                    break
+                self.mask = new
+            else:
+                raise ValueError("unresolved pressure active set")
+        self.p[self.free] = np.maximum(0,self.y*self.scale)
+        self.kkt = norm(np.minimum(self.p[self.free],self.A@self.p[self.free]-b))
+        return self.tank.trace.T@(self.p[wall,None]*h.face[wall])
+
+    def accept(self,L,guess,target,s):
+        p,h = self.p,self.h
+        water_load = np.einsum("ni,nij->nj",p[self.ids],self.s)
+        post = self.u-self.inv[:,None]*water_load
+        post[self.tank.mirror,1] = 0.
+        delta = post-self.u
+        work = -np.sum(L*guess)
+        change = .5*self.m@(dot(post,post)-dot(self.u,self.u))
+        loss = .5*self.m@dot(delta,delta)+np.sum(p[self.ids]*self.budget)
+        adjust = -np.sum(L*(target-guess))
+        jump = recoil(L,s.mass)
+        projection = work-change+adjust+.5*s.mass*dot(jump,jump)
+        return post,dict(wall=work,work_adjust=adjust,projection=projection,ledger=abs(work-change-loss),
+                  min_p=p.min(),max_p=p.max(),iterations=self.steps,kkt=self.kkt,
+                  momentum=norm((self.m@delta+L.sum(axis=0))[[0,2]]))
+
+def couple(s,op,free,predict,dt,output):
+    guess = predict+free
+    values,errors = [],[]
+    for it in range(1,241):
+        L = op.solve(guess)
+        speed = free+recoil(L,s.mass)
+        x = s.send(f"trial {dt:.17g}",L)
+        target = (x-s.x)/dt+speed
+        e = target-guess
+        mismatch = norm(e)
+        print(it,mismatch,op.kkt,op.steps,file=output,flush=True)
+        if mismatch<=1.e-6:
+            post,r = op.accept(L,guess,target,s)
+            r.update(fsi=it,mismatch=mismatch)
+            return x,speed,L,post,r
+        if it in (60,120,180):
+            values,errors = [],[]
+        damping = .2 if it<60 else .08
+        values.append(guess.ravel().copy())
+        errors.append(e.ravel().copy())
+        values,errors = values[-13:],errors[-13:]
+        if len(values)>1:
+            D = np.diff(errors,axis=0).T
+            coef = np.linalg.lstsq(D,errors[-1],rcond=1.e-10)[0]
+            guess += (damping*errors[-1]-(np.diff(values,axis=0).T+damping*D)@coef).reshape(guess.shape)
+        else:
+            guess += damping*e
+    raise ValueError(f"coupling mismatch {mismatch}")
+
+def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls"):
+    Water.obstacle = obstacle
+    dt = k*1.e-6*U/R
+    os.environ.update(S1_CONTINUE="1",S1_REGRID="1")
+    s = Material(n,U)
+    try:
+        tank = Tank(s,n,float(pitch),float(outer),extension)
+        return drop(s,tank,dt,end,method,normal)
+    finally:
+        s.stop()
+
+def drop(s,tank,dt,end,method,normal):
+    wall,port = tank.wall,tank.port
+    z = 1+.002/R
+    velocity = np.array([np.cos(angle),0.,-np.sin(angle)])
+    initial_speed = velocity.copy()
+    predict = np.zeros_like(s.x)
+    x = tank.geometry(s.x)
+    m = tank.start.v*portion(-x[tank.start.t,2]-z)
+    u = np.zeros((len(m),3))
+    prior = np.zeros(wall.sum(),bool)
+    initial = m.sum()
+    history = []
+    enter = exported = outE = losses = grav = wallwork = 0.
+    total = np.zeros(3)
+    outP = np.zeros(3)
+    start = monotonic()
+    with open("progress","w") as log,open("partial.csv","w") as out,open("iteration","w") as trace:
+        for i in range(round(end/dt)):
+            print("step",i+1,file=trace,flush=True)
+            h = tank.current(x,dt)
+            if not i:
+                assert norm(tank.start.s-h.s)<1.e-11
+            active,rec = support(h,m,wall,normal)
+            free = velocity+dt*gravity
+            grav += dt*s.mass*dot(gravity,(velocity+free)/2)
+            op = Pressure(tank,h,m,u,active)
+            ax,speed,L,post,r = couple(s,op,free,predict,dt,trace)
+            p = op.p
+            del op
+            y = tank.geometry(ax)
+            try:
+                ratio = tank.move(h,y,speed)
+            except ValueError:
+                np.savez_compressed("turn.npz",skin=ax,old=s.x,faces=s.f,
+                    start=tank.ref,dt=dt,time=i*dt,volume=volume(y,h.t),baseline=tank.start.v,
+                    cells=h.t,water=y,amount=m)
+                raise
+            if i==0 or i%100==99:
+                check = UnitMesh(x,h.t,y+dt*speed,dt)
+                assert max(norm(check.avg-h.avg),norm(check.sweep-h.sweep))<1.e-11
+            inlet = inlet_mass(h,port,-z-x[:,2],-h.w[:,2])
+            new,v,d = geometric(h,m,post,port,rec,method,inlet)
+            v,last,f = attach(s,h,wall,port,new,v,p,speed,tank.trace,prior)
+            enter += inlet.sum()
+            exported += d["export"]
+            outE += h.out_E
+            outP += h.out_P
+            losses += r["projection"]+f["film_loss"]+f["reflection"]+d["mixing"]
+            jump = speed-free
+            wallwork += r["wall"]+r["work_adjust"]+.5*s.mass*dot(jump,jump)+f["film_water_work"]
+            reaction = L.sum(axis=0)+[f["film_x"],0.,f["film_z"]]
+            total += reaction
+            time = (i+1)*dt
+            z += dt*speed[2]
+            P = new@v+outP+total
+            kinetic = .5*new@dot(v,v)+outE
+            shape = .5*(f["solidK"]+f["stored"]+f["solidLoss"]-f["constraintWork"])
+            combined = .5*s.mass*(dot(last,last)-1.)-grav+shape+kinetic+losses
+            body_error = norm((s.mass*(last-initial_speed-time*gravity)-total)[[0,2]])
+            flipped = np.linalg.det(ax[s.f])*np.linalg.det(tank.ref[s.f])<0
+            j = h.left[wall]//4
+            row = dict(time=time,ms=time*R/U*1000,impulse=2*reaction[2],cumulative=2*total[2],
+                       brake=-2*total[0],initial=2*initial,centre_z=z,clearance=z+ax[:,2].min(),
+                       vx=U*last[0],vz=U*last[2],et=last[0]/initial_speed[0],en=-last[2]/initial_speed[2],
+                       support=2*(p[wall]@np.linalg.norm(h.s.reshape(-1,3)[h.left[wall]],axis=1)+f["film_norm"]),
+                       flipped=flipped.sum(),mass_error=2*abs(new.sum()+exported-initial-enter),
+                       P=2*norm(P[[0,2]]),energy_balance=2*abs(kinetic+losses-wallwork),
+                       body_error=2*body_error,combined=2*abs(combined),work=2*wallwork,water=2*kinetic,
+                       loss=2*losses,min_volume_ratio=ratio,gcl=h.gcl,wet=active.sum(),
+                       wall_fill=np.mean(m[j]/h.v[j]),loaded=(p[wall]>0).sum(),**r,**d,**f)
+            if not i:
+                writer = csv.DictWriter(out,row.keys(),lineterminator="\n")
+                writer.writeheader()
+            writer.writerow(row)
+            out.flush()
+            print(i+1,monotonic()-start,row["ms"],r["fsi"],row["loaded"],ratio,
+                  row["combined"],row["energy_balance"],row["et"],row["en"],file=log,flush=True)
+            assert np.isfinite(list(row.values())).all()
+            assert max(row[a] for a in ("mass_error","P","energy_balance","over","kkt","film_ledger"))<1.e-7
+            assert row["combined"]<=1.e-6 and row["body_error"]<=1.e-6 and f["film_residual"]<=1.e-10
+            assert min(r["projection"],d["mixing"],f["film_loss"])>=-5.e-10
+            history.append(row)
+            predict = (ax-s.x)/dt
+            velocity,s.x,m,u,x = last,ax,new,v,y
+    return history

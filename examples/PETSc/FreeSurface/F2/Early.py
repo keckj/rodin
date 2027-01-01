@@ -110,7 +110,11 @@ def obstacle(A,b):
     for it in range(1,151):
         M = H[mask][:,mask]
         f = g[mask]
-        v,rc = cg(M,f,x0=y[mask],rtol=2.e-12,atol=2.e-15,maxiter=10000)
+        v,rc = cg(M,f,x0=y[mask],rtol=min(2.e-12,1.e-12/max(1.,np.linalg.norm(f))),
+                  atol=2.e-15,maxiter=10000)
+        if norm(M@v-f)>3.e-12:
+            correction,rc = cg(M,f-M@v,rtol=1.e-9,atol=2.e-14,maxiter=10000)
+            v += correction
         if rc:
             raise ValueError(f"CG stalled {rc} {norm(M@v-f)}")
         y.fill(0.)

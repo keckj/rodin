@@ -58,7 +58,7 @@ def distribute(ids,forces,count):
 def recoil(force,mass):
     return force.sum(axis=0)*[1.,0.,1.]/mass
 
-def attach(s,h,wall,port,m,u,p,velocity):
+def attach(s,h,wall,port,m,u,p,velocity,trace_map=None,prior=None):
     # Apply symmetry after donor mixing. There is only one reflection plane.
     mirror = h.left[h.bound & ~wall & ~port]//4
     reflect = .5*m[mirror]@u[mirror,1]**2
@@ -70,14 +70,27 @@ def attach(s,h,wall,port,m,u,p,velocity):
     n = h.face[wall]/area[:,None]
     normal = n.copy()
     normal[np.isin(cell,mirror),1] = 0.
-    wet = (p[wall]>0)&(n[:,2]>=0)&(m[cell]>=(1-1.e-7)*h.new[cell])
+    cover = m[cell]>=(1-1.e-7)*h.new[cell]
+    if prior is not None:
+        attached = np.zeros(len(m),bool)
+        spread = attached.copy()
+        attached[cell] = prior
+        donor = np.where(h.flux>0,h.left,h.right)//4
+        target = np.where(h.flux>0,h.right,h.left)//4
+        spread[target[(~h.bound)&(h.flux!=0)&attached[donor]]] = True
+        cover |= (prior|spread[cell]) & (m[cell]>1.e-7*h.new[cell])
+    wet = (p[wall]>0)&(n[:,2]>=0)&cover
     steps = 0
     while True:
         j = np.flatnonzero(wet)
         scale = np.sqrt(m[cell[j]]/dot(normal[j],normal[j]))
         def load(value):
+            if trace_map is not None:
+                return trace_map[j].T@(value[:,None]*n[j])
             return distribute(facets[j],value[:,None]*n[j],s.size)
         def trace(v):
+            if trace_map is not None:
+                return dot(n[j],trace_map[j]@v)
             return dot(n[j],v[facets[j]].mean(axis=1))
         def action(x):
             nonlocal steps
@@ -110,6 +123,11 @@ def attach(s,h,wall,port,m,u,p,velocity):
     # The constrained response has kinetic jump norm L.dx.
     loss += .5*np.sum(L*dx)
     momentum = m@(u-before)+L.sum(axis=0)
+    if prior is not None:
+        prior[:] = False
+        prior[j] = True
+        info.update(film_x=L[:,0].sum(),film_z=L[:,2].sum(),film_norm=np.abs(value).sum(),
+                    film_water_work=-work,film_work_total=work)
     # Work against the mean solid velocity equals the opposite water work
     # plus half the combined jump norm. Check the final normal trace too.
     return u,velocity+jump,dict(film=len(j),film_iterations=steps,film_loss=loss,reflection=reflect,

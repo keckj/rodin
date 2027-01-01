@@ -35,7 +35,7 @@ live = {}
 for args,(node,cpu,lock) in zip(cases,free):
     path = out/"-".join(args)
     path.mkdir()
-    for name in ["Entry.py","Fraction.py","Cut.py","Cap.py","Window.py","Vent.py","Fold.py","Step.py","Nose.py","Controls.py","Early.py","Tow.py"]:
+    for name in ["Entry.py","Fraction.py","Cut.py","Cap.py","Window.py","Vent.py","Fold.py","Step.py","Nose.py","Controls.py","Early.py","Tow.py","Shot.py"]:
         shutil.copyfile(Path(__file__).parent/name,path/name)
     (path/"slot").write_text(f"{node} {cpu}\n")
     with (path/"log").open("w") as f:
