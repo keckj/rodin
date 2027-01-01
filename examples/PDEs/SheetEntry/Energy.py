@@ -101,7 +101,7 @@ def ledger(source, case, speed):
 
 
 def paired(rows):
-    for phase in ["match", "gate2", "linear", "moving"]:
+    for phase in ["match", "gate2", "linear", "moving", "graded", "lip"]:
         for run in sorted(Path("runs", phase).glob("*/code")):
             a = read_run(run.parent)
             a.update(totals(a))

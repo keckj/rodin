@@ -19,7 +19,7 @@ fig.subplots_adjust(left=0.086, right=0.962, bottom=0.092, top=0.843, wspace=0.2
 fig.text(
     0.035,
     0.945,
-    "The rear sheet separates during oblique entry",
+    "The rear sheet loses its outlet in oblique entry tests",
     weight="bold",
     fontsize=23,
     color=ink,
@@ -27,7 +27,7 @@ fig.text(
 fig.text(
     0.035,
     0.904,
-    "Both vertical checks pass. The oblique tests lose their rear boundary before the target depth of 0.4 R.",
+    "Both vertical checks pass. The oblique tests stop well before the target depth of 0.4 R.",
     fontsize=13,
     color=grey,
 )
@@ -75,7 +75,7 @@ ax = panel(
     2,
     "A dry patch starts inside the rear contact",
     "Wall angle from the pole (rad)",
-    "Pressure / normal dynamic scale",
+    "Pressure / (ρV²)",
 )
 for name, c, ls in [("base", blue, "-"), ("fine", ink, "--")]:
     path = sorted(Path("runs/match", name).glob("surface*.npz"))[-1]
@@ -98,7 +98,7 @@ ax.annotate(
 ax.legend(loc="upper left", fontsize=9.5)
 ax = panel(
     3,
-    "Both faces of the rear sheet move off the wall",
+    "The model releases the inner face of the sheet",
     "Angle relative to cut (mrad)",
     "Distance from sphere (0.001 R)",
 )

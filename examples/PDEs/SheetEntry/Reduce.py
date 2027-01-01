@@ -149,7 +149,7 @@ def summarize(folder):
     last = np.flatnonzero(a["balance"])
     result.update(
         reached=reached,
-        lastGood=a["t"][last[-1]] if len(last) else "",
+        lastBalanced=a["t"][last[-1]] if len(last) else "",
         **{k: v[-1] for k, v in a.items()},
     )
     for k in ["dm", "dx", "dz", "de", "residual", "stageRes", "patch", "stagePatch", "tension"]:
