@@ -1,0 +1,21 @@
+# Can the turning sheet account for the work of entry?
+
+Use a fitted half cylinder with the symmetry planes at azimuth 0 and π. Sweep a common quadratic Rodin triangle mesh through azimuth, allowing the entire section to change with angle. Include the angular gradient at fixed physical radius and height, including the derivatives of the mapping. Identify axis values. This is a coupled 3D problem. A free meridian can turn back under the jet. A closed wet patch containing the pole is the first topology. Stop at loss of that topology unless a released face can be resolved.
+
+A closed triangulation and tetrahedral adaptation would allow more topologies. Rodin's MMG Adapt takes a scalar size map. At depth .005 the disk radius is .122 and the initial sheet gap is about .00014. Matching even one gap around half the circumference costs about 2700 intervals. The swept mesh permits independent resolution along and across the root. Try alternative interior maps or connectivity on folding. Check a nonconstant angular field as well as vertical symmetry.
+
+## Physics and accounts
+
+Scale by density, R and incident normal speed for entry tests, full incident speed for steel. Use the Z2 expanding disk at finite depth .005, its matched inner turn, and the leading impulse through the start. In oblique entry use the translating disk term too. Keep this interval separate. The analytical impulse supplies a work estimate. Measure the actual initial field energy and start conservation tests there. No inelastic contact kick. The liquid moves with ∇φ, Dφ/Dτ = |∇φ|²/2 − Gz on the atmospheric face. Use a sliding normal cut following the first turn in wall angle, and trim excess downstream sheet. Include swept and trimmed mass, momentum and energy separately from the retained fluid.
+
+Solve Laplace problems for φ with wall slip and for the Eulerian derivative Φ with atmospheric Bernoulli data. On the wall use ∂nΦ = A·n + div_wall((V·n)(u−V)) with n out of water. Integrate p = −Φ−|u|²/2−Gz. Check for tension and loss of attached outflow. A resolved tensile region requires immediate free release for comparison to off. Do not score an artificially attached continuation. Count signed pressure in the diagnostic balances.
+
+Use Δvolume + export, Δmomentum + export − tank/gravity impulse − (B,−L), Δenergy + export − wall work, including any moving window. B brakes, L lifts. Measure momentum and kinetic energy from the instantaneous field. Require absolute defects ≤ .005, .02 per component and .02, respectively, throughout, scaled linear residual ≤ 1e−7, and valid geometry. At scored endpoints also require vector defect ≤10% of resolved impulse and energy defect ≤15% of integrated absolute work. Keep failed attempts and first stops.
+
+## Order and decision
+
+1. Prescribe Z2 unit descent and Z4 saved cap descent through τ=.2, U=6 m/s, R=.02223 and .02964 m, G=9.81R/U². Cross two pitches and two time settings. Compare mean lift divided by ½ρπR²U² to .9381 and .9204. Report max(.08,20%) and require the tighter Z6 checks of .08 and .04 change. Save this result before oblique tests.
+2. Check E1 at (30,0,−10) m/s through 10.5 μs, R=.0035 m. Require mean B and L forces within 30% and 20% of .10584 and 1.470 N and pitch and time changes within 15% and 10% of reference. Check angular resolution and start sensitivity.
+3. For Gate 2 continue that constant velocity to .4 R depth. Change pitch, step, cut and tank independently. Seek changes below 10% of resultant and 3° tilt per refinement and require the budgets. Diagnose an earlier stop by section and time.
+4. Only after validation impose S3 refined off paths W2 then W4 per Z6. Use identical motion, zero fluid gravity and saved prescribed S2 replays where available. Compare B, L, atan2(B,L), dominant-normal sectors, wet area, rim and wake through plane return or last valid prefix. Report S3 fractions. Sum absolute resolution changes and budget sensitivity. Require full coverage and ≤3° and ≤10% resultant uncertainty for a direction verdict. Choose (a) for a resolved discrepancy and locate it, (b) for agreement excluding the missing tilt, otherwise (c). Apply only the paired impulse difference to the crossing velocity for a speed estimate.
+5. Audit projection and mixing from saved data. Compare exports only on matched valid windows. No extrapolation, exit fit or launch.
