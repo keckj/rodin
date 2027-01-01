@@ -52,6 +52,8 @@ try:
             from Cut import simulate
         elif case=="tank":
             from Cap import simulate
+        elif case=="window":
+            from Window import simulate
         else:
             from Fraction import simulate
         history = simulate(case,method,n,k,gap,end,*extra)
