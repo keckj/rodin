@@ -162,6 +162,40 @@ def process(folder):
         sectors.append(item)
 
 
+def common_window():
+    """Compare loads at like times without any data from a folded step."""
+    ready = [r for r in trials.values() if r.get('ledger_pass') and r['status']=='done']
+    if not ready:
+        return
+    # End on the common time grid, no later than 5 ms after initialization.
+    stop = min([5000]+[int((r['first_fold_step']-1)*r['dt_us']) for r in ready if r['fold_steps']])
+    stop -= stop % 25
+    print('Common window ends at',stop,'us')
+    if not stop:
+        return
+    rows = []
+    for r in ready:
+        dt = r['dt_us']
+        size = int(stop/dt)
+        assert size*dt == stop and size < r.get('first_fold_step',size+1)
+        data = np.loadtxt(Path('runs')/r['run']/'sectors.csv',delimiter=',',skiprows=1,max_rows=size*12)
+        s = data.reshape(size,12,12)
+        scale = 1000*.0262**3*r['U_m_s']
+        for lo,hi in [(0,3),(3,6),(6,12),(0,12)]:
+            band = s[:,lo:hi].sum(axis=1)
+            integ = band.sum(axis=0)*scale
+            rows.append(dict(run=r['run'], case=r['case'], end_ms=stop/1000,
+                             from_deg=15*lo, to_deg=15*hi, full_run_eligible=r['eligible'],
+                             brake_Ns=integ[2], lift_Ns=integ[3],
+                             pressure_brake_Ns=integ[2]-integ[4], film_brake_Ns=integ[4],
+                             pressure_lift_Ns=integ[3]-integ[5], film_lift_Ns=integ[5],
+                             mean_brake_N=integ[2]*1.e6/stop,
+                             peak_brake_N=band[:,2].max()*scale*1.e6/dt,
+                             pressure_area_time_R2_ms=band[:,7].sum()*dt*.001,
+                             absolute_Ns=integ[11]))
+    write('early',rows)
+
+
 def score():
     for key,(case,goal,tol) in observables.items():
         def q(name):
@@ -246,5 +280,6 @@ if __name__ == '__main__':
     write('sectors',sectors)
     write('energy',Baseline.budgets)
     audit(final)
+    common_window()
     if final:
         score()

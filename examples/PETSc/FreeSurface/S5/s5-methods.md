@@ -62,3 +62,5 @@ On the analysis node stage the source including examples/plot_style.py and brand
 ## Reading diagnostics
 
 A completed run with sound balances can still have multiple intersections of a radial ray with the ball. S3 rejects the history if either the water solve or the accepted endpoint detects this. See first_fold_ms and the separate water and endpoint columns. All rows after the first such step are diagnostic. The sector and increment files include eligibility flags. The decision file gives the same arithmetic sensitivity for a complete set containing folds, identifies the affected settings and blocks a verdict. The point column only compares the central number with the band. Crosses on the plot flag ineligible runs.
+
+The [early loads](s5-early.csv) are an additional diagnostic prompted by the first B folds. Integrate both shots from initialization to 5 ms, shortening the window for every setting to the last common 25 μs grid point before the earliest fold if necessary. This compares the same times within each shot and excludes the entire affected step. The mean here includes the approach through air. The decision rule and departure integrals stay unchanged.

@@ -25,3 +25,5 @@
 05:17. All 24 c10 shots finished successfully. The final two B results are in the archive. Monitor, workers and reader gone. Compared all 46 scratch folders including 22 interrupted against their copies. Verified 460 files in inputs/2137241/c10.sha256, digest ae798bdcd58076c70016f876e076a5565b251b93cd00a2393984b119b89cbc46. Left 2137241 allocated. Both branches of the study now use c37 for analysis.
 
 05:18–05:25. 36 completed, 35 eligible. B at h50 shows the first multiple intersections at 5.7875 ms, 130 affected steps. B at h40 and t40 also shows multiple hits. Keep sensitivities from completed folded histories for diagnosis, with explicit flags and no score. The t40 A bottom rose through the plane at 15.899 ms while support persisted continuously through 21.350 ms. Keep the last-load event.
+
+05:29. Compared sectors before any multiple hit, ending at 5 ms on all 36 completed histories. At N4, minimum 4 R, 25 μs the early A front brake impulse rises from 1.398 to 2.471 mN s across the four pitches. The full A horizontal ratio changes direction twice. The c37 angular batch has finished. The finer monitor and its detached reader remain active with 18 solvers.
