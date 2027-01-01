@@ -81,3 +81,7 @@ The subcycle launch omitted the contact argument in the driver signature. All se
 10:39. Three completed V2 runs copied by their batch. The .0625 R N4 horizontal fits are .62145 and .64447 at 50 and 25 μs. The +.02302 step change exceeds .020. The .0625 R N6 result at 50 μs is .64602. For these three, the fit is entirely after release. Checked all 2403 frames against the histories, triangle crossings, water volumes, wet flags and mixed-cell planes. The largest plane fraction error is below 1.88e−14. No solver changes.
 
 11:42. All eight first folds detected. At .05 R the N6 lead is 1.050 ms at 50 μs and .250 ms at 25 μs. N6 side face 421 first reverses within one step of the first N4 reversal across the four settings. At .05 R and 25 μs, N6 face 72 has nearby liquid with peak adjacent fraction .42427 but zero pressure on reversal. Six runs complete. The last two are N6 at .05 R.
+
+13:36. All eight V2 runs completed to 30 ms, including both .05 R N6 settings. All 200 optical positions follow the last load. Both horizontal ranges exceed .020. The upward predictions meet the numerical checks and fall below .533. Stop after the frozen score.
+
+13:40. Verified all 1844 attempt records, the primary impulse reductions, recoil, A and V2 events and optical velocities. Checked 7208 V2 frames, all 24 first intersections and the wet triangles. Maximum reconstructed fraction error 2.58e−14. The figure sections are at 5.625 and 5.650 ms. All output tables and the figure were collected from kraken-c12.

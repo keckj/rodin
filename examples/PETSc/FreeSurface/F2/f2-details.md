@@ -156,3 +156,38 @@ The eight onsets were observed on accepted configurations. Each first ray crosse
 **Where is the water?** At .0625 R and 25 μs the first reversed face centroids are 14.65 mm above the still plane on N4 and 13.72 mm above it on N6. The maximum adjacent liquid fractions are 9.69e−13 and 1.01e−10. The N4 face is dry. One of nine N6 subfaces touches a trace of water. At .05 R, 25 μs, the leading N6 face is 10.32 mm above the plane at reversal. Twelve of sixteen subfaces touch water and the fullest adjacent cell has fraction .42427. At the larger step there, eight touch and the maximum is .01195. At the first reversal all eight runs have zero local pressure and no attached film on that triangle. An instantaneous absence of pressure cannot exclude the effect of earlier loads. The photographs still do not resolve this part of the skin.
 
 The figure cuts each .0625 R, 25 μs record .500 ms after its own first reversal. It shows a section of the reconstructed sheet. Each panel uses a plane through one reversed triangle. Face numbers are zero-based, local to the archived half mesh. They are distinct from the face labels of other studies.
+
+Across 7200 accepted endpoints there are 547 with multiple crossings, as many as five along one ray. The last such endpoint in each run is between 7.050 and 7.200 ms. In 506 steps a reversed triangle touches reconstructed water. In zero steps does a subface belonging to a reversed endpoint triangle carry positive pressure during that step. This distinction matters because pressure acts only on a full owner. No outermost intersection selection is used in the fluid step.
+
+## V2 optical score
+
+[Eight histories summarized](f2-V2.csv) · [Every step](f2-V2-history.csv) · [200 fit samples](f2-V2-fit.csv) · [Changes](f2-V2-changes.csv)
+
+Ballistic tangency is at .177457 ms. All eight records reach 30 ms. Departure is confirmed and the last observed load coincides with it in each case. The 25 samples from 16.177457 through 28.177457 ms are free of load. Velocities reconstructed from impulses, centre displacements and the fits passed the independent checks. Using the transported horizontal position instead of the S3 reconstruction changes any ratio by less than 4.3e−14.
+
+|N|h/R|μs|Departure ms|Horizontal|Upward|P J|M J|P %|M %|
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|4|.0625|50|13.600|.62145|.50436|1.186|3.694|7.67|23.91|
+|4|.0625|25|13.475|.64447|.50291|.857|3.944|5.55|25.52|
+|4|.05|50|13.150|.60880|.50523|1.167|3.377|7.55|21.85|
+|4|.05|25|13.400|.63297|.50238|.888|3.634|5.75|23.52|
+|6|.0625|50|14.100|.64602|.49415|1.221|3.563|7.74|22.59|
+|6|.0625|25|13.925|.67802|.49232|.874|3.698|5.54|23.44|
+|6|.05|50|13.900|.63362|.49388|1.198|3.266|7.60|20.70|
+|6|.05|25|13.875|.65489|.49164|.987|3.499|6.26|22.18|
+
+P and M are cumulative projection and mixing at 30 ms. The percentages use discrete initial translation energy. Mixing consumes 44.1–55.4% of wall work. At each pitch the smaller step reduces projection but increases mixing. Neither trend identifies the physically correct loss.
+
+**Horizontal.** Measured .475 [.439,.517]. All eight values are high. The N4 range is .03568. N6 spans .04440. The joint changes, +.01152 and +.00887, hide pitch and step changes with opposite signs. At .05 R the time changes are +.02418 and +.02127. At 25 μs the pitch changes are −.01150 and −.02313. Moving to N6 increases the horizontal ratio by .02192 to .03355 across the four matched comparisons. The .020 condition fails on each mesh and between meshes. S3's rule therefore gives no settled horizontal verdict.
+
+**Upward.** Measured .573 [.533,.650]. N4 spans .00285 and N6 .00251. The joint changes are −.00198 and −.00251. N6 lowers the ratio by .01021 to .01136. All numerical checks pass for this component. The eight predictions .49164–.50523 are wholly below the band. Even the largest misses its lower end by .02777. The upward ratio is a settled miss on this grid.
+
+**Validity.** The minimum water and material volume ratios are .060015 and .63890. The maximum absolute scaled water inventory, momentum and energy residuals are 8.53e−13, 1.54e−13 and 5.11e−15. Maximum overfill is 6.00e−14. Pressure complementarity reaches 2.35e−8, below the 1e−7 water tolerance. Minimum pressure, minimum net support and the least individual stage loss are zero. No step exceeds 12 coupling iterations. The maximum mismatch is 9.999e−7 U, the film residual 9.17e−12, the material residual 3.86e−11 and the combined energy residual 8.43e−12. These checks cover the folded interval as well. A positive fitted mesh on these trajectories does not demonstrate general handling of self-contact.
+
+## Execution
+
+Job 2137621 used the 96 physical cores of kraken-c12 in four memory domains. [Placement](f2-placement.csv) covers 648710 worker observations. All observed CPUs matched their slots. The fraction of sampled anonymous pages local to each domain was 99.91–99.94%. Median V2 throughputs in domain order were .244, .113, .182 and .075 steps/s. The domains ran different settings. The individual V2 workers charged .9990–.9996 CPU seconds per second including children.
+
+The table preserves 1844 attempts. There were 1780 observed successes, 16 verified complete histories without a parent status and 48 failed attempts. The latter comprise four initial pressure solves, two S2 sweep limits, three singular stencils, two sliver solves, eight simple cuts, ten displacement extensions, eight startup guards, four band stops and seven argument errors. All histories were accounted for after the disconnections. No successful case was restarted during recovery.
+
+The [frame audit](f2-sheet.csv) covers 7208 frames including eight initial states. Stored mixed-cell planes reproduce the fractions within 2.58e−14. Independently intersecting the rays with the triangles recovers the first three hits in all eight cases. The archive retains the geometry in runs/v2, about 21.7 GB including the fixed connectivity.
