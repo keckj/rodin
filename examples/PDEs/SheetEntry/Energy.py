@@ -4,7 +4,7 @@
 import csv
 from pathlib import Path
 import numpy as np
-from Reduce import history, write, totals
+from Reduce import history, write, totals, read_run
 
 radius = 0.0035
 density = 1000
@@ -80,6 +80,9 @@ def ledger(source, case, speed):
         ]
     else:
         times = [("diskWindow", 0.0, end), ("resolved", 0.005, end), ("delayed", 0.01, end)]
+        for t in (0.012, 0.015, 0.018, 0.021, 0.024, 0.025, 0.027, 0.028):
+            for start in (0.005, 0.01):
+                times.append(("common", start, t))
     for name, start, t in times:
         a0 = sample(start)
         b = sample(t)
@@ -98,35 +101,60 @@ def ledger(source, case, speed):
 
 
 def paired(rows):
-    for run in sorted(Path("runs/match").glob("*/code")):
-        if run.read_text() != "0":
-            continue
-        a = history(run.parent / "history.csv")
-        a.update(totals(a))
-        if not a["balance"][-1] or a["t"][-1] < 0.03 - 1e-10:
-            continue
-        unit = density * radius**3 * 100
-        for row in rows:
-            if row["case"] != "E1" or row["start"] != a["t"][0]:
-                continue
-            jet = (a["trimE"][-1] + a["sweepE"][-1]) * unit
-            work = a["work"][-1] * unit
-            yield dict(
-                run=run.parent.name,
-                source=row["source"],
-                start=row["start"],
-                end=0.03,
-                sharpWork=work,
-                jet=jet,
-                jetShare=jet / work,
-                error=unit * a["de"][-1],
-                S2work=row["work"],
-                loss=row["loss"],
-                lossShare=row["lossShare"],
-                S2ports=row["ports"],
-                difference=jet - row["loss"],
-                ratio=jet / row["loss"],
-            )
+    for phase in ["match", "gate2", "linear", "moving"]:
+        for run in sorted(Path("runs", phase).glob("*/code")):
+            a = read_run(run.parent)
+            a.update(totals(a))
+            unit = density * radius**3 * 100
+            for row in rows:
+                t = row["t"]
+                if row["case"] != "E1" or row["start"] != a["t"][0] or t > a["t"][-1] + 1e-12:
+                    continue
+                if phase != "match" and t < 0.03 - 1e-12:
+                    continue
+
+                def at(k):
+                    return np.interp(t, a["t"], a[k])
+
+                last = np.searchsorted(a["t"], t, side="left").clip(0, len(a["t"]) - 1)
+                if not a["balance"][last]:
+                    continue
+                jet = (at("trimE") + at("sweepE")) * unit
+                work = at("work") * unit
+                valid = phase == "match" and max(a["band"][: last + 1]) < 2
+                yield dict(
+                    phase=phase,
+                    run=run.parent.name,
+                    source=row["source"],
+                    cleanPrefix=valid,
+                    start=row["start"],
+                    end=t,
+                    sharpWork=work,
+                    jet=jet,
+                    jetShare=jet / work,
+                    trim=unit * at("trimE"),
+                    swept=unit * at("sweepE"),
+                    side=unit * at("sideE"),
+                    retained=unit * (at("E") - a["E"][0]),
+                    error=unit * at("de"),
+                    relE=at("relE"),
+                    relP=at("relP"),
+                    S2work=row["work"],
+                    loss=row["loss"],
+                    lossShare=row["lossShare"],
+                    S2ports=row["ports"],
+                    S2projection=row["projection"],
+                    S2mixing=row["mixing"],
+                    S2stored=row["energy"],
+                    difference=jet - row["loss"],
+                    ratio=jet / row["loss"],
+                    sharpB=(at("B") - a["B"][0]) * unit / 10,
+                    sharpL=(at("L") - a["L"][0]) * unit / 10,
+                    S2B=row["B"],
+                    S2L=row["L"],
+                    sharpArea=at("area"),
+                    S2area=row["wet"],
+                )
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from Flow import Entry, arc, grid, bisect, curve, project
 from Meridian import N, D, line
 from Volume import Volume
 from Pocket import Pocket
+from Moving import Moving
 
 pi = np.pi
 root = os.environ["Q1"]
@@ -63,6 +64,11 @@ class Sheet(Entry):
         self.step = 0
         self.pocket = Pocket(self.m, a.patch, a.margin, a.smooth) if a.patch else None
         self.collar = 0
+        if a.moving:
+            self.pocket = Moving(self.m, a.moving, a.smooth)
+            self.pocket.upwind = a.upwind
+            x = self.pocket.theta
+            self.pocket.theta = x + a.grade * x * (1 - x)
         if self.pocket:
             self.pocket.linear = a.linear
 
@@ -95,7 +101,10 @@ class Sheet(Entry):
         dist = grid(angle.mean(), size.mean(), self.growth, h)
         q = bisect(dist)[::-1] / dist[-1]
         theta = angle[:, None] * (1 - q)
-        if self.pocket:
+        if self.a.moving:
+            theta = self.pocket.collar(angle, gap)
+            self.collar = theta.shape[1] - 1
+        elif self.pocket:
             fixed = self.pocket.collar(angle, gap)
             self.collar = len(fixed) - 1
             rest = angle - fixed[-1]
@@ -346,6 +355,7 @@ class Sheet(Entry):
                 self.step % 100 == 0
                 or t >= self.a.end - 1e-12
                 or (self.a.release and band.max() >= 2.0)
+                or (self.a.moving and (self.step % 10 == 0 or p[-1, -3:].max() < 0))
             )
         ):
             np.savez_compressed(
@@ -358,6 +368,7 @@ class Sheet(Entry):
                 gap=gap,
                 q=q,
                 wall=vol.x[:, b.ids],
+                active=self.pocket.active if self.pocket else [],
             )
         stats = dict(
             openNodes=self.pocket.active.sum() if self.pocket else 0,
@@ -378,6 +389,9 @@ class Sheet(Entry):
             rim=f[0, :, 1].max(),
             wake=f[-1, :, 1].min(),
             pmin=p.min(),
+            rearRim=p[-1, -1],
+            rearStrip=p[-1, -3:].max(),
+            dryEnd=int(self.pocket.active[-1, -2]) if self.a.moving else 0,
             patch=patch.max(),
             band=band.max(),
             tensileSector=band.argmax(),
@@ -476,7 +490,11 @@ class Sheet(Entry):
                     v = saved[key]
                     if v.ndim == 0:
                         v = v.item()
-                    if key == "initial":
+                    if key == "pocketValue":
+                        self.pocket.value = v
+                    elif key == "pocketActive":
+                        self.pocket.active = v
+                    elif key == "initial":
                         initial = v
                     else:
                         setattr(self, key, v)
@@ -497,6 +515,8 @@ class Sheet(Entry):
                         "tank",
                     )
                 }
+                if self.pocket:
+                    state.update(pocketValue=self.pocket.value, pocketActive=self.pocket.active)
                 if self.step:
                     state["initial"] = initial
                 np.savez("state.npz", **state)
@@ -562,12 +582,19 @@ class Sheet(Entry):
                 raise ArithmeticError("time step")
             if self.pocket:
                 old = self.pocket.value.copy()
-                self.pocket.step(old, dt / 2, False)
+                if self.a.moving:
+                    angle0 = project(self.f[:, 0], d, False)[0]
+                    predicted = self.f[:, 0] + dt / 2 * first["df"][:, 0]
+                    angle1 = project(predicted, self.motion(self.t + dt / 2)[0], False)[0]
+                    self.pocket.advance(old, dt / 2, False, angle1 - angle0)
+                else:
+                    self.pocket.step(old, dt / 2, False)
             mid = self.evaluate(self.f + dt / 2 * first["df"], self.t + dt / 2)
             stageRes = mid["diag"]["residual"]
             stagePatch = mid["diag"]["patch"]
             if self.pocket:
-                self.pocket.step(old, dt, True)
+                if not self.a.moving:
+                    self.pocket.step(old, dt, True)
             self.f += dt * mid["df"]
             self.t += dt
             self.sectors += dt * mid["force"]
@@ -579,6 +606,9 @@ class Sheet(Entry):
             self.out[1] += dt * mid["sweep"]
             self.out[2] += dt * mid["moving"]
             self.trim(mid, dt)
+            if self.a.moving:
+                angle1 = project(self.f[:, 0], self.motion(self.t)[0], False)[0]
+                self.pocket.advance(old, dt, True, angle1 - angle0)
             self.step += 1
 
 
@@ -587,6 +617,9 @@ if __name__ == "__main__":
     parser.add_argument("case", choices=["Z2", "Z4", "E1"])
     parser.add_argument("--save", action="store_true")
     parser.add_argument("--resume")
+    parser.add_argument("--grade", type=float, default=0.0)
+    parser.add_argument("--upwind", type=float, default=0.0)
+    parser.add_argument("--moving", type=int, default=0)
     parser.add_argument("--smooth", type=float, default=0.0)
     parser.add_argument("--align", action="store_true")
     parser.add_argument("--linear", action="store_true")

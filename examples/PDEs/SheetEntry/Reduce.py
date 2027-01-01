@@ -102,7 +102,7 @@ def summarize(folder):
     case = args[0]
 
     def arg(k, default):
-        return args[args.index("--" + k) + 1] if "--" + k in args else default
+        return args[len(args) - args[::-1].index("--" + k)] if "--" + k in args else default
 
     requested = float(arg("end", 0.2))
     rc = (folder / "code").read_text()
@@ -122,6 +122,9 @@ def summarize(folder):
         method=arg("map", "harmonic"),
         direct="--full" in args,
         gravity="--zero" not in args,
+        linearGap="--linear" in args,
+        movingIntervals=arg("moving", 0),
+        margin=arg("margin", 4),
         patchPitch=arg("patch", 0),
         smoothing=arg("smooth", 0),
         align="--align" in args,
@@ -152,12 +155,13 @@ def summarize(folder):
         initialE=a["E"][0],
         initialW=a["U"][0] * a["B"][0] + a["V"][0] * a["L"][0],
     )
-    for k in ["band", "thickness", "openNodes", "intrusion", "recontacts"]:
+    for k in ["dryEnd", "band", "thickness", "openNodes", "intrusion", "recontacts"]:
         if k in a:
             result["max" + k] = abs(a[k]).max()
     for label, check in [
         ("firstNegative", a["pmin"] < 0.0),
         ("firstBand", a.get("band", 0.0) >= 2),
+        ("cutReached", a.get("dryEnd", 0) > 0),
         ("firstOpen", a.get("openNodes", 0.0) > 0),
         ("firstStop", ~a["budget"]),
     ]:

@@ -88,7 +88,7 @@ class Pocket:
                 upper = 2 * hi
                 if self.smooth:
                     lower -= int(self.active[j, lower - 2])
-                    upper += int(self.active[j, upper + 1])
+                    upper += int(upper + 1 < self.active.shape[1] and self.active[j, upper + 1])
                 ids = np.arange(lower, upper)
                 ids = ids[~self.active[j, ids]]
                 if ids.size:
