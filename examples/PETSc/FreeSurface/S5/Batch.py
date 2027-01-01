@@ -24,6 +24,8 @@ settings = dict(
     t40=(.04, 25, 12, 6), t33=(1/30, 25, 12, 6), short=(.04, 6.25, 12, 6),
     r8=(1/30, 12.5, 8, 6), r10=(1/30, 12.5, 10, 6),
     n4=(1/30, 12.5, 12, 4), n8=(1/30, 12.5, 12, 8),
+    angular=(1/30, 25, 4, 4), layers=(.05, 25, 4, 4),
+    angular40=(.04, 25, 4, 4), layers40=(.05, 25, 4, 4),
 )
 
 
@@ -32,6 +34,10 @@ def chart(name):
 
 
 def radial(name, h):
+    if name.startswith("angular"):
+        return .1
+    if name.startswith("layers"):
+        return .08 if name == "layers40" else 1/15
     return h if name == 'radial' else 2*h
 
 

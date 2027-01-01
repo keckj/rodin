@@ -7,3 +7,5 @@
 02:22–02:25. The initial N8 B rate was about 10 s per step before peak work, too slow to count on 2,400 steps before 09:20. Checked OAR again. Dedicated job 2137613 started at 02:22 on kraken-c37 for 24 hours, 192 physical cores across domains 0–7. After staging, checked user, PID, executable and working directory and stopped only S5 workers 2980856–2980857 and 2980876–2980895 on c10. Compared their folders to scratch and moved them to interrupted. Relaunched those 22 cases unchanged on c37 at 02:23 with the same binary, monitor 465574 and workers 465576–465597. The other 24 continue on c10. Release only 2137613.
 
 02:25. Source review complete. The authors timed contact by eye. No reproducible final-frame rule found. Keep each proxy conditional and withhold a B pass. Both thesis downloads returned 403. See [sources](s5-sources.md).
+
+02:26. Added four diagnostic pairs before any new departures. At N4, 4 R and 25 μs refine only angular pitch to .04 and 1/30, or only first radial spacing to .08 and 1/15. These isolate the two contributions to pitch in the presence of the S3 grading. The joint decision rule stays fixed.
