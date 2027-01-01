@@ -50,3 +50,35 @@ Most of the braking comes from 45–90°. The front impulse rises as pitch falls
 At N6 and minimum 12 R, changing .04 to 1/30 at 25 μs raises total braking from 131.253 to 139.511 mN s. The front adds 9.111 while the rest loses .853. Of that front increase, 6.281 mN s comes after 15 ms from launch, entirely from the pressure stage. This late load matters to the horizontal ratio. The .04 case at 12.5 μs has only .046 mN s from the front after 15 ms.
 
 At .04 and 25 μs, A crosses up at 15.899 ms with ratios .88149 and .64955. The scalar force stays positive through 21.350 ms, when the ratios are .87993 and .64185. At 1/30 and 25 μs the bottom rises through the plane at 14.667, dips below it at 15.121 and rises through it again at 15.508 ms. The ratios at first return are .88227 and .63748. At last load, 22.575 ms, they are .87237 and .64893. The plan uses last load for both.
+
+## Joint refinement of A
+
+All 27 A histories pass the eligibility checks. The default here is N6 at minimum 12 R and 12.5 μs. Front forces are mean and peak in N. Impulses are signed mN s, with the late column restricted to the front after 15 ms.
+
+|Setting|h/R|Horizontal|Upward|Mean|Peak|Front|Late|Total|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|h50|.05|.88480|.64108|.001|.023|.013|0|125.926|
+|h40|.04|.88557|.64806|.067|.213|1.107|.046|125.082|
+|joint|1/30|.87925|.64535|.483|1.370|10.715|7.234|131.989|
+|25 μs|.04|.87993|.64185|.219|.535|4.600|1.827|131.253|
+|25 μs|1/30|.87237|.64893|.616|1.528|13.711|8.108|139.511|
+|6.25 μs|.04|.88745|.64618|.025|.109|.410|0|123.025|
+|8 R|1/30|.88976|.63939|.010|.073|.161|0|120.500|
+|10 R|1/30|.88358|.64063|.295|.770|6.257|3.580|127.253|
+|N4|1/30|.86784|.65538|.548|5.671|11.913|6.090|141.520|
+|N8|1/30|.86560|.64857|.516|3.150|11.415|6.463|147.986|
+
+The horizontal change at fixed mass equals minus the brake impulse change divided by incident horizontal momentum, 1.09309 N s on N6. On the final pitch pair at 12.5 μs the front adds 9.609 mN s and the rest loses 2.702. The contributions to the ratio are −.00879 and +.00247. The excess over .825 shrinks by .00632. At 25 μs it shrinks by .00755. The 12.5 μs change includes 7.188 mN s of extra front pressure after 15 ms. The full change from S3 to joint, including step, shell and mesh, **increases** the excess from .05012 to .05425.
+
+Timing helps explain the sensitivity. At 1/30 the N6 mean front force climbs from .010 to .295 to .483 N across 8, 10 and 12 R, although first plane return changes by less than .002 ms. The last load moves from 17.113 to 21.525 to 22.500 ms. At joint, 1.55% of absolute impulse still follows the plane step. Horizontal speed falls from 13.947 m/s at first return to 13.846 at departure.
+
+|A error contribution|Horizontal|Upward|
+|---|---:|---:|
+|Pitch|.00755|.00708|
+|Step|.00688|.00621|
+|10 to 12 R|.00433|.00472|
+|Solid mesh|.01365|.01003|
+|Sum before rounding|.03242|.02804|
+|Crossed span, checked separately|.01320|.00708|
+
+All seven comparison values are high horizontally and low vertically. Even N8 horizontal is .00060 above the upper limit. But the summed shifts exceed .020 and both intervals overlap the bands. The solid term is largest in each sum. N4 to N6 and N6 to N8 have opposite signs for both ratios. On N4 at 4 R the successive horizontal slopes against h/R are +.299, −.363 and +.110. On N6 at 12 R and 12.5 μs they are −.077 and +.948. The upward change of the final pitch pair even switches sign between the two time steps.

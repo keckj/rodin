@@ -33,3 +33,5 @@
 09:19. All 17 separate settings per shot complete. Tabulated the separate controls, sectors and A tails. At N6, minimum 12 R and 25 μs, the change .04 to 1/30 adds 8.258 mN s total braking. A front pressure after 15 ms accounts for 6.281 mN s of that change. Recorded the fixed-time split and the last rising plane crossing, retaining the planned events.
 
 12:19. 45 finished, all balances clear. All 16 completed histories from the first checkpoint matched. The t33 B case completes without a fold at 20.875 ms loaded span and 15.675 ms to 99% impulse. The finer time step at the same pitch has already folded. The nine still running show their expected CPUs, near full load and at most one remote anonymous page each in this sample.
+
+13:45–13:47. 50 complete. All 27 A histories are eligible. Applied the frozen score to A in scratch. Both ratios remain undecided. Summed sensitivities .03242 and .02804 exceed .020. At N6, minimum 12 R, 12.5 μs, changing .04 to 1/30 adds 9.609 mN s braking at the front and removes 2.702 elsewhere. B at n4, joint, r10 and n8 still running.
