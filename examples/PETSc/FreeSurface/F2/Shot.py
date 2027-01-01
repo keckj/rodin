@@ -287,18 +287,53 @@ def couple(s,op,free,predict,dt,output):
             guess += damping*e
     raise ValueError(f"coupling mismatch {mismatch}")
 
-def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls",contact="touch"):
+def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls",transfer="single"):
     Water.obstacle = obstacle
     dt = k*1.e-6*U/R
     os.environ.update(S1_CONTINUE="1",S1_REGRID="1")
     s = Material(n,U)
     try:
         tank = Tank(s,n,float(pitch),float(outer),extension)
-        return drop(s,tank,dt,end,method,normal,contact)
+        sub = int(np.ceil(dt/(float(pitch)*.225))) if transfer=="split" else 1
+        return drop(s,tank,dt,end,method,normal,contact,sub)
     finally:
         s.stop()
 
-def drop(s,tank,dt,end,method,normal,contact):
+def transport(tank,h,y,speed,z,m,post,rec,method,normal,sub):
+    wall,port = tank.wall,tank.port
+    eta = h.dt/sub
+    new,v = m,post
+    imported = np.zeros(len(m))
+    out_P = np.zeros(3)
+    out_E = 0.
+    flux = np.zeros(len(h.f))
+    for j in range(sub):
+        if sub==1:
+            part = h
+        else:
+            part = tank.current(h.x+(j/sub)*(y-h.x),eta)
+            tank.move(part,h.x+((j+1)/sub)*(y-h.x),speed)
+            if j:
+                _,rec = support(part,new,wall,normal)
+        inlet = inlet_mass(part,port,-z-speed[2]*j*eta-part.x[:,2],-part.w[:,2])
+        new,v,stats = geometric(part,new,v,port,rec,method,inlet)
+        imported += inlet
+        out_P += part.out_P
+        out_E += part.out_E
+        flux += part.flux
+        if not j:
+            d = stats
+        else:
+            for key,value in stats.items():
+                if key in ("mixing","export","donor_loss","limited","mix_error","transport_P","volume"):
+                    d[key] += value
+                else:
+                    d[key] = max(d[key],value)
+        assert stats["mixing"]>=-5.e-10
+    h.flux,h.out_P,h.out_E = flux,out_P,out_E
+    return new,v,d,imported
+
+def drop(s,tank,dt,end,method,normal,contact,sub):
     wall,port = tank.wall,tank.port
     z = 1+.002/R
     velocity = np.array([np.cos(angle),0.,-np.sin(angle)])
@@ -343,8 +378,7 @@ def drop(s,tank,dt,end,method,normal,contact):
             if i==0 or i%100==99:
                 check = UnitMesh(x,h.t,y+dt*speed,dt)
                 assert max(norm(check.avg-h.avg),norm(check.sweep-h.sweep))<1.e-11
-            inlet = inlet_mass(h,port,-z-x[:,2],-h.w[:,2])
-            new,v,d = geometric(h,m,post,port,rec,method,inlet)
+            new,v,d,inlet = transport(tank,h,y,speed,z,m,post,rec,method,normal,sub)
             v,last,f = attach(s,h,wall,port,new,v,p,speed,tank.trace,prior)
             enter += inlet.sum()
             exported += d["export"]
@@ -364,7 +398,7 @@ def drop(s,tank,dt,end,method,normal,contact):
             body_error = norm((s.mass*(last-initial_speed-time*gravity)-total)[[0,2]])
             flipped = np.linalg.det(ax[s.f])*np.linalg.det(tank.ref[s.f])<0
             j = h.left[wall]//4
-            row = dict(time=time,ms=time*R/U*1000,impulse=2*reaction[2],cumulative=2*total[2],
+            row = dict(time=time,ms=time*R/U*1000,sub=sub,impulse=2*reaction[2],cumulative=2*total[2],
                        brake=-2*total[0],initial=2*initial,centre_z=z,clearance=z+ax[:,2].min(),
                        vx=U*last[0],vz=U*last[2],et=last[0]/initial_speed[0],en=-last[2]/initial_speed[2],
                        support=2*(p[wall]@np.linalg.norm(h.s.reshape(-1,3)[h.left[wall]],axis=1)+f["film_norm"]),

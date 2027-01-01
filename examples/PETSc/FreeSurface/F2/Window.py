@@ -43,7 +43,7 @@ def periodic(h,side):
     node[:,:2] %= side
     h.labels = np.unique(node,axis=0,return_inverse=True)[1].ravel()
 
-def simulate(case,method,n,k,gap,end,beta="0",orientation="axial",test="touch",gravity="0",width="2"):
+def simulate(case,method,n,k,gap,end,beta="0",orientation="axial",test="touch",gravity="0",width="2",sub="1"):
     dt = 1/(n*k)
     g = float(gravity)
     speed = 1-.5*g*gap
@@ -82,6 +82,25 @@ def simulate(case,method,n,k,gap,end,beta="0",orientation="axial",test="touch",g
                 if method=="both":
                     rate = (h.dt*dot(h.avg,post[:,None,:])-h.sweep).ravel()
                 new,v,s = h.transport(m,post,rate,port,True)
+            elif int(sub)>1:
+                # Preserve the pressure clock and divide only the sweeps.
+                from copy import copy
+                part = copy(h)
+                part.dt = dt/int(sub)
+                part.sweep = h.sweep/int(sub)
+                new,v = m,post
+                for j in range(int(sub)):
+                    if j:
+                        _,rec = support(part,new,wall,orientation)
+                    new,v,stats = geometric(part,new,v,port,rec,method)
+                    if not j:
+                        s = stats
+                    else:
+                        for key,value in stats.items():
+                            if key in ("mixing","export","donor_loss","limited"):
+                                s[key] += value
+                            else:
+                                s[key] = max(s[key],value)
             else:
                 new,v,s = geometric(h,m,post,port,rec,method)
             total += reaction

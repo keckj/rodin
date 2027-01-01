@@ -38,3 +38,7 @@ At the smaller step 1/16, the advancing wall and counter-moving water together g
 ## Full wall support for qualification
 
 Choose the full owner test because the pressure multiplier acts over a whole face. Apply it when the initial filling of that tetrahedron is at least 1−1e−12. This is the existing fractional tolerance. Keep the reconstructed plane in transport. Retain all of the centroid and any-touch comparisons. Compare full support at exactly the Z4 primary and independent settings. If it passes, follow with E1 then S4 then A. Use no measured force to adjust the rule.
+
+## Supplemental A transport test
+
+At speed ratio 3.58 and n=64 the unsplit moving window at Δt/h=1/8 gives median .4307. Two and four transfers per pressure interval restore .2529. At 1/6 the unsplit window misses the entire event. Four transfers restore .2539. Keep the full support rule and angular extension. For A split the water movement into ceil(UΔt/(.225hR)) equal intervals, where h is relative pitch. This is the horizontal travel close to 3.58/16 pitch in the converging window. Recompute the fraction plane on each. Keep the pressure, film, material, output clocks and comparison bands unchanged. Report the single-transfer A series too. Use the existing .10 R 25 μs run where this prescription gives one.

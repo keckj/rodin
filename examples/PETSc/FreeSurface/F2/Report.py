@@ -328,6 +328,8 @@ def process():
             if tag=="tilted" and method=="prism":name = "prism_tilt"
             if case=="window" and extra[1]=="wls":
                 name = ("weight" if g else "window")+"_"+extra[2]+"_"+extra[0]
+                if len(extra)>5:
+                    name += "_sub"+extra[5]
             if name:
                 assert n not in curves[name,k],p
                 curves[name,k][n] = row,a

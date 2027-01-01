@@ -51,3 +51,11 @@ The two-radius band reaches 28.550 ms on the coarse A case before an exterior la
 05:01. At n=64, k=32 the half-speed column gives .117846 premature with any touch, .001775 with centroid support and zero with full support. The shifted full test gives zero early and 1.000373 final. Repeated all 18 fold and crease runs with full support. Largest mass defect 2.85e−14, film work residual 7.85e−17. All 27 Z4 fifths pass on the stricter support. Full means .6416, .4871, .4273. Largest independent effect .409 of its limit. Repeat E1.
 
 05:10. Both 96-cell S2 extensions completed. Premature impulse is .007110 and .007906, totals .083642 and .085073. The .10 R 25 μs band case with any-touch wall reaches 30 ms. Its last 100 impulses are all positive, so there is no confirmed departure. The rotating case will use the same old area vector for pressure and film to test the combined normal load. The earlier coupled A tests used the accepted average area for film.
+
+05:11. E1 full support gives .08493 N brake and 1.21399 N lift. The independent pitch changes are .01108 and .12163 N in magnitude, the time changes .00064 and .00678 N. All pass. The full-support tow series follows at identical pitch, time, radius and radial resolution.
+
+05:14. The full-support drag results at .10, .075, .06 R are .43045, .39971 and .38285 over τ=7–10. No rear load. Supplemental finer pitch and radial controls in progress. Start the qualified rotating-window A matrix. Keep the eight settings separate from earlier diagnostic runs.
+
+05:17. The moving window at speed 3 with gravity and 1/8 step shows late impulse at every pitch even though the balances close. The 1/16 sequence converges. Test horizontal displacement like A (speed ratio about 3.58) at several steps, and split transport alone at fixed pressure step. The first loads in A are earlier on the larger step. Record these effects without shifting any launch time.
+
+05:20. The 68 extra window controls completed. At speed ratio 3.58 and n=64 the 1/6 run still has zero impulse at .5. The 1/8 run has median .430665, the 1/12 run .287111 and 1/16 gives .251461. Four water transfers at 1/6 give .253896. Add the seven A cases where the subcycle rule changes transport. Preserve all earlier runs.
