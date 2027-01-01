@@ -26,7 +26,7 @@ keys = ('et','en','contact_ms','plane_ms','plane_span_ms','load_to_plane_ms','t9
 rows = {}
 with Path('report/s5-table.csv').open() as f:
     for r in csv.DictReader(f):
-        if r['eligible']=='True':
+        if r['status']=='done' and r['ledger_pass']=='True':
             rows[r['run'].split('/')[0],r['case']] = r
 changes = []
 for case in 'AB':
@@ -35,7 +35,8 @@ for case in 'AB':
             if (start,case) not in rows or (end,case) not in rows:
                 continue
             before, after = rows[start,case], rows[end,case]
-            delta = dict(case=case,series=series,start=start,end=end)
+            delta = dict(case=case,series=series,start=start,end=end,
+                         eligible=before['eligible']==after['eligible']=='True')
             h = float(after['h_R'])-float(before['h_R'])
             for k in keys:
                 if before.get(k) and after.get(k):

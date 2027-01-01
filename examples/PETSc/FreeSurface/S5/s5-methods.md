@@ -58,3 +58,7 @@ For a replay without the early interrupted copies, use these batches on nodes wi
     batch angular layers angular40 layers40
 
 On the analysis node stage the source including examples/plot_style.py and brand/fonts in the scratch src tree and unpack the archived Python wheels from reading into scratch reading. Use reduce early for completed cases or reduce final for all. The program reads completed records from a scratch copy. Earlier interrupted paths and the snapshots from after reboot are prefix checks only. Collect via ./on.sh --s5 collect, place the reports beside the programs and sync. Use seal once after verification. Check MANIFEST.sha256 from the archive root on an allocated node.
+
+## Reading diagnostics
+
+A completed run with sound balances can still have multiple intersections of a radial ray with the ball. S3 rejects the history if either the water solve or the accepted endpoint detects this. See first_fold_ms and the separate water and endpoint columns. All rows after the first such step are diagnostic. The sector and increment files include eligibility flags. The decision file gives the same arithmetic sensitivity for a complete set containing folds, identifies the affected settings and blocks a verdict. The point column only compares the central number with the band. Crosses on the plot flag ineligible runs.

@@ -26,9 +26,13 @@ paths = [('N4, 4 R, 25 μs',['coarse','base','pitch','finer'],blue,'o'),
 
 def curve(ax, shot, group, k, label, colour, marker, x='h_R'):
     rows = [data[shot,n] for n in group]
-    values = [float(r[k]) if r.get(k) and r['eligible']=='True' else float('nan') for r in rows]
+    values = [float(r[k]) if r.get(k) and r['status']=='done' and r['ledger_pass']=='True'
+              else float('nan') for r in rows]
     scale = [1/float(r[x]) if x=='h_R' else float(r[x]) for r in rows]
     ax.plot(scale,values,color=colour,label=label,marker=marker,lw=1.65,ms=5)
+    for xi,yi,r in zip(scale,values,rows):
+        if r['eligible']!='True':
+            ax.plot(xi,yi,'x',color=ink,ms=9,mew=1.6,zorder=4)
     if group[-1]=='joint' and k in scores and scores[k].get('error'):
         ax.errorbar(scale[-1],values[-1],yerr=float(scores[k]['error']),color=colour,
                     fmt='none',lw=1.3,capsize=4)
@@ -70,6 +74,7 @@ for ax,k,title in zip(grid[2],['front_brake_Ns','rest_brake_Ns'],['0 to 45°','4
         curve(ax,'A',path,k,label,colour,marker)
     ax.yaxis.set_major_formatter(FormatStrFormatter('%.4f'))
 fig.legend(*grid[0,0].get_legend_handles_labels(),loc='upper left',bbox_to_anchor=(.026,.93),ncol=3,fontsize=10)
-fig.text(.032,.018,'Angles use the wall normal from forward horizontal. Other clocks use N6 at 12 R and 12.5 μs. Timing comparisons are conditional.',fontsize=10)
+fig.text(.032,.030,'Crosses mark ineligible histories. Their points and error bars are diagnostic only. All timing comparisons are conditional.',fontsize=10)
+fig.text(.032,.012,'Angles use the wall normal from forward horizontal. Other clocks use N6 at 12 R and 12.5 μs.',fontsize=10)
 fig.savefig(report/'s5-convergence.svg',metadata={'Date':None,'Title':'S5 vent refinement and sector impulse'})
 fig.savefig('review.png',dpi=92)

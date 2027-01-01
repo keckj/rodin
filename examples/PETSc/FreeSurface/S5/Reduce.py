@@ -147,6 +147,7 @@ def process(folder):
         duration = (end-first)*dt
         item = dict(run=row['run'], case=case, setting=name, h_R=row['h_R'], dr_R=row['dr_R'],
                     dt_us=row['dt_us'], outer_min_R=row['outer_min_R'], mesh=row['mesh'],
+                    eligible=row['eligible'], first_fold_ms=row.get('first_fold_ms'),
                     from_deg=15*lo, to_deg=15*hi, duration_ms=duration*1000)
         for k,key in [(2,'brake'),(3,'lift')]:
             force = band[:,k]*scale/dt
@@ -167,12 +168,18 @@ def score():
             return trials[name,case][key]
         cross = ('t40','t33','h40','joint')
         required = cross+('r10','n4','n8')
+        records = [trials[n,case] for n in required]
+        eligible = all(r.get('eligible') for r in records)
         item = dict(case=case,observable=key,low=goal-tol,high=goal+tol,limit=tol/2,
+                    all_eligible=eligible,
+                    folded_settings=' '.join(n for n in required if trials[n,case].get('fold_steps')),
                     estimate=trials['joint',case].get(key),conditional='undecided')
         checks.append(item)
-        if not all(trials[n,case].get('eligible') and key in trials[n,case] for n in required):
+        # Report sensitivity of a completed post-fold history for diagnosis only.
+        if not all(r['status']=='done' and r.get('ledger_pass') and key in r for r in records):
             continue
         x = q('joint')
+        item['point'] = 'below' if x<goal-tol else 'above' if x>goal+tol else 'inside'
         changes = dict(p25=q('t33')-q('t40'),p12=q('joint')-q('h40'),
                        t40=q('h40')-q('t40'),t33=q('joint')-q('t33'),
                        domain=q('joint')-q('r10'),m46=q('joint')-q('n4'),m68=q('n8')-q('joint'))
@@ -182,7 +189,7 @@ def score():
         mesh = max(abs(changes['m46']),abs(changes['m68']))
         error = max(pitch+step+outer+mesh, .0125 if case=='B' else 0)
         span = float(np.ptp([q(n) for n in cross]))
-        valid = max(error,span,outer,mesh) <= tol/2
+        valid = eligible and max(error,span,outer,mesh) <= tol/2
         lo = min(x-error,*[q(n) for n in required])
         hi = max(x+error,*[q(n) for n in required])
         if valid and lo>=goal-tol and hi<=goal+tol:
