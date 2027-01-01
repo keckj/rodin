@@ -14,6 +14,44 @@ def rows(name):
 def close(x,y,tol=1.e-10):
     assert np.max(abs(np.array(x,float)-np.array(y,float)))<tol,(x,y)
 
+def verify_v2():
+    speed = 21.32
+    up = speed*np.sin(np.deg2rad(31.91))
+    right = speed*np.cos(np.deg2rad(31.91))
+    t0 = (np.sqrt(up*up+.004*9.81)-up)*1000/9.81
+    g = t0+np.arange(16.,28.01,.5)
+    weights = (g-g.mean())/np.sum((g-g.mean())**2)
+    for r in rows("V2"):
+        if not r.get("steps"):continue
+        p = Path(r["run"])
+        a = read(p/("history.csv" if (p/"history.csv").exists() else "partial.csv"))
+        dt = int(r["dt_us"])*.001
+        ms = dt*np.arange(1,len(a["ms"])+1)
+        close(a["ms"],ms)
+        close(r["tangent_ms"],t0)
+        mass = a["bodyMass"][0]
+        vx = right-speed*a["brake"]/mass
+        vz = -up-9.81*.001*ms+speed*np.cumsum(a["impulse"])/mass
+        close(vx,a["vx"],1.e-7)
+        close(vz,a["vz"],1.e-7)
+        # Film is applied after moving the mesh and centre.
+        close(26.2*a["centre_z"],28.2+dt*np.cumsum(vz-2*speed*a["film_z"]/mass),1.e-7)
+        close(26.2*a["centre_x"],dt*np.cumsum(vx-2*speed*a["film_x"]/mass),1.e-7)
+        close(a["loss"],2*np.cumsum(a["projection"]+a["mixing"]+a["film_loss"]+a["reflection"]),1.e-7)
+        close(a["water"]+a["loss"],a["work"],1.e-7)
+        assert len(list(p.glob("frame-*.npz")))>=len(ms)+1
+        if r["eligible"]=="1":
+            assert r["ledger_pass"]=="1" and abs(ms[-1]-30)<1.e-9 and not r["stop"]
+            x = np.interp(g,ms,dt*np.cumsum(vx))
+            z = np.interp(g,ms,26.2*a["centre_z"])
+            close(r["et"],weights@x/right)
+            close(r["en"],weights@z/up)
+            pts = [s for s in rows("V2-fit") if s["run"]==r["run"]]
+            assert len(pts)==25
+            close([s["x_s3_mm"] for s in pts],x,1.e-7)
+            close([s["z_mm"] for s in pts],z,1.e-7)
+    print("V2 histories verified")
+
 def verify():
     table = rows("table")
     assert set(r["run"] for r in table)==set(map(str,Path('runs').glob('*/*')))
@@ -27,7 +65,7 @@ def verify():
         group_row = dict(domain=node,workers=len(group),distinct_cores=len({r['cpu'] for r in group}),
                          samples=sum(int(r['samples']) for r in group),misses=sum(int(r['cpu_misses']) for r in group),
                          local=local,remote=remote,local_pct=100*local/(local+remote),median_load=np.median(load))
-        for key in ["rotate","split","zfull","efull","dfull"]:
+        for key in ["rotate","split","zfull","efull","dfull","v2"]:
             rates = [float(r["steps_s"]) for r in group if r["batch"]==key and r.get("steps_s")]
             if rates:
                 group_row["median_steps_s_"+key] = np.median(rates)
@@ -101,6 +139,8 @@ def verify():
             close(r['et'],a['vx'][hit]/horizontal)
             close(r['en'],a['vz'][hit]/normal)
             assert r['ledger_pass']=='1' and len(a["ms"])*int(r['dt_us'])==30000
+    if any(r["case"]=="V2" for r in table):
+        verify_v2()
     svg = ET.parse("report/f2-force.svg")
     paths = [p for p in svg.iter() if p.tag.endswith("polyline")]
     assert len(paths)>=25 and all(len(p.attrib["points"].split())>=2 for p in paths)

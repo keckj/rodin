@@ -330,6 +330,7 @@ def status(p):
 
 def process():
     table,early_force,drag,means,shots,traces = [],[],[],[],[],[]
+    v2,paths,fits = [],[],[]
     curves = defaultdict(dict)
     drops = {}
     for p in sorted(Path("runs").glob("*/*")):
@@ -347,6 +348,16 @@ def process():
             a = read(p/"history.csv")
         elif (p/"partial.csv").exists() and (p/"partial.csv").stat().st_size:
             a = read(p/"partial.csv")
+        if case=="V2":
+            import ScoreV2
+            score,series,samples = ScoreV2.result(p,a,n,k,extra[0],msg)
+            v2.append(score)
+            paths.extend(series)
+            fits.extend(samples)
+            for name in ("ms","transfers","fold_ms","fold_wet","fold_pressure","eligible","ledger_pass","et","en",
+                         "P_frac","M_frac","water_max","material","min_ratio","loading_steps"):
+                if name in score:
+                    row[name] = score[name]
         if case=="A":
             score,series = shot(p,a,n,k,extra,msg)
             shots.append(score)
@@ -417,6 +428,11 @@ def process():
     write("A",shots)
     if traces:write("A-history",traces)
     compare(shots)
+    if v2:
+        write("V2",v2)
+        write("V2-changes",ScoreV2.changes(v2))
+        if paths:write("V2-history",paths)
+        if fits:write("V2-fit",fits)
     if final:
         from Figure import figure
         figure(out,curves,intervals,traces)
