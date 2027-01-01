@@ -11,7 +11,7 @@
 
 **Diagnostic endpoints only. No run passes the work check.** The force comparisons alone pass E1, including the independent step and pitch tests. Both vertical means miss the .08 allowance on all grids. The second uses the Z4 descent saved before the cap reaches its edge. Through .01, .02, .05 and .10 the first gives .363, .542, .827 and 1.073 against the Z2 .005 start values .407, .528, .724 and .865. The excess develops after the initial contact.
 
-[Disk quadrature](Early.py) gives both E1 references within 1e−11 N at orders 24, 48 and 96. Use the normal speed 10 m/s as scale in that test, so 10.5 μs is .03. The vertical scale is 6 m/s. The reported vertical means divide lift by ½ρπR²U². Base oblique pitch and step are .030 and .0005, fine pitch .0225. Vertical uses .050 and .002, fine pitch .040. [All 25 calculations](z6-early.csv) include a linear remap control.
+[Disk quadrature](https://github.com/keckj/rodin/blob/skipping-ball-axis/examples/PDEs/ObliqueEntry/Early.py) gives both E1 references within 1e−11 N at orders 24, 48 and 96. Use the normal speed 10 m/s as scale in that test, so 10.5 μs is .03. The vertical scale is 6 m/s. The reported vertical means divide lift by ½ρπR²U². Base oblique pitch and step are .030 and .0005, fine pitch .0225. Vertical uses .050 and .002, fine pitch .040. [All 25 calculations](z6-early.csv) include a linear remap control.
 
 ## Where the energy goes
 
