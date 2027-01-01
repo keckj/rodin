@@ -65,7 +65,7 @@ PY
   batch)
     shift
     cp "$STORE/src/$P/S5/Batch.py" "Batch-$1.py"
-    python3 -Bu "Batch-$1.py" "$@" | tee "$STORE/logs/batch-$1" ;;
+    python3 -Bu "Batch-$1.py" "$@" > "$STORE/logs/batch-$1" 2> "$STORE/logs/batch-$1.err" ;;
   compare|seal)
     cp "$STORE/src/$P/S5/Verify.sh" .
     if [[ $1 == compare ]]; then
