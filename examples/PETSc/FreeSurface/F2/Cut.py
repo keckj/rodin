@@ -74,7 +74,7 @@ def merge(x,t,planes,m,u,h):
     return y,cells,new,v,dict(merge_loss=loss,merge_error=abs(loss-check),
         merge_mass=abs(m.sum()-new.sum()),merge_momentum=norm(m@u-new@v))
 
-def simulate(case,method,n,k,gap,end,trigger="0.5",phase="0",speed="1",orientation="axial",test="touch"):
+def simulate(case,method,n,k,gap,end,trigger="0.5",phase="0",speed="1",orientation="axial",test="touch",law="off"):
     speed = float(speed)
     dt = 1/(k*n)
     h = 1/n
@@ -131,6 +131,13 @@ def simulate(case,method,n,k,gap,end,trigger="0.5",phase="0",speed="1",orientati
                 new,v,s = mesh.transport(m,post,rate,port,True)
             else:
                 new,v,s = geometric(mesh,m,post,port,rec,method)
+            if law=="vent":
+                from Vent import apply
+                if not i:
+                    prior = np.zeros(wall.sum(),bool)
+                v,prior,f,stats = apply(mesh,new,v,wall,port,p,m,prior)
+                r.update(stats,pressure_impulse=reaction,film_impulse=-f[:,2].sum()*factor)
+                reaction -= f[:,2].sum()*factor
             total += reaction
             exported += s["export"]
             row = dict(time=(i+1)*dt,impulse=reaction,cumulative=total,initial=1.,

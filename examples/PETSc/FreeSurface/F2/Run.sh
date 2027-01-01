@@ -36,7 +36,7 @@ case "$1" in
     trap 'cp forms.log "$STORE/logs/"' EXIT
     cmake --build build --target help > forms.log 2>&1
     cmake -S src -B build >> forms.log 2>&1
-    cmake --build build --target FoldForms FoldApproach -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
+    cmake --build build --target FoldForms FoldApproach FoldStep -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
     tail -4 forms.log ;;
   init|build)
     rsync -a "$STORE/src/" src/
@@ -59,7 +59,7 @@ PY
       -DKokkos_DIR="$S/kokkos-install/lib/cmake/Kokkos" \
       -DCMAKE_CXX_COMPILER_LAUNCHER="$Q1/placement.py" \
       -DCMAKE_C_COMPILER_LAUNCHER="$Q1/placement.py" > configure.log 2>&1 || { tail -45 configure.log; exit 1; }
-    cmake --build build --target FoldForms FoldApproach -j "$SLOT_LIMIT" > compile.log 2>&1 || { tail -30 compile.log; exit 1; }
+    cmake --build build --target FoldForms FoldApproach FoldStep -j "$SLOT_LIMIT" > compile.log 2>&1 || { tail -30 compile.log; exit 1; }
     tail -4 compile.log ;;
   *) rsync -a "$STORE/src/$P/F2/" "src/$P/F2/"
      export FOLD_LIBS="$LD_LIBRARY_PATH"; exec env -u LD_LIBRARY_PATH ./placement.py "$@" ;;

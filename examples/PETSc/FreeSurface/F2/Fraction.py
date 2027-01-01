@@ -323,6 +323,7 @@ def geometric(h,m,u,port,rec,method):
     out = np.bincount(src,weights=flux,minlength=len(m))
     scale = np.minimum(1,np.divide(m,out,out=np.ones_like(m),where=out>0))
     flux *= scale[src]
+    h.flux = np.sign(q)*flux
     remain = np.maximum(m-out,0.)
     inside = ~h.bound
     incoming = sp.coo_matrix((flux[inside],(dst[inside],src[inside])),shape=(len(m),len(m))).tocsr()
@@ -331,6 +332,7 @@ def geometric(h,m,u,port,rec,method):
     vel = np.divide(rhs,mid[:,None],out=np.zeros_like(u),where=mid[:,None]>0)
     # The original implicit correction supplies the remaining upper bound.
     new,v,s = h.transport(mid,vel,np.zeros_like(rate),port,True)
+    h.flux += h.transferred
     loss = .5*(m@dot(u,u)-mid@dot(vel,vel)-flux[port]@dot(u[src[port]],u[src[port]]))
     d = vel[dst[inside]]-u[src[inside]]
     mix = .5*(remain@dot(vel-u,vel-u)+flux[inside]@dot(d,d))

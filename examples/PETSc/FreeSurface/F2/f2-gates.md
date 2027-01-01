@@ -4,8 +4,8 @@ The [plan](f2-plan.md) records the change after F1. No coefficient or contact th
 
 |Gate|Requirement|State|
 |---|---|---|
-|Contact|Column exact impulse, cap time series, converging timing and vanishing premature impulse|Proceed to vent and coupling checks with the prism rule. Recheck impulse with vent|
-|Kernel|Balance, work, gravity, window, coupling and both folding skins|Gravity and moving window checked in a column|
+|Contact|Column exact impulse, cap time series, converging timing and vanishing premature impulse|Advance with prism transfer and reconstructed wet support. Check time dependence again on the free drop|
+|Kernel|Balance, work, gravity, window, coupling and both folding skins|Column, wedge, crease, folds and first nonlinear steps checked. General remeshing through an evolving fold remains untested|
 |Z4|All 5, 9 and 13 complete fifths, both means, budgets and sensitivity|Pending|
 |E1|Early oblique lift, brake and independent changes|Pending|
 |S4|Submerged drag and resolution|Report only|

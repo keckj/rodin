@@ -54,6 +54,12 @@ try:
             from Cap import simulate
         elif case=="window":
             from Window import simulate
+        elif case in ("fold","crease"):
+            from Fold import simulate
+            gap,end = .5,1.
+        elif case=="solid":
+            from Step import simulate
+            gap = end = k*1.e-6*10/.0262
         else:
             from Fraction import simulate
         history = simulate(case,method,n,k,gap,end,*extra)

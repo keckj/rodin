@@ -77,7 +77,7 @@ def remap(old,mesh,m,u,prev,cur):
     return new,v,dict(merged=left.sum(),merge_loss=loss,merge_error=abs(loss-actual),
                       merge_mass=abs(m.sum()-new.sum()),merge_momentum=norm(m@u-new@v))
 
-def simulate(case,method,n,k,gap,end,trigger="0.5",phase="0",orientation="cap",test="touch"):
+def simulate(case,method,n,k,gap,end,trigger="0.5",phase="0",orientation="cap",test="touch",law="off"):
     dt = 1/(k*n)
     trigger,phase = float(trigger),float(phase)
     factor = 4*n
@@ -119,6 +119,14 @@ def simulate(case,method,n,k,gap,end,trigger="0.5",phase="0",orientation="cap",t
                 new,v,s = mesh.transport(m,post,rate,port,True)
             else:
                 new,v,s = geometric(mesh,m,post,port,rec,method)
+            if law=="vent":
+                from Vent import apply
+                code = key[mesh.left[wall]//4]
+                prior = np.isin(code,attached) if i else np.zeros(len(code),bool)
+                v,wet,f,stats = apply(mesh,new,v,wall,port,p,m,prior)
+                attached = code[wet]
+                r.update(stats,pressure_impulse=reaction,film_impulse=-f[:,2].sum()*factor)
+                reaction -= f[:,2].sum()*factor
             total += reaction
             exported += s["export"]
             row = dict(time=(i+1)*dt,impulse=reaction,cumulative=total,initial=initial*factor,
