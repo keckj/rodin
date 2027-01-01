@@ -81,7 +81,7 @@ def audit():
         ]:
             f = read(p / "history.csv")
             file = p / "args"
-            t, x, z = np.loadtxt(file.read_text().split()[0]).T
+            t, x, z = np.loadtxt(file.read_text().split()[0].split("/")[-1]).T
             assert np.max(abs(f["x"] - np.interp(f["t"], t, x))) < 1e-10
             assert np.max(abs(f["d"] + np.interp(f["t"], t, z))) < 1e-10
             delta = np.diff(f["t"], prepend=0.0)

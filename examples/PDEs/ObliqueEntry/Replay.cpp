@@ -58,10 +58,16 @@ namespace Entry
         // Use S3 chart coordinates solely to locate the observed edges.
         auto y = grid(0, 2.4, h, 1.16, 1.6);
         for (Real r : grid(1, extent, 2 * h, 1.16, 1))
+        {
           for (Real b : y)
+          {
             for (int i = 1 - int(y.size()); i < int(y.size()); ++i)
+            {
               m_positions.push_back(
                 position(Vec(std::copysign(y[std::abs(i)], i), b, r)));
+            }
+          }
+        }
         m_surface << "t,x,y,z\n" << std::setprecision(12);
         m_area << "t,wet,area,film,rim,wake,frontA,rearA,bellyA,dx,dz\n"
                << std::setprecision(15);

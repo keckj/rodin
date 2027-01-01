@@ -190,8 +190,10 @@ namespace
     void harmonic()
     {
       for (int j = 0; j < m_plane; ++j)
+      {
         if (!m_active[j])
           m_phi[j] = m_free[j];
+      }
       apply(m_phi, m_flux);
       Real rho = 0, norm = 0;
       for (int i = 0; i < m_size; ++i)
@@ -355,8 +357,10 @@ namespace
             {
               Real value = 1;
               for (int v = -1; v <= 2; ++v)
+              {
                 if (v != u)
                   value *= (x[l] + delta - x[l + v]) / (x[l + u] - x[l + v]);
+              }
               eta += m_eta[i + u] * value;
               psi += m_free[i + u] * value;
             }
@@ -530,8 +534,10 @@ namespace
           Real h = m_eta[j] + dt * q;
           m_rhs[j] = h;
           if (j % m_n == 0 || j % m_n == m_n - 1)
+          {
             m_removed.b +=
               (j % m_n == 0 ? -1 : 1) * 2 * m_y.mass[j / m_n] * m_phi[j] * (h - m_eta[j]);
+          }
           if (m_active[j])
           {
             Real nz = m_slope[j];
@@ -551,8 +557,10 @@ namespace
             peak = std::max(peak, dp / dt);
           }
           if (save && std::abs(x) < 2 && y < 1.6)
+          {
             m_profiles << body.t << ',' << x << ',' << y << ',' << h << ',' << dp / dt
                        << '\n';
+          }
           if (x >= 0)
             rim = std::max(rim, h);
           if (x < 0 && !m_active[j])
