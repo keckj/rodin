@@ -4,13 +4,13 @@ The [plan](s5-plan.md) was pushed at b24ba666a before the first run. Start from 
 
 ## What changes
 
-Use [S1 coupling](../S1/s1-methods.md), [S2 water](../S2/s2-methods.md) and [S3 events](../S3/s3-methods.md) unchanged. [Instrument.py](Instrument.py) edits two headers only under node scratch. It passes the minimum chart extent from the environment and calls [Sectors.h](Sectors.h) on accepted output. Four repeats check the original histories at .0625 and .05, 25 μs, minimum radius 4 R and N4.
+Use [S1 coupling](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S1/s1-methods.md), [S2 water](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S2/s2-methods.md) and [S3 events](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S3/s3-methods.md) unchanged. [Instrument.py](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S5/Instrument.py) edits two headers only under node scratch. It passes the minimum chart extent from the environment and calls [Sectors.h](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S5/Sectors.h) on accepted output. Four repeats check the original histories at .0625 and .05, 25 μs, minimum radius 4 R and N4.
 
 The two launches use A at 16.35 m/s down 15.6° and B at 13.2 m/s down 24.2°, starting 2 mm above water without spin. Each run lasts 30 ms from initialization. The reflected Rodin P1 ball has R = 26.2 mm, density 937 kg/m³, shear modulus 12.3 kPa, bulk penalty 64 G and viscosity 6 Pa s. The N4, N6 and N8 half meshes have 3,072, 10,368 and 24,576 tetrahedra. Density stays fixed. Discrete full masses are 68.00, 69.41 and 69.92 g. The mesh effect therefore includes changing inertia.
 
 Use Rodin line elements on the translating water grid, density 1,000 kg/m³. Apply 9.81 m/s² to the ball. Retain the high-speed approximation in water, slip, donor remap, scheme 35 and both pressure and film stages. Vent requires positive bulk pressure for film attachment and excludes net pull. Retain the material substep cap of 12.5 μs and S3's iteration limits, capacity guard and ray tests. No measured velocity or timing enters a load.
 
-[Batch.py](Batch.py) gives both shots at each of 27 settings. Here h is in radii, steps in μs and shell sizes are minima in radii. Use initial radial pitch 2h unless specified. The chart has minimum extent 2.4 and grows by a factor 1.16 past 1.6. Radial growth starts at the wall. Each line ends at the first point reaching its minimum.
+[Batch.py](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S5/Batch.py) gives both shots at each of 27 settings. Here h is in radii, steps in μs and shell sizes are minima in radii. Use initial radial pitch 2h unless specified. The chart has minimum extent 2.4 and grows by a factor 1.16 past 1.6. Radial growth starts at the wall. Each line ends at the first point reaching its minimum.
 
 |Label|Change|
 |---|---|
@@ -35,7 +35,7 @@ Sort wall supports by the angle between the unit area normal used for pressure a
 
 The start is the left edge of the first step with positive scalar impulse. Departure is a loaded right edge with upward centre speed followed by at least 2 ms unloaded and bottom clearance in that gap. A uses horizontal and upward centre velocities there divided by incident horizontal and downward speeds. B uses the elapsed span. The 99% clock ends at the first step reaching that share of scalar impulse through departure. Interpolate the height of the lowest material node linearly at both plane crossings. Record rising return from initialization, from first load and from downward crossing. The post-return impulse excludes the whole crossing step. No threshold was chosen by comparison with B.
 
-[Reduce.py](Reduce.py) uses a local copy of S3/Reduce.py with the input checks and actual sizes extended to the variable chart and radial pitches. It independently locates events from sector sums and step indices. At every step reconstruct the velocities as incident velocity plus (−brake, lift) divided by mass and subtract gt vertically. Use S3 balances including gravity, accepted deformation work, projection, mixing and exports. Scales are ρR³, ρR³U and ρR³U². The [energy table](s5-energy.csv) gives step extrema on end rows and cumulative values for each event. Apply the [planned limits](s5-plan.md). An invalid balance, fold, missing event or incomplete run precludes a score.
+[Reduce.py](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S5/Reduce.py) uses a local copy of S3/Reduce.py with the input checks and actual sizes extended to the variable chart and radial pitches. It independently locates events from sector sums and step indices. At every step reconstruct the velocities as incident velocity plus (−brake, lift) divided by mass and subtract gt vertically. Use S3 balances including gravity, accepted deformation work, projection, mixing and exports. Scales are ρR³, ρR³U and ρR³U². The [energy table](s5-energy.csv) gives step extrema on end rows and cumulative values for each event. Apply the [planned limits](s5-plan.md). An invalid balance, fold, missing event or incomplete run precludes a score.
 
 ## One estimate per quantity
 
@@ -45,7 +45,7 @@ Require the crossed span, separate radius and solid shifts and summed error each
 
 ## Replay on Kraken
 
-Check oarstat -u. Use an allocated node with explicit JOB and NODE. Set a fresh store and scratch path in copies of [on.sh](on.sh) and [Run.sh](Run.sh). Keep the sealed archives read only. The wrapper assumes the worktree and astra paths in the assignment. Run ./on.sh --s5 sync from the work directory. For each action use
+Check oarstat -u. Use an allocated node with explicit JOB and NODE. Set a fresh store and scratch path in copies of [on.sh](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S5/on.sh) and [Run.sh](https://github.com/keckj/rodin/blob/skipping-ball-soft/examples/PETSc/FreeSurface/S5/Run.sh). Keep the sealed archives read only. The wrapper assumes the worktree and astra paths in the assignment. Run ./on.sh --s5 sync from the work directory. For each action use
 
     ./on.sh --s5 'bash src/examples/PETSc/FreeSurface/S5/Run.sh ACTION'
 
@@ -64,3 +64,5 @@ On the analysis node stage the source including examples/plot_style.py and brand
 A completed run with sound balances can still have multiple intersections of a radial ray with the ball. S3 rejects the history if either the water solve or the accepted endpoint detects this. See first_fold_ms and the separate water and endpoint columns. All rows after the first such step are diagnostic. The sector and increment files include eligibility flags. The decision file gives the same arithmetic sensitivity for a complete set containing folds, identifies the affected settings and blocks a verdict. The point column only compares the central number with the band. Crosses on the plot flag ineligible runs.
 
 The [early loads](s5-early.csv) are an additional diagnostic prompted by the first B folds. Integrate both shots from initialization to 5 ms, shortening the window for every setting to the last common 25 μs grid point before the earliest fold if necessary. This compares the same times within each shot and excludes the entire affected step. The mean here includes the approach through air. The decision rule and departure integrals stay unchanged.
+
+After finding a long A tail at 25 μs, I split the braking integral at 15 ms from launch. The after15 columns integrate the remaining steps through departure. This fixed cut compares equal times near A's first return. It does not enter any score. The last_plane_return_ms column records the last rising crossing if the bottom passes the plane more than once. All comparison clocks still use the first rising crossing.

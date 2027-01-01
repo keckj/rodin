@@ -100,7 +100,8 @@ def process(folder):
     if len(up) and len(entered):
         assert abs(crossing(up[0])-row['plane_ms']) < 1.e-7
         row.update(plane_entry_ms=crossing(entered[0]), plane_span_ms=crossing(up[0])-crossing(entered[0]),
-                   load_to_plane_ms=crossing(up[0])-row['first_ms'])
+                   load_to_plane_ms=crossing(up[0])-row['first_ms'],
+                   last_plane_return_ms=crossing(up[-1]))
     row.update(sector_defect=defect, recoil_m_s=error, edge_frac=sums[:,10].sum()/sums[:,11].sum(),
                wet_end_R2=sums[-1,8], peak_end_fill=s[-1,:,9].max(), plane_returns=len(up))
     if 'exit_ms' not in row:
@@ -116,6 +117,11 @@ def process(folder):
     else:
         raise AssertionError('No matching departure')
     end = j+1
+    # Split the departure integral at a fixed launch time to inspect long tails.
+    cut = min(end,round(.015/dt))
+    row.update(after15_brake_Ns=scale*sums[cut:end,2].sum(),
+               after15_front_brake_Ns=scale*s[cut:end,:3,2].sum(),
+               after15_front_film_brake_Ns=scale*s[cut:end,:3,4].sum())
     scalar = np.cumsum(sums[:end,11])
     almost = np.searchsorted(scalar,.99*scalar[-1])+1
     assert abs((end-first)*dt*1000-row['contact_ms']) < 1.e-7
