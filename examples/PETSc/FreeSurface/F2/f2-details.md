@@ -137,3 +137,22 @@ At .05 R and 25 μs departure is .625 ms earlier than S3. Projection .3031 J and
 **Numerical decision.** The four fine settings span .00467 horizontal and .00676 upward. The signed joint changes are +.00467 and −.00539. The independent radius changes are +.00406 and +.00625. The N6 changes are +.00616 and +.00083. All are within .020. Over the selected eight runs the maximum coupled mismatch is 9.999e−7 or less. The largest water residual is below 1.51e−11, the combined ledger below 9e−13 and the film residual below 6e−12. This passes the A comparison required by F1.
 
 **Measurement.** The Belden horizontal interval is .785–.865. The four fine results lie .00815 to .01282 above it. The model loses too little horizontal speed in A. The upward interval is .660–.740 and the four results lie inside it. No model parameter changed in response.
+
+## V2 fold
+
+[First intersections](f2-rays.csv) · [Material probes](f2-probes.csv) · [Saved frame audit](f2-sheet.csv) · [Figure](f2-force.svg)
+
+The eight onsets were observed on accepted configurations. Each first ray crosses the material skin three times. Times are endpoints in ms from initialization, with a resolution of one step. The difference is N6 minus N4. The S3 comparison at .0625 R and 25 μs had 5.325 on N4 and 4.175 on N6.
+
+|h/R|μs|N4|N6|Difference|N6 first face|N6 side face 421|
+|---:|---:|---:|---:|---:|---:|---:|
+|.0625|50|5.100|3.950|−1.150|72|5.100|
+|.0625|25|5.125|5.150|+.025|421|5.150|
+|.05|50|5.050|4.000|−1.050|72|5.050|
+|.05|25|5.075|4.825|−.250|72|5.075|
+
+**The 1.15 ms advance is step dependent.** At the matched S3 setting N4 is .200 ms earlier than S3. N6 is .975 ms later than S3. N4 starts on side face 185 in every case. The first reversal on N6 side face 421 stays within .025 ms of the N4 side event. The larger differences arise when another face near the front reverses first. N6 face 72 at 3.950 ms on the .0625 R grid has signed cone ratio −.00489 at 50 μs and +1.28788 at 25 μs. With the smaller step it stays positive through 6 ms there. At .05 R the corresponding values are +.01175 and +.33970. The latter case reverses at 4.825 ms. This identifies a change in location as well as a shift in timing. It does not establish a physical advance on the finer ball.
+
+**Where is the water?** At .0625 R and 25 μs the first reversed face centroids are 14.65 mm above the still plane on N4 and 13.72 mm above it on N6. The maximum adjacent liquid fractions are 9.69e−13 and 1.01e−10. The N4 face is dry. One of nine N6 subfaces touches a trace of water. At .05 R, 25 μs, the leading N6 face is 10.32 mm above the plane at reversal. Twelve of sixteen subfaces touch water and the fullest adjacent cell has fraction .42427. At the larger step there, eight touch and the maximum is .01195. At the first reversal all eight runs have zero local pressure and no attached film on that triangle. An instantaneous absence of pressure cannot exclude the effect of earlier loads. The photographs still do not resolve this part of the skin.
+
+The figure cuts each .0625 R, 25 μs record .500 ms after its own first reversal. It shows a section of the reconstructed sheet. Each panel uses a plane through one reversed triangle. Face numbers are zero-based, local to the archived half mesh. They are distinct from the face labels of other studies.

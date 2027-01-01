@@ -9,7 +9,7 @@ def figure(out,curves,bins,traces,v2):
     fire = "#b54927"
     purple = "#6751a6"
     muted = "#4a6171"
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1250" viewBox="0 0 1180 1250">',
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1620" viewBox="0 0 1180 1620">',
              '<title>F2 water contact and validation</title>',
              '<rect width="1180" height="824" fill="white"/>',
              '<g font-family="DejaVu Sans, sans-serif">']
@@ -89,5 +89,42 @@ def figure(out,curves,bins,traces,v2):
     key(448,1220,"Water","#52aabb")
     key(579,1220,"Ray through reversed face",purple)
     key(880,1220,"Still water level",muted)
+    line(50,1248,1130,1248,ink,1.3)
+    label(91,1287,"G   First three-hit ray in V2",18,ink,weight=700)
+    key(91,1317,"N4",teal)
+    key(187,1317,"N6",fire)
+    label(328,1317,"Time from launch in ms",14,muted)
+    def dot(x,y,c,size=5):
+        parts.append(f'<circle cx="{x}" cy="{y}" r="{size}" fill="{c}" stroke="white" stroke-width="1"/>')
+    def tx(ms):
+        return 246+(ms-3.75)*180
+    for t in (3.75,4,4.5,5,5.25):
+        line(tx(t),1345,tx(t),1550)
+        label(tx(t),1571,f"{t:g}",13,muted,"middle")
+    selected = {(r["mesh"],r["h"],r["dt_us"]):r for r in v2 if r["eligible"]}
+    assert len(selected)==8
+    for i,(h,k) in enumerate([(.0625,50),(.0625,25),(.05,50),(.05,25)]):
+        y = 1368+51*i
+        label(91,y+5,f"{h:g} R  /  {k} μs",14,ink)
+        a = selected[4,h,k]["fold_ms"]
+        b = selected[6,h,k]["fold_ms"]
+        line(tx(a),y-6,tx(b),y+6,"#859aa5",2)
+        dot(tx(a),y-6,teal)
+        dot(tx(b),y+6,fire)
+        label(tx(a)+9,y-2,f"{a:.3f}",12,teal)
+        label(tx(b)-9,y+10,f"{b:.3f}",12,fire,"end")
+    plot = axes(660,1345,"H   V2 ratios from the optical fit",[.4,.45,.5,.55,.6,.65,.7],
+                [.46,.50,.54,.58,.62,.66],"Horizontal ratio   ·   upward ratio on vertical axis")
+    key(660,1317,"N4",teal)
+    key(761,1317,"N6",fire)
+    key(860,1317,"Measured and bounds",ink)
+    def px(x):
+        return 660+456*(x-.4)/.3
+    def py(y):
+        return 1550-205*(y-.46)/.20
+    parts.append(f'<rect x="{px(.439)}" y="{py(.650)}" width="{px(.517)-px(.439)}" height="{py(.533)-py(.650)}" stroke="{ink}" fill="#dbe8f0" fill-opacity=".72"/>')
+    dot(px(.475),py(.573),ink,5.5)
+    for r in selected.values():
+        dot(px(r["et"]),py(r["en"]),teal if r["mesh"]==4 else fire)
     parts.append("</g></svg>")
     (out/"f2-force.svg").write_text("\n".join(parts)+"\n")
