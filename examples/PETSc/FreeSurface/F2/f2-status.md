@@ -85,3 +85,7 @@ The subcycle launch omitted the contact argument in the driver signature. All se
 13:36. All eight V2 runs completed to 30 ms, including both .05 R N6 settings. All 200 optical positions follow the last load. Both horizontal ranges exceed .020. The upward predictions meet the numerical checks and fall below .533. Stop after the frozen score.
 
 13:40. Verified all 1844 attempt records, the primary impulse reductions, recoil, A and V2 events and optical velocities. Checked 7208 V2 frames, all 24 first intersections and the wet triangles. Maximum reconstructed fraction error 2.58e−14. The figure sections are at 5.625 and 5.650 ms. All output tables and the figure were collected from kraken-c12.
+
+13:47. The lock and working directory checks found no experiment process. Scratch matched the archived runs, sources, reports and saved S3 traces. Sealed /hoyt/keckj/splash-fold/f2 at c8e570152. Verified 39178 files with SHA-256. The digest of MANIFEST.sha256 is in [f2-archive.sha256](f2-archive.sha256). These closing entries and the digest follow the seal.
+
+13:48. Released only job 2137621. It is absent from oarstat -u. OAR recorded the cancelled reservation command sleep 86400 as Error after oardel. The V2 batch and all archive checks had already exited successfully. No F2 worker remains.
