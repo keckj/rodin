@@ -53,6 +53,12 @@ try:
         elif case in ("ram","gate","harmonic"):
             from Controls import simulate
             gap = end = 1.
+        elif case=="tow":
+            from Tow import simulate
+            gap = end = 10.
+        elif case=="early":
+            from Early import simulate
+            gap = end = .03
         elif case=="drop":
             from Nose import simulate
             gap = end = (2*int(extra[0])+1)/5

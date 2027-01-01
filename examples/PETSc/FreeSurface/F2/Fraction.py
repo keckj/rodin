@@ -306,7 +306,7 @@ def triangle(level):
     positive[two] = 1-a[two]**2/((a[two]-b[two])*(a[two]-c[two]))
     return positive
 
-def geometric(h,m,u,port,rec,method):
+def geometric(h,m,u,port,rec,method,inlet=None):
     # Face fraction on the donor side. For the swept rule evaluate the
     # translated plane at the midpoint of the mesh trajectory.
     request = h.dt*dot(h.avg,u[:,None,:])-h.sweep
@@ -350,6 +350,10 @@ def geometric(h,m,u,port,rec,method):
     incoming = sp.coo_matrix((flux[inside],(dst[inside],src[inside])),shape=(len(m),len(m))).tocsr()
     mid = remain+incoming@np.ones_like(m)
     rhs = remain[:,None]*u+incoming@u
+    if inlet is not None:
+        # A translating window draws quiescent exterior water. It carries
+        # mass but zero laboratory momentum and kinetic energy.
+        mid += inlet
     vel = np.divide(rhs,mid[:,None],out=np.zeros_like(u),where=mid[:,None]>0)
     # The original implicit correction supplies the remaining upper bound.
     new,v,s = h.transport(mid,vel,np.zeros_like(rate),port,True)
@@ -360,9 +364,11 @@ def geometric(h,m,u,port,rec,method):
     loss = .5*(m@dot(u,u)-mid@dot(vel,vel)-flux[port]@dot(u[src[port]],u[src[port]]))
     d = vel[dst[inside]]-u[src[inside]]
     mix = .5*(remain@dot(vel-u,vel-u)+flux[inside]@dot(d,d))
+    if inlet is not None:
+        mix += .5*inlet@dot(vel,vel)
     s["mixing"] += loss
     s["mix_error"] += abs(loss-mix)
-    s["volume"] += abs(m.sum()-mid.sum()-flux[port].sum())
+    s["volume"] += abs(m.sum()+(0. if inlet is None else inlet.sum())-mid.sum()-flux[port].sum())
     s["transport_P"] += norm(m@u-mid@vel-flux[port]@u[src[port]])
     s["export"] += flux[port].sum()
     s.update(fit=err,limited=(scale<1-1.e-10).sum(),donor_loss=loss)
