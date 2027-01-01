@@ -10,10 +10,21 @@ The first nodal shear step overfilled by .8032 despite small global residuals. R
 
 The dry batch demonstrated overfill of an initially empty layer. Tested a second solve on face transfers. It recovers the uniform plug outlet down to thickness 1e−9. In the impact batch a wall crosses the dry layer during one step. The new solve restores the outlet volume but transmits zero impulse. Splitting at known planar contact and starting with the wetted mesh gives the analytical impulse. Check what happens when the wet geometry must be recovered after transport.
 
-The recoil batch solved pressure and the actual N4 material impulse together at fixed geometry. Three radial subdivisions gave matching energy and translation ledgers. This is the instantaneous constrained response, with no nonlinear trajectory. No shot launched.
+The recoil batch solved pressure and the actual N4 material impulse together at fixed geometry. Three choices of radial spacing gave matching energy and translation ledgers. This is the instantaneous constrained response, with no nonlinear trajectory. No shot launched.
 
 The layers test gave two equal bulk states with different exact impulses. Fitting every interface resolves this pair. For the actual crease the first pressure step opens at walls only. A shared linear trace cannot match all requested volumes at n = 2. Tried normal centroid motion, then a point on the line to the opposite vertex. The latter completed the first split. Replaced an early second-step flux estimate based on end areas (batch split) by exact moving triangle integrals (exact). Fitting each flux inverted cells. Pooling left local errors. Subdivision (children) reached the wall. Shortening the second step alone protected the new vertices.
 
 The first rim diagnostic reused a variable during CSV output and failed (rims). Fixed in rim2. Added adjoining released triangles, excluded the triangle itself and repeated (contactedge). A midpoint check missed the sign change along the rim. The edge batch checked both eighth points. The constraint batch added direct edge impulses and support tested their dependence on pressure. Permitting an impulse without adjacent wall pressure removed the inward motion. With pressure support the edge still closed.
 
 02:51. The final matrix uses a point strictly inside the liquid to check the predicted crossing. The first 239 records (verify, wet, sharp, front) included CPU samples from the binding command before Python started. Repeated all cases with a CPU mask before that command, explicit worker entry and exit checks and sampling after binding (controls, water, fitted, moving). Compare.py found identical numerical fields and auxiliary CSVs in every case, excluding throughput. Audit.py independently checked histories and recovered the solid crossings. CPU fractions include child processes. Dividing by Python time alone incorrectly counted launcher CPU against a shorter interval. Use full elapsed launch time. Both C++ files passed the repository formatter and style check on Kraken.
+
+Final distribution on kraken-c12. All 239 workers had the expected single CPU at entry and exit. No sampled worker ran on another CPU in 948 observations. Page counts include repeats from the Python process. Rates are per worker including startup, children and polling.
+
+|Domain|Cases|Samples|Local pages|Other pages|Median CPU fraction|Median cases/s|
+|---:|---:|---:|---:|---:|---:|---:|
+|0|61|231|2094153|14354|.704|.609|
+|1|61|242|2158423|18142|.712|.579|
+|2|59|262|2427403|19759|.710|.617|
+|3|58|213|1840321|15724|.712|.609|
+
+Decision at d9c27bf41. The second sharp step predicts immediate recontact. No validation or shot run. The report retains the failed controls and the 48 free triangle records for the crossing.
