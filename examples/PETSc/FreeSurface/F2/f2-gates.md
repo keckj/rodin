@@ -1,0 +1,13 @@
+# F2 decisions in order
+
+The [plan](f2-plan.md) records the change after F1. No coefficient or contact threshold will be selected by agreement with a shot.
+
+|Gate|Requirement|State|
+|---|---|---|
+|Contact|Column exact impulse, cap time series, converging timing and vanishing premature impulse|First tests planned|
+|Kernel|Balance, work, gravity, window, coupling and both folding skins|Pending|
+|Z4|All 5, 9 and 13 complete fifths, both means, budgets and sensitivity|Pending|
+|E1|Early oblique lift, brake and independent changes|Pending|
+|S4|Submerged drag and resolution|Report only|
+|A|Matched vent histories and valid departure, losses and stability|Pending|
+|V2|All prior gates, both skins, frozen fit and saved geometry|Pending|
