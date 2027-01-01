@@ -44,7 +44,7 @@ def wedge(pitch,outer,dr):
     ids,cells = np.unique(t,return_inverse=True)
     return points[ids],cells.reshape(-1,4),factor,ids%size//width,radii[-1],theta[ids%width]
 
-def simulate(case,method,n,k,gap,end,outer="5",dr="2",normal="ls"):
+def simulate(case,method,n,k,gap,end,outer="5",dr="2",normal="ls",contact="touch"):
     dt = 1/k
     x,t,factor,layer,radius,angle = wedge(n/1000,float(outer),float(dr))
     h = UnitMesh(x,t,dt=dt)
@@ -66,6 +66,8 @@ def simulate(case,method,n,k,gap,end,outer="5",dr="2",normal="ls"):
     with open("progress","w") as log,open("partial.csv","w") as out:
         for i in range(round(end*k)):
             active,rec = support(h,m,wall,normal)
+            if contact=="full":
+                active[wall] = m[j]>=(1-1.e-12)*h.v[j]
             post,p,r = kick(h,m,u,wall,port,active)
             r.pop("rate")
             inlet = inlet_mass(h,port,x[:,2]-1+i*dt,h.w[:,2])

@@ -40,7 +40,7 @@ def probe(solid,faces,reverse):
     assert longest>=3
     return longest
 
-def simulate(case,method,n,k,gap,end,layers="2"):
+def simulate(case,method,n,k,gap,end,layers="2",contact="touch"):
     dt = 1/k
     if case=="fold":
         solid,cells,faces = ball(n)
@@ -90,6 +90,9 @@ def simulate(case,method,n,k,gap,end,layers="2"):
                 assert (wall[skin]).all()
                 prior = np.zeros(skin.sum(),bool)
             active,rec = support(h,m,wall,"ls")
+            if contact=="full":
+                j = h.left[wall]//4
+                active[wall] = m[j]>=(1-1.e-12)*h.v[j]
             post,p,r = kick(h,m,u,wall,port,active)
             r.pop("rate")
             new,v,s = geometric(h,m,post,port,rec,method)

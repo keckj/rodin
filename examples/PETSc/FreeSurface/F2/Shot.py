@@ -78,7 +78,7 @@ class Tank:
             weight = (self.radii[-1]-self.radii)/(self.radii[-1]-1)
         elif extend=="decay":
             weight = np.maximum(0,2-self.radii)
-        elif extend=="sleeve":
+        elif extend in ("sleeve","rotate"):
             weight = np.maximum(0,1-(self.radii-1)/2.)
         else:
             raise ValueError(extend)
@@ -87,13 +87,22 @@ class Tank:
         print("pitch",pitch,"split",r,"skin",len(f),"cells",len(t),"outer",radii[-1],flush=True)
 
     def geometry(self,x):
-        if self.extension=="sleeve":
+        if self.extension in ("sleeve","rotate"):
             # Keep the actual material positions. Interpolate the angular
             # and normal displacement separately in the two-radius band.
             inner = self.B@x
             size = np.linalg.norm(inner,axis=1)[:,None]
             weight = self.weight
-            direction = self.directions+weight*(inner/size-self.directions)
+            base = self.directions
+            if self.extension=="rotate":
+                # Remove the least-squares rigid rotation about the normal
+                # to the symmetry plane before extending deformation.
+                a,b = self.ref[:,[0,2]].T
+                c,d = x[:,[0,2]].T
+                angle = np.arctan2(a@d-b@c,a@c+b@d)
+                C,S = np.cos(angle),np.sin(angle)
+                base = base@np.array([[C,0.,S],[0.,1.,0.],[-S,0.,C]])
+            direction = base+weight*(inner/size-base)
             direction /= np.linalg.norm(direction,axis=2)[:,:,None]
             y = (self.radii[:,None,None]+weight*(size-np.linalg.norm(self.B@self.ref,axis=1)[:,None]))*direction
             y[0] = inner
@@ -160,7 +169,7 @@ class Tank:
 
 class Pressure:
     """Hold geometry fixed in the impulse. Apply the accepted sweeps in transport."""
-    def __init__(self,tank,h,m,u,active):
+    def __init__(self,tank,h,m,u,active,previous=None):
         self.h,self.m,self.u,self.tank = h,m,u,tank
         self.wall = tank.wall
         wet = m>1.e-12*h.v
@@ -185,6 +194,10 @@ class Pressure:
         self.H = (D@self.A@D).tocsr()
         self.mask = np.ones(len(self.scale),bool)
         self.y = np.zeros(len(self.scale))
+        if previous is not None:
+            loose = np.bincount(h.ids,weights=np.repeat(m<(1-1.e-12)*h.v,4))
+            self.mask = (loose[free]==0)|(previous[free]>0)
+            self.y = previous[free]/self.scale
         self.steps = 0
 
     def solve(self,guess):
@@ -196,12 +209,25 @@ class Pressure:
         if g.max(initial=0)<=0:
             self.y.fill(0.)
         else:
+            if not self.steps:
+                self.mask |= g>0
             for i in range(120):
                 mask = self.mask
                 M = self.H[mask][:,mask]
                 val,code = cg(M,g[mask],x0=self.y[mask],rtol=1.e-11,atol=5.e-15,maxiter=10000)
                 if code:
-                    raise ValueError(f"pressure CG {code}")
+                    # The full set can include almost empty neighbours
+                    # before any releases. Recheck a smaller feasible set.
+                    if not i:
+                        self.mask = (self.y>0)|(g>0)
+                        self.y.fill(0.)
+                        continue
+                    if len(val)<20000:
+                        val = sp.linalg.spsolve(M.tocsc(),g[mask])
+                    else:
+                        val,code = cg(M,g[mask],x0=val,rtol=1.e-11,atol=5.e-15,maxiter=30000)
+                        if code:
+                            raise ValueError(f"pressure CG {code} at active set {i}")
                 self.steps += 1
                 self.y.fill(0.)
                 self.y[mask] = val
@@ -261,18 +287,18 @@ def couple(s,op,free,predict,dt,output):
             guess += damping*e
     raise ValueError(f"coupling mismatch {mismatch}")
 
-def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls"):
+def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls",contact="touch"):
     Water.obstacle = obstacle
     dt = k*1.e-6*U/R
     os.environ.update(S1_CONTINUE="1",S1_REGRID="1")
     s = Material(n,U)
     try:
         tank = Tank(s,n,float(pitch),float(outer),extension)
-        return drop(s,tank,dt,end,method,normal)
+        return drop(s,tank,dt,end,method,normal,contact)
     finally:
         s.stop()
 
-def drop(s,tank,dt,end,method,normal):
+def drop(s,tank,dt,end,method,normal,contact):
     wall,port = tank.wall,tank.port
     z = 1+.002/R
     velocity = np.array([np.cos(angle),0.,-np.sin(angle)])
@@ -282,6 +308,7 @@ def drop(s,tank,dt,end,method,normal):
     m = tank.start.v*portion(-x[tank.start.t,2]-z)
     u = np.zeros((len(m),3))
     prior = np.zeros(wall.sum(),bool)
+    previous = np.zeros(len(wall))
     initial = m.sum()
     history = []
     enter = exported = outE = losses = grav = wallwork = 0.
@@ -295,11 +322,15 @@ def drop(s,tank,dt,end,method,normal):
             if not i:
                 assert norm(tank.start.s-h.s)<1.e-11
             active,rec = support(h,m,wall,normal)
+            if contact=="full":
+                j = h.left[wall]//4
+                active[wall] = m[j]>=(1-1.e-12)*h.v[j]
             free = velocity+dt*gravity
             grav += dt*s.mass*dot(gravity,(velocity+free)/2)
-            op = Pressure(tank,h,m,u,active)
+            op = Pressure(tank,h,m,u,active,previous)
             ax,speed,L,post,r = couple(s,op,free,predict,dt,trace)
             p = op.p
+            previous = p
             del op
             y = tank.geometry(ax)
             try:
@@ -349,6 +380,9 @@ def drop(s,tank,dt,end,method,normal):
             out.flush()
             print(i+1,monotonic()-start,row["ms"],r["fsi"],row["loaded"],ratio,
                   row["combined"],row["energy_balance"],row["et"],row["en"],file=log,flush=True)
+            if i%10==0 or i==round(end/dt)-1:
+                np.savez_compressed(f"state-{i+1}.npz",skin=ax,centre_z=z,faces=s.f,
+                    wet=prior,load=p[wall],fill=new[j]/h.new[j],time=time)
             assert np.isfinite(list(row.values())).all()
             assert max(row[a] for a in ("mass_error","P","energy_balance","over","kkt","film_ledger"))<1.e-7
             assert row["combined"]<=1.e-6 and row["body_error"]<=1.e-6 and f["film_residual"]<=1.e-10

@@ -144,10 +144,12 @@ def drop(p,a,n,k,U):
         bins.append(r)
     return row,bins
 
-def changes(drops):
+def changes(drops,full):
     rows = []
     for U in [2,4,6]:
         def key(n,k,width=6):
+            if full:
+                return f"runs/zfull/drop-prism-{n}-{k}-{U}-{width}-ls-dry-0.5-gravity-full-vent"
             tag = "wide" if width==9 else "pilot" if (n,k,U)==(12,8,6) else "z4"
             return f"runs/{tag}/drop-prism-{n}-{k}-{U}-{width}-ls-dry"
         base = drops[key(16,6)]
@@ -159,8 +161,7 @@ def changes(drops):
             r["max_change"] = max(abs(r["d_"+s]) for s in ("coarse","fine","step","width"))
             r["pass"] = int(abs(r["error"])<=r["band"] and r["max_change"]<=r["limit"])
         rows.extend(base)
-    write("z4",rows)
-    write("z4-all",[r for group in drops.values() for r in group])
+    write("z4" if full else "z4-touch",rows)
     return rows
 
 def tow(p,a,n,k):
@@ -319,26 +320,30 @@ def process():
             if tag=="sector":name = "initial_"+case
             if tag=="remedy" and case=="column":name = method+"_column"
             if case=="cap" and method=="s2":name = "S2"
-            if tag in ("axis","contactfine") and case=="tank" and extra[-2]=="touch":
-                name = "cap_vent" if extra[1]=="0" else "cap_shift"
-            if tag in ("vent","contactfine") and case=="glide" and extra[-2]=="touch":
-                name = "column_speed_"+extra[2]
+            if tag in ("axis","contactfine","zfull") and case=="tank":
+                name = "cap_"+extra[-2] if extra[1]=="0" else "cap_shift"
+            if tag in ("vent","contactfine","zfull","contactmask") and case=="glide":
+                name = "_".join(["column",extra[3],extra[4],extra[2],extra[1]])
             if tag=="resolve" and case=="column" and method=="prism":name = "prism_column"
             if tag=="tilted" and method=="prism":name = "prism_tilt"
-            if tag in ["weight","window"] and extra[1:3]==["wls","touch"]:
-                name = tag+"_speed_"+extra[0]
+            if case=="window" and extra[1]=="wls":
+                name = ("weight" if g else "window")+"_"+extra[2]+"_"+extra[0]
             if name:
                 assert n not in curves[name,k],p
                 curves[name,k][n] = row,a
     for r in early_force:
-        base, = [x for x in early_force if x["run"].endswith("40-80-ls-regular")]
+        base, = [x for x in early_force if "40-80-ls-regular" in x["run"] and
+                 Path(x["run"]).parent==Path(r["run"]).parent]
         r.update(d_brake=r["brake"]-base["brake"],d_lift=r["lift"]-base["lift"])
     write("table",table)
     trends(curves)
     write("e1",early_force)
     write("drag",drag)
     write("budgets",means)
-    intervals = changes(drops)
+    intervals = changes(drops,False)
+    if final or len([p for p in drops if "/zfull/" in p])==18:
+        intervals = changes(drops,True)
+    write("z4-all",[r for group in drops.values() for r in group])
     write("A",shots)
     if traces:write("A-history",traces)
     if final:

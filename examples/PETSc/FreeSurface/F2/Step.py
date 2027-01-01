@@ -66,8 +66,9 @@ def attach(s,h,wall,port,m,u,p,velocity,trace_map=None,prior=None):
     speed = s.send("accept")
     facets = h.f[wall]
     cell = h.left[wall]//4
-    area = np.linalg.norm(h.face[wall],axis=1)
-    n = h.face[wall]/area[:,None]
+    vectors = h.face[wall] if trace_map is None else h.s.reshape(-1,3)[h.left[wall]]
+    area = np.linalg.norm(vectors,axis=1)
+    n = vectors/area[:,None]
     normal = n.copy()
     normal[np.isin(cell,mirror),1] = 0.
     cover = m[cell]>=(1-1.e-7)*h.new[cell]
