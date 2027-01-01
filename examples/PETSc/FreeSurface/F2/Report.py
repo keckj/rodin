@@ -209,20 +209,33 @@ def shot(p,a,n,k,extra,reason):
     j = np.flatnonzero(load)
     stop = None
     gap = int(2000/k)
-    for i in j:
-        if i+gap<count and a["vz"][i]>0 and not load[i+1:i+gap+1].any() and a["clearance"][i+1:i+gap+1].max()>0:
+    for i,next_hit in zip(j,np.r_[j[1:],count]):
+        if next_hit>i+gap and a["vz"][i]>0 and a["clearance"][i+1:next_hit].max()>0:
             stop = i
             break
     K = a["bodyMass"][0]/2
     assert abs(2*K-b["bodyMass"][0])<1.e-10
+    # S3's cumulative centre fields include work on the soft modes.
+    # Recover the two water impulses and wall work exactly as in S3/Reduce.
+    ref_P = np.cumsum(b["lossP"]+b["lossF"])
+    ref_M = np.cumsum(b["mixStep"])
+    ref_W = np.cumsum(b["wallP"]+b["wallF"])
+    for name,value in (("projection_frac_K0",ref_P[-1]/K),("mixing_frac_K0",ref_M[-1]/K),
+                       ("end_projection_frac_wall",ref_P[-1]/ref_W[-1]),
+                       ("end_mixing_frac_wall",ref_M[-1]/ref_W[-1])):
+        assert abs(float(ref[name])-value)<1.e-10,(ref["run"],name,value)
     total = np.cumsum(a["support"])
-    def share(value,work):
-        return value/work if work else np.nan
+    start = a["ms"][j[0]]-k*.001 if len(j) else ""
+    downward = 16.35*np.sin(np.deg2rad(15.6))
+    tangent = 4/(downward+np.sqrt(downward**2+.004*9.81))
+    before = a["ms"]<=tangent
     row.update(ms=a["ms"][-1],steps=count,transfers=int(a["sub"][0]) if "sub" in a else 1,
                first=a["ms"][j[0]] if len(j) else "",
-               start_ms=a["ms"][j[0]]-k*.001 if len(j) else "",
-               t99_ms=a["ms"][np.searchsorted(total,.99*total[-1])] if len(j) else "",
-               depth_R=max(0.,-min(a["clearance"])),work=a["work"][-1],ref_work=b["work"][count-1],
+               first_gap_R=a["clearance"][j[0]] if len(j) else "",
+               tangent_ms=tangent,pre_lift=a["impulse"][before].sum(),pre_support=a["support"][before].sum(),
+               initial_limited=a["limited"][0],initial_correction=a["correction"][0],
+               start_ms=start,observed_gross_t99_ms=a["ms"][np.searchsorted(total,.99*total[-1])]-start if len(j) else "",
+               depth_R=max(0.,-min(a["clearance"])),work=a["work"][-1],ref_work=ref_W[count-1],
                last=a["ms"][j[-1]] if len(j) else "",exit_ms=a["ms"][stop] if stop is not None else "",
                min_ratio=min(a["min_volume_ratio"]),minJ=min(a["minJ"]),max_flipped=max(a["flipped"]),
                compression=max(a["compression"]),peak_load=max(a["support"]),last_load=a["support"][-1],
@@ -231,12 +244,18 @@ def shot(p,a,n,k,extra,reason):
                max_fsi=max(a["fsi"]),mismatch=max(a["mismatch"]),combined=max(abs(a["combined"])),
                K0=K,P=projection[-1],M=mixing[-1],P_J=projection[-1]*1000*.0262**3*16.35**2,
                M_J=mixing[-1]*1000*.0262**3*16.35**2,P_frac=projection[-1]/K,M_frac=mixing[-1]/K,
-               dP_frac=(projection[-1]-b["projection"][count-1])/K,dM_frac=(mixing[-1]-b["mixing"][count-1])/K,
-               dP_work=share(projection[-1],a["work"][-1])-share(b["projection"][count-1],b["work"][count-1]),
-               dM_work=share(mixing[-1],a["work"][-1])-share(b["mixing"][count-1],b["work"][count-1]),
+               dP_frac=(projection[-1]-ref_P[count-1])/K,dM_frac=(mixing[-1]-ref_M[count-1])/K,
                peak_correction=high(a,"correction"),max_limited=max(a["limited"]),
                final_clearance=a["clearance"][-1],final_support=a["support"][-1],
                min_tail=min(a["support"][-gap:]),max_tail=max(a["support"][-gap:]))
+    for ms in (2,6,10):
+        i = int(1000*ms/k)-1
+        if i<count:
+            row.update({f"{name}_{ms}ms":a[name][i] for name in ("et","en","brake","cumulative")})
+            row.update({f"P_frac_{ms}ms":projection[i]/K,f"M_frac_{ms}ms":mixing[i]/K})
+    if row["work"] and row["ref_work"]:
+        row.update(dP_work=projection[-1]/row["work"]-ref_P[count-1]/row["ref_work"],
+                   dM_work=mixing[-1]/row["work"]-ref_M[count-1]/row["ref_work"])
     worst = max(high(a,x) for x in ("mass_error","energy_balance","P","over","kkt","under","local"))
     worst = max(worst,2*max(high(a,x) for x in ("momentum","transport_P","mix_error","film_momentum",
                                              "film_ledger","ledger","volume","gcl")))
@@ -251,7 +270,8 @@ def shot(p,a,n,k,extra,reason):
     if row["eligible"]:
         row.update(et=a["et"][stop],en=a["en"][stop],d_et=a["et"][stop]-float(ref["et"]),
                    d_en=a["en"][stop]-float(ref["en"]),d_exit=a["ms"][stop]-float(ref["exit_ms"]),
-                   later=int(load[stop+1:].any()),duration=a["ms"][stop]-a["ms"][j[0]]+k*.001)
+                   later=int(load[stop+1:].any()),duration=a["ms"][stop]-start,
+                   gross_t99_ms=a["ms"][np.searchsorted(total,.99*total[stop])]-start)
     if (p/"turn.npz").exists():
         data = np.load(p/"turn.npz")
         rel = data["volume"]/data["baseline"]
@@ -262,8 +282,8 @@ def shot(p,a,n,k,extra,reason):
                    next_cone_ratio=min(q),rotation=np.rad2deg(np.arccos((np.trace(u@w)-1)/2)))
     series = [dict(run=str(p),ms=a["ms"][i],support=a["support"][i],clearance=a["clearance"][i],
                    et=a["et"][i],en=a["en"][i],et3=et[i],en3=en[i],min_ratio=a["min_volume_ratio"][i],
-                   minJ=a["minJ"][i],projection=projection[i],projection3=b["projection"][i],
-                   mixing=mixing[i],mixing3=b["mixing"][i]) for i in range(count)]
+                   minJ=a["minJ"][i],projection=projection[i],projection3=ref_P[i],
+                   mixing=mixing[i],mixing3=ref_M[i]) for i in range(count)]
     return row,series
 
 def compare(shots):

@@ -82,12 +82,17 @@ def verify():
         close(a['vx'],horizontal-speed*a["brake"]/mass,1.e-7)
         close(a['vz'],-normal-9.81*a["ms"]*.001+speed*a["cumulative"]/mass,1.e-7)
         close(a['loss'],2*np.cumsum(a["projection"]+a["mixing"]+a["film_loss"]+a["reflection"]),1.e-7)
+        if p.parent.name in ("rotate","split"):
+            # A nonzero net vertical component proves strictly positive local
+            # support even when part of the film impulse opposes pressure.
+            assert np.array_equal(a["support"]>0,a["impulse"]!=0),p
         hit = None
         for i in range(len(a["ms"])):
             if a["support"][i]<=0 or a["vz"][i]<=0:continue
-            end = a["ms"][i]+2
-            j = (a["ms"]>a["ms"][i]) & (a["ms"]<=end+1.e-9)
-            if a["ms"][-1]>=end-1.e-9 and np.all(a["support"][j]==0) and np.any(a["clearance"][j]>0):
+            j = i+1
+            while j<len(a["ms"]) and a["support"][j]==0:
+                j += 1
+            if a["ms"][j-1]>=a["ms"][i]+2-1.e-9 and np.any(a["clearance"][i+1:j]>0):
                 hit = i
                 break
         assert (hit is None)==(r['exit_ms']==''),p

@@ -96,6 +96,10 @@ The last three unit means at .06 R span .00116. At .05 R the time change is −.
 
 In the exact periodic column at speed ratio 3.58 the donor limit clips enough horizontal flux to change arrival time. At n=64, k=6 it loses the entire impulse through .5. The median is undefined when total impulse vanishes. At k=8 and 12 the medians are .430665 and .287111. At 16, 24 and 32 they are .251461, .250974 and .250731. Four transfers per pressure interval at k=6 restore .253896. Splitting preserves the same pressure interval. The test motivates a separate A series with shorter transfers.
 
+The nearest exact test to .05 R at 50 μs has inverse normal Courant number 6 and relative horizontal speed 3.58. At k=8 the integrated error with a single transfer falls only from .2032 through .1816 for n=8 through 64. With two transfers it falls from .0306 to .0039. The 1/16 sequence with one transfer has .0153 through .0020.
+
+Both finer 50 μs A settings use three transfers. At k=6 with three transfers the integrated errors are .04069, .02066, .01042 and .00523. At k=8 they are .01571, .01540, .00776 and .00389. All eight early impulses are zero. At n=64 the medians are .25390 and .25292. These comparisons concern arrival of a plane front. The ball brings additional constraints from rotation, local cell shapes and variations of velocity.
+
 ## A geometry attempts
 
 1. **Fixed layers.** Keep all but the first shell fixed in the translating frame. Five capacity solves exceeded the scaled tolerance. Other runs lost positive volume in the first layer. On N4 at .0625 R and 25 μs both radii lose the same tetrahedron at the step after 2.400 ms.
@@ -103,4 +107,4 @@ In the exact periodic column at speed ratio 3.58 the donor limit clips enough ho
 3. **Separate angle and radius.** The first startup guard caught a displacement of the nominal background because the material chord lies inside the unit sphere. Subtract the actual chord radius. The corrected two-radius extension reaches 28.550 ms at the same coarse setting. It then loses a cell in layer 3 with 122.1° of rigid rotation. Minimum material cone ratio is .887. At 25 μs the coarse case completes 30 ms, but its last 100 impulses are all positive, from 2.66e−14 to 8.28e−12. S3 requires zero. These early variants used the subsequently rejected any-touch mask.
 4. **Rotate the window.** Carry global rotation separately and keep the exterior fixed in that rotating frame. Use full wall support. Compare one transfer per step with the split series. The .10 R, 25 μs case is identical in both prescriptions and is counted once.
 
-The nearest exact test to .05 R at 50 μs has inverse normal Courant number 6 and relative horizontal speed 3.58. At k=8 the integrated error with a single transfer falls only from .2032 through .1816 for n=8 through 64. With two transfers it falls from .0306 to .0039. The 1/16 sequence with one transfer has .0153 through .0020. These comparisons concern arrival of a plane wave of liquid. The ball brings additional constraints from rotation, local cell shapes and variations of velocity.
+In S3 itself the horizontal and upward ratios at .05 R, 25 μs are .87512 and .66478. Its upward range over the four finest settings is .02316. Its independent radius change is −.03229. Both exceed .020. The comparison below tests F2 separately with the same rule.
