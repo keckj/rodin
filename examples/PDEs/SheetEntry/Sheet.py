@@ -10,6 +10,7 @@ from scipy.interpolate import CubicSpline, CubicHermiteSpline
 from Flow import Entry, arc, grid, bisect, curve, project
 from Meridian import N, D, line
 from Volume import Volume
+from Pocket import Pocket
 
 pi = np.pi
 root = os.environ["Q1"]
@@ -60,6 +61,10 @@ class Sheet(Entry):
         self.f = np.tile(self.turnover(d), (self.m, 1, 1))
         self.f[:, :, 2] *= V + U * self.cos[:, None] * np.sqrt(3 * d) / 1.5
         self.step = 0
+        self.pocket = Pocket(self.m, a.patch, a.margin, a.smooth) if a.patch else None
+        self.collar = 0
+        if self.pocket:
+            self.pocket.linear = a.linear
 
     def motion(self, t):
         if self.a.case == "Z4":
@@ -89,6 +94,25 @@ class Sheet(Entry):
             raise ValueError(f"wet cap {angle} gap {gap}")
         dist = grid(angle.mean(), size.mean(), self.growth, h)
         q = bisect(dist)[::-1] / dist[-1]
+        theta = angle[:, None] * (1 - q)
+        if self.pocket:
+            fixed = self.pocket.collar(angle, gap)
+            self.collar = len(fixed) - 1
+            rest = angle - fixed[-1]
+            dist = grid(rest.mean(), size.mean(), self.growth, self.pocket.h)
+            q = bisect(dist)[::-1] / dist[-1]
+            theta = np.column_stack(
+                (np.tile(fixed[:-1], (self.m, 1)), angle[:, None] - rest[:, None] * q)
+            )
+        if self.a.align:
+            # Extend the local gap scaling along each face over a few gaps.
+            arcToTip = angle[:, None] - theta
+            scale = (gap / gap.mean() - 1)[:, None]
+            change = scale * arcToTip * np.exp(-arcToTip / (4 * gap.mean()))
+            if self.pocket:
+                change[:, : self.collar + 1] = 0.0
+            change[:, 0] = 0.0
+            theta -= change
         cut = max(1, round(gap.mean() / size.mean()))
         n = int(np.ceil(1 / (2 * h)))
         floor = line((w, -w), (0.0, -w), n)
@@ -96,7 +120,10 @@ class Sheet(Entry):
         axis = np.column_stack((np.zeros_like(heights), -d - heights))[::-1]
         sections, table = [], []
         for j in range(self.m if self.oblique else 1):
-            wall = curve(angle[j] * (1 - q), d, False)
+            wall = curve(theta[j], d, False)
+            if self.pocket:
+                idx = np.flatnonzero(self.pocket.active[j])
+                wall[idx] += normal(theta[j, idx]) * self.pocket.value[j, idx, 0, None]
             s = arc(f[j])
             fs = CubicSpline(s, f[j])(bisect(s))
             if np.min(project(fs, d, False)[1]) < -1e-8:
@@ -115,8 +142,8 @@ class Sheet(Entry):
         if not self.oblique:
             sections *= self.m
             table *= self.m
-        vol = Volume(sections, self.a.map, self.a.full)
-        return vol, np.array(table), angle, gap, angle[:, None] * (1 - q)
+        vol = Volume(sections, self.a.map, self.a.full or self.pocket is not None)
+        return vol, np.array(table), angle, gap, theta
 
     def evaluate(self, f, t):
         d, U, V, ax, az = self.motion(t)
@@ -147,7 +174,8 @@ class Sheet(Entry):
             through = q[j] + dot(W[j], tipT[j]) - aq[j] / np.sin(angle[j]) * tipUa[j]
             load.append(b.load(wn, n) + c.load(through, n))
         load = replicate(load)
-        phi = vol.solve(s.ids, fs[:, :, 2], load)
+        extra = self.pocket.boundary(b) if self.pocket else None
+        phi = vol.solve(s.ids, fs[:, :, 2], load, extra)
         flux = vol.apply(phi) - load
 
         # Use the weak normal reaction, including the angular slope of the surface.
@@ -208,7 +236,8 @@ class Sheet(Entry):
         rhs -= self.adjoint(azload, vol)
         fixed = np.r_[c.ids[:-1], s.ids]
         vals = np.column_stack((np.repeat(bc[:, :1], len(c.ids) - 1, axis=1), bc))
-        psi = vol.solve(fixed, vals, rhs)
+        gas = self.pocket.velocity(self, vol, theta, phi, flux, W, wa) if self.pocket else None
+        psi = vol.solve(fixed, vals, rhs, gas)
         sideA = self.derivative(phi[:, side.ids])
         floorA = self.derivative(phi[:, bottom.ids])
         loadZones, geometry, tank, escape, move, pressure = [], [], [], [], [], []
@@ -216,6 +245,11 @@ class Sheet(Entry):
         nr = m
         for j, (b, c, s, side, bottom, axis) in enumerate(vol.parts[:nr]):
             p = -(psi[j, b.i] @ N) - 0.5 * wall2[j] - self.G * b.z
+            wet = b.area.sum()
+            if self.pocket:
+                dry = np.flatnonzero(self.pocket.active[j, 1::2])
+                p[dry] = 0.0
+                wet -= b.area[dry].sum()
             pressure.append(p.mean(axis=1))
             brake, lift = b.tz * self.cos[j], b.tr
             force = p * b.area
@@ -231,7 +265,7 @@ class Sheet(Entry):
                 )
             )
             anomaly, head = [sum(np.sum(y.z**k * y.tr * y.area) for y in (b, c, s)) for k in (1, 2)]
-            geometry.append([anomaly, head, b.area.sum(), (np.minimum(p, 0) * b.area).sum()])
+            geometry.append([anomaly, head, wet, (np.minimum(p, 0) * b.area).sum()])
 
             # Subtract the undisturbed column, including hydrostatic pressure at the sides.
             def angularSpeed(part, derivative):
@@ -308,12 +342,28 @@ class Sheet(Entry):
         if (
             self.a.save
             and self.t == t
-            and (self.step % 100 == 0 or t >= self.a.end - 1e-12 or band.max() >= 2.0)
+            and (
+                self.step % 100 == 0
+                or t >= self.a.end - 1e-12
+                or (self.a.release and band.max() >= 2.0)
+            )
         ):
             np.savez_compressed(
-                "surface-%06d.npz" % self.step, t=t, theta=theta, p=p, f=f, vel=vel, gap=gap, q=q
+                "surface-%06d.npz" % self.step,
+                t=t,
+                theta=theta,
+                p=p,
+                f=f,
+                vel=vel,
+                gap=gap,
+                q=q,
+                wall=vol.x[:, b.ids],
             )
         stats = dict(
+            openNodes=self.pocket.active.sum() if self.pocket else 0,
+            thickness=self.pocket.value[:, :, 0].max() if self.pocket else 0.0,
+            intrusion=self.pocket.worst if self.pocket else 0.0,
+            recontacts=self.pocket.collisions if self.pocket else 0,
             volume=volume,
             Px=Px,
             Pz=Pz,
@@ -342,6 +392,9 @@ class Sheet(Entry):
             ratio=vol.ratio,
         )
         return dict(
+            pressure=p,
+            trace=phi[:, b.ids],
+            collar=self.collar,
             df=rate,
             vel=vel,
             force=force,
@@ -399,8 +452,15 @@ class Sheet(Entry):
             gaps.append(project(shape(offset), d, False)[1])
         new = self.spacing(np.mean(lengths), d, min(gaps))
         res = []
+        if self.a.align:
+            new = self.spacing(np.mean(lengths), d, np.mean(gaps))
         for j in range(nr):
-            y = curves[j](offsets[j] + new * (lengths[j] / new[-1]))
+            local = new
+            if self.a.align:
+                local = new * (
+                    1 + (gaps[j] / np.mean(gaps) - 1) * np.exp(-new / (4 * np.mean(gaps)))
+                )
+            y = curves[j](offsets[j] + local * (lengths[j] / local[-1]))
             y[3:-3] += (self.a.filter / 64) * np.diff(y, n=6, axis=0)
             y[-1, 0] = self.width
             res.append(y)
@@ -441,6 +501,8 @@ class Sheet(Entry):
                     state["initial"] = initial
                 np.savez("state.npz", **state)
             first = self.evaluate(self.f, self.t)
+            if self.pocket and self.pocket.expose(first):
+                first = self.evaluate(self.f, self.t)
             a = first["diag"]
             state = np.array([a[k] for k in ["volume", "Px", "Pz", "E"]])
             if self.step == 0:
@@ -494,11 +556,18 @@ class Sheet(Entry):
             if self.t >= self.a.end - 1e-12 or self.step >= self.a.limit:
                 break
             dt = min(a["dt"], self.a.end - self.t)
+            if self.t < 0.03 - 1.0e-12 and self.a.end > 0.03:
+                dt = min(dt, 0.03 - self.t)
             if dt < 1.0e-10:
                 raise ArithmeticError("time step")
+            if self.pocket:
+                old = self.pocket.value.copy()
+                self.pocket.step(old, dt / 2, False)
             mid = self.evaluate(self.f + dt / 2 * first["df"], self.t + dt / 2)
             stageRes = mid["diag"]["residual"]
             stagePatch = mid["diag"]["patch"]
+            if self.pocket:
+                self.pocket.step(old, dt, True)
             self.f += dt * mid["df"]
             self.t += dt
             self.sectors += dt * mid["force"]
@@ -518,6 +587,11 @@ if __name__ == "__main__":
     parser.add_argument("case", choices=["Z2", "Z4", "E1"])
     parser.add_argument("--save", action="store_true")
     parser.add_argument("--resume")
+    parser.add_argument("--smooth", type=float, default=0.0)
+    parser.add_argument("--align", action="store_true")
+    parser.add_argument("--linear", action="store_true")
+    parser.add_argument("--patch", type=float, default=0.0)
+    parser.add_argument("--margin", type=float, default=4.0)
     parser.add_argument("--zero", action="store_true")
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--map", default="harmonic")

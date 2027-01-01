@@ -28,6 +28,9 @@ class Volume:
         self.uniform = np.array_equal(points, np.broadcast_to(points[0], points.shape))
         self.modal = self.uniform and not full
         reference = sections[0] if self.uniform else [np.mean(p, axis=0) for p in zip(*sections)]
+        if method == "rear" and not self.uniform:
+            reference = sections[-1]
+            method = "harmonic"
         tank, parts = polygon(*reference)
         self.n = n = tank.size
         self.cell = cell = tank.cell
@@ -161,10 +164,14 @@ class Volume:
             return y
         return (self.matrix @ u.ravel()).reshape(u.shape) / self.weights[:, None]
 
-    def solve(self, fixed, values, load):
+    def solve(self, fixed, values, load, extra=None):
         n, m = self.n, self.m
         u = np.zeros((m, n))
         u[:, fixed] = values
+        if extra is not None:
+            rows, cols, data = extra
+            u[rows, cols] = data
+            assert not self.modal
         rhs = load - self.apply(u)
         if self.modal:
             # Weighted cosine eigenvectors of the P1 angular stiffness with lumped mass.
@@ -191,6 +198,8 @@ class Volume:
             free = np.zeros((m, n), bool)
             free.ravel()[self.index] = True
             free[:, fixed] = False
+            if extra is not None:
+                free[rows, cols] = False
             ids = np.flatnonzero(free)
             b = self.merge @ (self.weights[:, None] * rhs).ravel()
             answer = np.zeros(m * n)

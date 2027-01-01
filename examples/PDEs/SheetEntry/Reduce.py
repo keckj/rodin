@@ -80,6 +80,23 @@ def totals(a):
     )
 
 
+def read_run(folder):
+    args = (folder / "args").read_text().split()
+    a = history(folder / "history.csv")
+    if a is None:
+        return
+    if "--resume" in args:
+        original = (folder / args[args.index("--resume") + 1]).resolve().parent
+        parent = read_run(original)
+        assert abs(parent["t"][-1] - a["t"][0]) < 1e-12
+        for key in ["work", "B", "L", "trimM", "sweepE", "tankZ"]:
+            assert abs(parent[key][-1] - a[key][0]) < 1e-11
+        for k in a:
+            prefix = parent[k][:-1] if k in parent else np.zeros(len(parent["t"]) - 1)
+            a[k] = np.r_[prefix, a[k]]
+    return a
+
+
 def summarize(folder):
     args = (folder / "args").read_text().split()
     case = args[0]
@@ -104,10 +121,16 @@ def summarize(folder):
         target=requested,
         method=arg("map", "harmonic"),
         direct="--full" in args,
+        gravity="--zero" not in args,
+        patchPitch=arg("patch", 0),
+        smoothing=arg("smooth", 0),
+        align="--align" in args,
+        resume=arg("resume", ""),
+        rejected=folder.parent.name in ("early", "trial"),
         rc=rc,
         reason=next((v for v in reversed(log) if "Error:" in v), log[-1] if log else ""),
     )
-    a = history(folder / "history.csv")
+    a = read_run(folder)
     if a is None:
         return result
     a.update(totals(a))
@@ -129,6 +152,18 @@ def summarize(folder):
         initialE=a["E"][0],
         initialW=a["U"][0] * a["B"][0] + a["V"][0] * a["L"][0],
     )
+    for k in ["band", "thickness", "openNodes", "intrusion", "recontacts"]:
+        if k in a:
+            result["max" + k] = abs(a[k]).max()
+    for label, check in [
+        ("firstNegative", a["pmin"] < 0.0),
+        ("firstBand", a.get("band", 0.0) >= 2),
+        ("firstOpen", a.get("openNodes", 0.0) > 0),
+        ("firstStop", ~a["budget"]),
+    ]:
+        where = np.flatnonzero(check)
+        if len(where):
+            result[label] = a["t"][where[0]]
     if case in ("Z2", "Z4"):
         ref = 0.9381 if case == "Z2" else 0.9204
         mean = 2 * L / pi / t
@@ -151,7 +186,8 @@ def summarize(folder):
 if __name__ == "__main__":
     import sys
 
-    pi = np.pi
+    for n in (24, 48, 96):
+        np.testing.assert_allclose(disk(n), [0.10584, 1.47], atol=1.0e-11, rtol=0.0)
     rows = []
     for phase in sys.argv[1:]:
         for file in sorted(Path("runs", phase).glob("*/code")):
