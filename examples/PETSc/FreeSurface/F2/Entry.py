@@ -18,7 +18,7 @@ sys.path.insert(0,str(root/"src"/base/"F1"))
 case,method,n,k,*extra = sys.argv[1:]
 n,k = int(n),int(k)
 dt = 1/(k*n)
-cap = case=="cap"
+cap = case in ("cap","tank")
 gap = .125 if cap else .25
 end = .1875 if cap else .5
 
@@ -48,8 +48,10 @@ try:
     if method=="s2":
         history = approach()
     else:
-        if case=="cut":
+        if case in ("cut","glide"):
             from Cut import simulate
+        elif case=="tank":
+            from Cap import simulate
         else:
             from Fraction import simulate
         history = simulate(case,method,n,k,gap,end,*extra)

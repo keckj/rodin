@@ -227,6 +227,22 @@ def support(h,m,wall,case):
         slope = np.linalg.solve(d.transpose(0,2,1)@d,d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None])[:,:,0]
         slope[np.linalg.norm(slope,axis=1)<1.e-12] = [0,1]
         direction = np.column_stack([slope[:,0],np.zeros(len(ix)),slope[:,1]])
+    elif case=="ls":
+        from scipy.spatial import cKDTree
+        near = cKDTree(centre).query(centre[ix],k=24)[1]
+        d = centre[near]-centre[ix,None,:]
+        direction = np.linalg.solve(d.transpose(0,2,1)@d,d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None])[:,:,0]
+        length = np.linalg.norm(direction,axis=1)
+        direction[length<1.e-12] = [0,0,1]
+        direction /= np.linalg.norm(direction,axis=1)[:,None]
+    elif case=="grad":
+        # Lumped P0 to P1 projection and Rodin P1 gradients.
+        lump = np.bincount(h.t.ravel(),weights=np.repeat(h.v,4))
+        projected = np.bincount(h.t.ravel(),weights=np.repeat(m,4))/lump
+        direction = np.einsum("ni,nij->nj",projected[h.t[ix]],h.grad[ix])
+        length = np.linalg.norm(direction,axis=1)
+        direction[length<1.e-12] = [0,0,1]
+        direction /= np.linalg.norm(direction,axis=1)[:,None]
     else:
         # Column symmetry fixes the normal line. Orient it toward higher fill.
         _,layer = np.unique(h.x[h.t,2].min(axis=1),return_inverse=True)

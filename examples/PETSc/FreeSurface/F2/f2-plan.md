@@ -22,3 +22,7 @@ Only after these tests, cross .0625 and .05 R with 50 and 25 μs for both N4 and
 ## Supplemental contact checks after the first four pitches
 
 Removing the void share in transport moved the column error from late to early impulse. A geometric transfer now gives promising results for a plane along grid faces. Before using it on a general background mesh repeat the same column at fixed Courant on similar tetrahedra, including a half-layer phase shift and tilted internal faces. Keep the same plane wall, incoming speed, analytic contact and exact impulse. Use the horizontal normal from symmetry. Compare first-face coverage, midpoint coverage and the plane integral over the face prism. Use Courant 1/16 and 1/32 to test the small step limit. Check the cap to finer pitch for accumulation of any transfer or timing error. No physical tolerance changes.
+
+## Moving window check after stationary tank results
+
+The fixed tank and reconstructed column show promising convergence with the plane integrated over each face prism. Now repeat the exact impact in a horizontally moving window. Periodic sides keep the geometry and physics unchanged. Tangential translation must leave the normal impulse, its timing and horizontal momentum unchanged in the limit. Test smaller full Courant numbers and both reconstruction and transfer if this fails. This checks the moving window needed for oblique motion before any launch.
