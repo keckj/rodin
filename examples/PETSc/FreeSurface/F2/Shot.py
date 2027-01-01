@@ -69,6 +69,8 @@ class Tank:
         assert self.wall.sum()==len(f)
         self.trace = sum(B[h.f[self.wall,j]] for j in range(3))/3
         self.B = B
+        self.extension = extend
+        self.directions = directions
         if extend=="cut":
             weight = np.zeros(len(radii))
             weight[0] = 1.
@@ -76,6 +78,8 @@ class Tank:
             weight = (self.radii[-1]-self.radii)/(self.radii[-1]-1)
         elif extend=="decay":
             weight = np.maximum(0,2-self.radii)
+        elif extend=="sleeve":
+            weight = np.maximum(0,1-(self.radii-1)/2.)
         else:
             raise ValueError(extend)
         self.weight = weight[:,None,None]
@@ -83,7 +87,47 @@ class Tank:
         print("pitch",pitch,"split",r,"skin",len(f),"cells",len(t),"outer",radii[-1],flush=True)
 
     def geometry(self,x):
+        if self.extension=="sleeve":
+            # Keep the actual material positions. Interpolate the angular
+            # and normal displacement separately in the two-radius band.
+            inner = self.B@x
+            size = np.linalg.norm(inner,axis=1)[:,None]
+            weight = self.weight
+            direction = self.directions+weight*(inner/size-self.directions)
+            direction /= np.linalg.norm(direction,axis=2)[:,:,None]
+            y = (self.radii[:,None,None]+weight*(size-np.linalg.norm(self.B@self.ref,axis=1)[:,None]))*direction
+            y[0] = inner
+            return self.repair(y.reshape(-1,3))
         return self.start.x+(self.weight*(self.B@(x-self.ref))).reshape(-1,3)
+
+    def repair(self,y):
+        # Move only interior vertices. A volume derivative is a third of
+        # the opposite inward normal. Limit each proposed move by averaging
+        # the projections incident on the same vertex. Use accepted sweeps.
+        t = self.start.t
+        free = np.repeat((self.radii>1)&(self.radii<3),self.B.shape[0])
+        symmetric = self.start.x[:,1]==0
+        for it in range(200):
+            ratio = volume(y,t)/self.start.v
+            j = np.flatnonzero(ratio<.06)
+            if not len(j):
+                break
+            a,b,c = y[self.triples[j]].transpose(2,0,1,3)
+            grad = np.cross(b-a,c-a)*np.array([-1,1,-1,1])[None,:,None]/6
+            ids = t[j]
+            grad[~free[ids]] = 0.
+            grad[:,:,1][symmetric[ids]] = 0.
+            size = np.sum(grad**2,axis=(1,2))
+            if size.min()==0.:
+                break
+            index,inv,count = np.unique(ids,return_counts=True,return_inverse=True)
+            motion = np.zeros((len(index),3))
+            scale = (.10-ratio[j])*self.start.v[j]/size
+            np.add.at(motion,inv.ravel(),(scale[:,None,None]*grad).reshape(-1,3))
+            y[index] += motion/count[:,None]
+        if it:
+            print("interior repair",it,ratio.min(),flush=True)
+        return y
 
     def current(self,x,dt):
         # Push the reference Rodin area basis by the exact affine cofactor.
