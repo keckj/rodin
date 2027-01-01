@@ -3,7 +3,7 @@
 import numpy as np
 from Water import norm,dot
 
-def apply(h,m,u,wall,port,p,old,prior,up=-1):
+def apply(h,m,u,wall,port,p,old,prior,up=-1,mass=None):
     mirror = h.bound & ~wall & ~port
     facets = np.flatnonzero(wall)
     owners = h.left[facets]//4
@@ -43,14 +43,27 @@ def apply(h,m,u,wall,port,p,old,prior,up=-1):
     w = h.w[h.f[wall]].mean(axis=1)
     rel = dot(u[owners]-w,n)
     size = dot(normal[owners],normal[owners])
-    value = np.divide(m[owners]*rel,size,out=np.zeros(len(n)),where=size>1.e-14)
-    wet &= value>=-p[wall]*area
+    scale = np.divide(m[owners],size,out=np.zeros(len(n)),where=size>1.e-14)
+    while True:
+        delta = 0.
+        if mass is not None:
+            nz = n[wet,2]
+            delta = (scale[wet]*rel[wet])@nz/(mass+scale[wet]@(nz*nz))
+        value = scale*(rel-n[:,2]*delta)
+        release = wet & (value < -p[wall]*area)
+        if not release.any():
+            break
+        wet[release] = False
     value[~wet] = 0.
     load = value[:,None]*n
     jump = -normal[owners]*np.divide(value,m[owners],out=np.zeros_like(value),where=m[owners]>0)[:,None]
     u[owners] += jump
     work = -np.sum(load*w)
     loss = .5*m[owners]@dot(jump,jump)
+    if mass is not None:
+        w[:,2] += delta
+        work -= .5*mass*delta**2
+        loss += .5*mass*delta**2
     energy = .5*m@(dot(u,u)-dot(before,before))
     balance = m@(u-before)+load.sum(axis=0)
     # Only vertical momentum is independent of the sector side reactions.

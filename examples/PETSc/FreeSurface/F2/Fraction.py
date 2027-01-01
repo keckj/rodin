@@ -169,7 +169,7 @@ def lcp(A,b):
 
 Water.obstacle = lcp
 
-def kick(h,m,u,wall,port,active):
+def kick(h,m,u,wall,port,active,body=None):
     # Reflecting sides carry only an unconstrained normal reaction.
     mirror = h.bound & ~wall & ~port
     cell = h.left[mirror]//4
@@ -194,6 +194,11 @@ def kick(h,m,u,wall,port,active):
     mat = sp.coo_matrix((block.ravel(),(np.repeat(ids,4,axis=1).ravel(),np.tile(ids,(1,4)).ravel())),
                        shape=(len(h.f),len(h.f))).tocsc()
     rhs = np.bincount(h.ids,weights=(dot(h.avg,pre[:,None,:])-(h.sweep+budget)/h.dt).ravel())
+    if body is not None:
+        # A translating body adds one velocity unknown to the projection.
+        skin,mass = body
+        z = sp.csc_matrix((h.face[:,2]*skin)[:,None])
+        mat += z@z.T/mass
     p = np.zeros(len(h.f))
     p[free],res,it = lcp(mat[:,free][free,:],rhs[free])
     load = (p[ids][:,:,None]*h.avg).sum(axis=1)
@@ -202,9 +207,15 @@ def kick(h,m,u,wall,port,active):
     work = -(p[ids]*h.sweep).sum()/h.dt
     change = .5*m@(dot(post,post)-dot(u,u))
     loss = .5*m@dot(post-u,post-u)+(p[ids]*budget).sum()/h.dt
+    if body is not None:
+        delta = (p[skin]@h.face[skin,2])/mass
+        work -= .5*mass*delta**2
+        loss += .5*mass*delta**2
     balance = (m[:,None]*(post-u)).sum(axis=0)+p[wall]@h.face[wall]-symmetry.sum(axis=0)
     defect = max(norm(balance),norm(symmetry[:,2]),abs(symmetry[:,2].sum()))
     rate = (h.dt*dot(h.avg,post[:,None,:])-h.sweep-budget).ravel()
+    if body is not None:
+        rate[h.left[skin]] -= h.dt*delta*h.face[skin,2]
     violation = np.maximum(0,np.bincount(h.ids,weights=rate)[~port]).max(initial=0)
     return post,p,dict(iterations=it,kkt=res,wall=work,projection=work-change,ledger=abs(work-change-loss),
                        momentum=defect,min_p=p.min(),max_p=p.max(),gcl=h.gcl,rate=rate,flux_excess=violation)
@@ -236,7 +247,17 @@ def support(h,m,wall,case):
         from scipy.spatial import cKDTree
         near = cKDTree(centre).query(centre[ix],k=24)[1]
         d = centre[near]-centre[ix,None,:]
-        direction = np.linalg.solve(d.transpose(0,2,1)@d,d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None])[:,:,0]
+        gram = d.transpose(0,2,1)@d
+        rhs = d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None]
+        try:
+            direction = np.linalg.solve(gram,rhs)[:,:,0]
+        except np.linalg.LinAlgError:
+            # The 24 nearest centres can be coplanar in a graded far field.
+            bad = np.linalg.matrix_rank(gram)<3
+            direction = np.empty((len(ix),3))
+            direction[~bad] = np.linalg.solve(gram[~bad],rhs[~bad])[:,:,0]
+            direction[bad] = (np.linalg.pinv(d[bad])@(c[near[bad]]-c[ix[bad],None])[:,:,None])[:,:,0]
+            print("rank deficient stencils",bad.sum(),flush=True)
         length = np.linalg.norm(direction,axis=1)
         direction[length<1.e-12] = [0,0,1]
         direction /= np.linalg.norm(direction,axis=1)[:,None]
@@ -333,6 +354,9 @@ def geometric(h,m,u,port,rec,method):
     # The original implicit correction supplies the remaining upper bound.
     new,v,s = h.transport(mid,vel,np.zeros_like(rate),port,True)
     h.flux += h.transferred
+    j = src[port]
+    h.out_P = flux[port]@u[j]+h.transferred[port]@v[j]
+    h.out_E = .5*(flux[port]@dot(u[j],u[j])+h.transferred[port]@dot(v[j],v[j]))
     loss = .5*(m@dot(u,u)-mid@dot(vel,vel)-flux[port]@dot(u[src[port]],u[src[port]]))
     d = vel[dst[inside]]-u[src[inside]]
     mix = .5*(remain@dot(vel-u,vel-u)+flux[inside]@dot(d,d))

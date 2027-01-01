@@ -26,3 +26,7 @@ Removing the void share in transport moved the column error from late to early i
 ## Moving window check after stationary tank results
 
 The fixed tank and reconstructed column show promising convergence with the plane integrated over each face prism. Now repeat the exact impact in a horizontally moving window. Periodic sides keep the geometry and physics unchanged. Tangential translation must leave the normal impulse, its timing and horizontal momentum unchanged in the limit. Test smaller full Courant numbers and both reconstruction and transfer if this fails. This checks the moving window needed for oblique motion before any launch.
+
+## Z4 controls after the free recoil pilot
+
+Score h≈1/16 at Δτ=1/96, radius and depth 6, against the 27 measured Z4 intervals. Check n=12 and 24 at the same step, 1/192 at n=16, tank 9 at n=16. Check gross losses under joint refinement. Keep the Z4 comparison for fraction water including the loss ledger. Also report the raw mechanical energy defect used for the lossless potential flow model. Neither force nor dissipation may be rescaled.
