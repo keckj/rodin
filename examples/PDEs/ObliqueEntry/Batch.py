@@ -32,6 +32,24 @@ def jobs():
         for tag,h,step,width in [("base",.03,.0005,3),("rough",.045,.0005,3),("fine",.0225,.0005,3),("time",.03,.00025,3),("wide",.03,.0005,4.5)]:
             for order in [1,3]:
                 yield f"E1-{tag}-{order}","Water",[root/"E1.dat",step,.03,h,.43,width,9.81*.0035/100,round(.005/step),order]
+    elif phase in ["W2","W4"]:
+        u=58.41 if phase=="W2" else 56.69
+        for tag,h,step,width,order in [
+            ("base",.06,.01,4,3),("rough",.08,.01,4,3),("fine",.05,.01,4,3),
+            ("time",.06,.005,4,3),("wide",.06,.01,5,3),("linear",.06,.01,4,1),
+            ("long",.10,.04,4,3),("longTime",.10,.02,4,3),("longFine",.08,.04,4,3),
+            ("longLinear",.10,.04,4,1),("longWide",.10,.04,5,3)]:
+            long=tag.startswith("long")
+            end=(30.2 if phase=="W2" else 46.0) if long else 2
+            yield tag,"Water",[root/(phase+".dat"),step,end,h,1.15 if long else .84,width,9.81*.0035/u**2,round((.4 if long else .1)/step),order]
+    elif phase in ["S2W2","S2W4"]:
+        case=phase[-2:]
+        u=58.41 if case=="W2" else 56.69
+        for tag,h,dt,width,end in [
+            ("base",.06,.01,4,2),("time",.06,.005,4,2),("fine",.05,.01,4,2),("wide",.06,.01,5,2),
+            ("rough",.08,.01,4,2),("match",.04,.005,4,1.6),
+            ("long",.10,.04,4,30.2 if case=="W2" else 46.0)]:
+            yield tag,"Replay",[root/(case+".dat"),u,h,width,end,dt,round((.4 if tag=="long" else .1)/dt)]
     else:
         raise ValueError(phase)
 
