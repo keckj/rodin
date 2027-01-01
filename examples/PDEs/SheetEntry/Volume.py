@@ -28,6 +28,9 @@ class Volume:
         self.uniform = np.array_equal(points, np.broadcast_to(points[0], points.shape))
         self.modal = self.uniform and not full
         reference = sections[0] if self.uniform else [np.mean(p, axis=0) for p in zip(*sections)]
+        if method == "front" and not self.uniform:
+            reference = sections[0]
+            method = "harmonic"
         if method == "rear" and not self.uniform:
             reference = sections[-1]
             method = "harmonic"

@@ -122,6 +122,9 @@ def summarize(folder):
         method=arg("map", "harmonic"),
         direct="--full" in args,
         gravity="--zero" not in args,
+        upwind=arg("upwind", 0.0),
+        grading=arg("grade", 0.0),
+        lip=arg("lip", "fixed"),
         linearGap="--linear" in args,
         movingIntervals=arg("moving", 0),
         margin=arg("margin", 4),
@@ -155,12 +158,13 @@ def summarize(folder):
         initialE=a["E"][0],
         initialW=a["U"][0] * a["B"][0] + a["V"][0] * a["L"][0],
     )
-    for k in ["dryEnd", "band", "thickness", "openNodes", "intrusion", "recontacts"]:
+    for k in ["dryEnd", "lipLift", "band", "thickness", "openNodes", "intrusion", "recontacts"]:
         if k in a:
             result["max" + k] = abs(a[k]).max()
     for label, check in [
         ("firstNegative", a["pmin"] < 0.0),
         ("firstBand", a.get("band", 0.0) >= 2),
+        ("freeLip", a.get("lipLift", 0) > 0),
         ("cutReached", a.get("dryEnd", 0) > 0),
         ("firstOpen", a.get("openNodes", 0.0) > 0),
         ("firstStop", ~a["budget"]),

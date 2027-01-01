@@ -64,9 +64,12 @@ class Sheet(Entry):
         self.step = 0
         self.pocket = Pocket(self.m, a.patch, a.margin, a.smooth) if a.patch else None
         self.collar = 0
+        self.retries = 0
+        self.lost = 0
         if a.moving:
             self.pocket = Moving(self.m, a.moving, a.smooth)
             self.pocket.upwind = a.upwind
+            self.pocket.open = a.lip
             x = self.pocket.theta
             self.pocket.theta = x + a.grade * x * (1 - x)
         if self.pocket:
@@ -95,6 +98,8 @@ class Sheet(Entry):
     def mesh(self, f, d):
         h, w = self.h, self.width
         angle, gap = project(f[:, 0], d, False)
+        if self.a.lip and np.min(gap - self.pocket.value[:, -1, 0]) <= 0:
+            raise ValueError(f"sheet closes at outlet {gap - self.pocket.value[:, -1, 0]}")
         size = np.linalg.norm(f[:, 0, :2] - f[:, 1, :2], axis=1)
         if np.min(gap) <= 0 or angle.min() <= 0 or angle.max() >= pi / 2:
             raise ValueError(f"wet cap {angle} gap {gap}")
@@ -151,8 +156,30 @@ class Sheet(Entry):
         if not self.oblique:
             sections *= self.m
             table *= self.m
-        vol = Volume(sections, self.a.map, self.a.full or self.pocket is not None)
+        try:
+            vol = Volume(sections, self.a.map, self.a.full or self.pocket is not None)
+        except ValueError as err:
+            if not self.a.retry or "folded" not in str(err):
+                raise
+            self.retries += 1
+            vol = self.rebuild(sections)
         return vol, np.array(table), angle, gap, theta
+
+    def rebuild(self, sections):
+        # Keep all interface vertices. First change connectivity and extension.
+        # As a last resort straighten the curved elements on the outer free face.
+        for chord in [False, True]:
+            if chord:
+                for sec in sections:
+                    top = sec[2]
+                    top[1::2] = (top[:-1:2] + top[2::2]) / 2
+            for method in ["rear", "1", "harmonic", "front", "2", "0"]:
+                try:
+                    return Volume(sections, method, True)
+                except ValueError as err:
+                    if "folded" not in str(err):
+                        raise
+        raise ValueError("all extension and chord choices fold")
 
     def evaluate(self, f, t):
         d, U, V, ax, az = self.motion(t)
@@ -314,6 +341,13 @@ class Sheet(Entry):
             speed = (1 + y) / (1 + gap[j]) * dot(tipT[j], rel)
             dm = c.area * (q[j] - speed - aq[j] / np.sin(angle[j]) * (tipUa[j] - wa[j]))
             transverse = y / gap[j] * dot(tipN[j], vel[j, 0, :2] - W[j])
+            if self.a.lip and self.pocket.active[j, -1]:
+                low = self.pocket.value[j, -1, 0]
+                ratio = (y - low) / (gap[j] - low)
+                transverse = (
+                    ratio * dot(tipN[j], vel[j, 0, :2] - W[j])
+                    + (1 - ratio) * self.pocket.normalSpeed[j]
+                )
             cutVel = W[j] + q[j] * tipT[j] + transverse[..., None] * tipN[j]
             ux = cutVel[..., 0] * self.cos[j] - tipUa[j] * self.sin[j]
             ke = (dot(cutVel, cutVel) + tipUa[j] ** 2) / 2
@@ -383,6 +417,8 @@ class Sheet(Entry):
             tension=tension,
             pitch=length.min(),
             minGap=gap.min(),
+            lipGap=gap[-1] - self.pocket.value[-1, -1, 0] if self.a.lip else gap[-1],
+            lipLift=self.pocket.value[-1, -1, 0] if self.a.lip else 0.0,
             maxGap=gap.max(),
             angleFront=angle[0],
             angleRear=angle[-1],
@@ -399,6 +435,12 @@ class Sheet(Entry):
             pAzimuth=self.alpha[sector],
             pTheta=theta[sector, 2 * panel + 1],
             qmin=q.min(),
+            qRear=q[-1],
+            qFront=q[0],
+            outerRear=gap[-1],
+            intoTurn=-dot(tipT[-1], CubicSpline(arc(f[-1]), f[-1])(0.0, 1)[:2]),
+            chordInto=-dot(tipT[-1], f[-1, 1, :2] - f[-1, 0, :2]) / length[-1],
+            retries=self.retries,
             qmax=q.max(),
             dt=dt,
             residual=vol.residual,
@@ -445,6 +487,11 @@ class Sheet(Entry):
                 pts = (ends[1:] + ends[:-1]) / 2
                 th, depth = project(shape(pts), d, False)
                 area = np.sin(th) * depth * (1 + depth + depth**2 / 3)
+                if self.a.lip:
+                    low = self.pocket.value[j, -1, 0]
+                    area -= np.sin(th) * low * (1 + low + low**2 / 3)
+                    if np.any(area <= 0):
+                        raise ValueError("sheet faces meet at trim")
                 mass = -np.diff(project(shape(ends), d, False)[0]) * 2 * pi * area
                 v = CubicSpline(s, mid["vel"][j])(pts)
                 ux = (
@@ -482,6 +529,7 @@ class Sheet(Entry):
 
     def run(self):
         writer = None
+        previous = None
         stageRes = 0.0
         stagePatch = 0.0
         if self.a.resume:
@@ -524,6 +572,17 @@ class Sheet(Entry):
             if self.pocket and self.pocket.expose(first):
                 first = self.evaluate(self.f, self.t)
             a = first["diag"]
+            if self.a.retry:
+                fluxRear = 0.0
+                if previous is not None:
+                    lastTime, lastAngle, lastSpeed, lastRadius = previous
+                    velocity = (a["angleRear"] - lastAngle) / (self.t - lastTime)
+                    fluxRear = 0.5 * (a["qRear"] + lastSpeed) - velocity * (
+                        1 + 0.25 * (a["lipLift"] + a["outerRear"] + lastRadius)
+                    )
+                previous = self.t, a["angleRear"], a["qRear"], a["lipLift"] + a["outerRear"]
+                a["outward"] = fluxRear
+                self.lost = self.lost + 1 if fluxRear < 0 else 0
             state = np.array([a[k] for k in ["volume", "Px", "Pz", "E"]])
             if self.step == 0:
                 initial = state
@@ -571,6 +630,10 @@ class Sheet(Entry):
                 sys.stdout.flush()
             if np.any(np.abs(defect) > [0.005, 0.02, 0.02, 0.02]):
                 raise ArithmeticError("absolute balance")
+            if self.a.retry and self.lost >= 5:
+                raise ArithmeticError("persistent rear inflow through the cut")
+            if self.a.retry and a["intoTurn"] < 0 and a["chordInto"] < 0:
+                raise ArithmeticError("rear outlet has no overturned branch")
             if self.a.release and (a["band"] >= 2 or a["qmin"] <= 0):
                 raise ArithmeticError("attached topology lost")
             if self.t >= self.a.end - 1e-12 or self.step >= self.a.limit:
@@ -612,11 +675,13 @@ class Sheet(Entry):
             self.step += 1
 
 
-if __name__ == "__main__":
+def options():
     parser = argparse.ArgumentParser()
     parser.add_argument("case", choices=["Z2", "Z4", "E1"])
     parser.add_argument("--save", action="store_true")
     parser.add_argument("--resume")
+    parser.add_argument("--retry", action="store_true")
+    parser.add_argument("--lip", choices=["reaction", "extend"])
     parser.add_argument("--grade", type=float, default=0.0)
     parser.add_argument("--upwind", type=float, default=0.0)
     parser.add_argument("--moving", type=int, default=0)
@@ -643,4 +708,8 @@ if __name__ == "__main__":
         speed=3.0,
     ).items():
         parser.add_argument("--" + k, type=float, default=v)
-    Sheet(parser.parse_args()).run()
+    return parser
+
+
+if __name__ == "__main__":
+    Sheet(options().parse_args()).run()

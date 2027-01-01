@@ -24,6 +24,11 @@ class Moving(Pocket):
         frame["pressure"] = np.column_stack((pressure, np.zeros(len(pressure))))
         opened = super().expose(frame)
         frame["pressure"] = pressure
+        if self.open:
+            edge = self.active[:, -2] & ~self.active[:, -1]
+            self.value[edge, -1, 1] = frame["trace"][edge, -1]
+            self.active[edge, -1] = True
+            return opened or edge.any()
         if self.active[:, -1].any():
             raise ValueError("outlet edge released")
         return opened
@@ -40,9 +45,10 @@ class Moving(Pocket):
         angle = theta[j, i]
         r = 1 + g[j, i]
         st, ct = np.sin(angle), np.cos(angle)
-        d = theta[j, i + 1] - theta[j, i - 1]
-        gt = (g[j, i + 1] - g[j, i - 1]) / d
-        ft = (self.phi[j, i + 1] - self.phi[j, i - 1]) / d
+        k = np.minimum(i + 1, theta.shape[1] - 1)
+        d = theta[j, k] - theta[j, i - 1]
+        gt = (g[j, k] - g[j, i - 1]) / d
+        ft = (self.phi[j, k] - self.phi[j, i - 1]) / d
         self.transport = self.theta[i, None] * np.column_stack((gt, ft))
         chart = solver.derivative(theta)[j, i]
         ga = (solver.derivative(g)[j, i] - gt * chart) / (r * st)
@@ -52,9 +58,13 @@ class Moving(Pocket):
         area = np.array([p[0].load(1.0, vol.n)[wall.ids] for p in vol.parts])
 
         def average(arr):
-            return arr[j, i] + 0.5 * (arr[j, i - 1] + arr[j, i + 1])
+            return arr[j, i] + 0.5 * (arr[j, i - 1] + arr[j, k])
 
         Q = average(flux[:, wall.ids]) / average(area) * np.sqrt(1 + gt**2)
+        edge = k == i
+        if self.open == "extend" and edge.any():
+            # Extrapolate the last interior average onto the free lip.
+            Q[edge] = Q[np.flatnonzero(edge) - 1]
         speed = -Q + ga * wa[j]
         wt = W[j, 0] * ct + W[j, 1] * st
         wn = W[j, 0] * st - W[j, 1] * ct
@@ -66,12 +76,18 @@ class Moving(Pocket):
 
         def diffusion(data):
             return (
-                (data[j, i + 1] - data[j, i]) / (theta[j, i + 1] - theta[j, i])
-                - (data[j, i] - data[j, i - 1]) / (theta[j, i] - theta[j, i - 1])
-            ) / 2
+                (k > i)
+                * (
+                    (data[j, k] - data[j, i]) / np.maximum(theta[j, k] - theta[j, i], 1e-14)
+                    - (data[j, i] - data[j, i - 1]) / (theta[j, i] - theta[j, i - 1])
+                )
+                / 2
+            )
 
         self.diffusion = np.column_stack((diffusion(g), diffusion(self.phi)))
         self.rate = np.column_stack((speed, gas + un * (wn + speed) + ut * wt + ua * wa[j]))
+        self.normalSpeed = np.zeros(len(theta))
+        self.normalSpeed[j[edge]] = un[edge] - wn[edge]
         return j, wall.ids[i], gas
 
     def advance(self, old, dt, full, change):

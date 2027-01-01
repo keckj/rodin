@@ -120,7 +120,10 @@ class Pocket:
         self.value[j[overlap], i[overlap], 0] = 0.0
         if full:
             if self.smooth:
-                overlap &= ~(self.active[j, i - 1] & self.active[j, i + 1])
+                overlap &= ~(
+                    self.active[j, i - 1]
+                    & self.active[j, np.minimum(i + 1, self.active.shape[1] - 1)]
+                )
             self.active[j[overlap], i[overlap]] = False
             self.collisions += overlap.sum()
         if self.linear:
