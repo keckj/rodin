@@ -1,7 +1,6 @@
 # Distributed under the Boost Software License, Version 1.0.
 """Run independent checks on available physical cores, with local first touch."""
 from collections import Counter
-import csv
 import fcntl
 import os
 from pathlib import Path
@@ -38,9 +37,11 @@ for args,(node,cpu,lock) in zip(cases,free):
     path.mkdir()
     for name in ["Water.py","Checks.py"]:
         shutil.copyfile(Path(__file__).parent/name,path/name)
+    (path/"slot").write_text(f"{node} {cpu}\n")
     with (path/"log").open("w") as f:
         proc = subprocess.Popen(bind(node,cpu)+["python3","-u","Checks.py",*args],
-                                cwd=path,stdout=f,stderr=subprocess.STDOUT)
+                                cwd=path,stdout=f,stderr=subprocess.STDOUT,
+                                preexec_fn=lambda: os.sched_setaffinity(0,{cpu}))
     (path/"pid").write_text(f"{proc.pid}\n")
     live[proc] = path,node,cpu,lock,time.monotonic()
     print(path.name,proc.pid,node,cpu,flush=True)
@@ -58,6 +59,8 @@ while live:
             bad += int(p.returncode!=0)
             continue
         try:
+            if not (path/"ready").exists():
+                continue
             prefix = Path("/proc")/str(p.pid)
             pages = Counter()
             for line in (prefix/"numa_maps").read_text().splitlines():
@@ -66,7 +69,7 @@ while live:
                         if part.startswith("N") and "=" in part:
                             pages[int(part[1:].split("=")[0])] += int(part.split("=")[1])
             stat = (prefix/"stat").read_text().split()
-            cpu_load = (int(stat[13])+int(stat[14]))/os.sysconf("SC_CLK_TCK")/elapsed
+            cpu_load = sum(map(int,stat[13:17]))/os.sysconf("SC_CLK_TCK")/elapsed
             with (path/"placement").open("a") as f:
                 print(elapsed,node,cpu,stat[38],pages[node],sum(pages.values())-pages[node],
                       cpu_load,(path/"log").stat().st_size/elapsed,file=f)

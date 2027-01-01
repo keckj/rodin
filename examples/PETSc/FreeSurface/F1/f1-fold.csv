@@ -1,4 +1,4 @@
-run,law,mesh,h_R,step_us,outer_R,skin_faces,step,previous_ms,endpoint_ms,sample_ms,from_tangency_ms,hits,spread_R,centre_z_mm,bottom_z_mm,compression_pct,min_J,pressure_iterations
+run,law,mesh,h_R,step_us,outer_R,skin_faces,step,previous_ms,endpoint_ms,sample_ms,from_tangency_ms,hits,spread_R,centre_z_mm,bottom_z_mm,compression_pct,min_J,coupling_iterations
 rest/V2-bound-0.1-50-4,bound,4,0.1,50,4,192,113,5.6,5.65,5.8,5.472543,2,0.114645206721715,-0.248413,-28.890211,8.526714,0.791276745958606,7
 rest/V2-off-0.1-50-4,off,4,0.1,50,4,192,114,5.65,5.7,6.05,5.522543,2,0.116037023714987,0.208528,-26.964334,11.828487,0.796521040784703,6
 rest/V2-on-0.1-50-4,on,4,0.1,50,4,192,109,5.4,5.45,5.55,5.272543,2,0.118864649854317,-0.844188,-29.319448,8.445406,0.78114797188197,7

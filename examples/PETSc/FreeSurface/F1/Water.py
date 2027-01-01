@@ -128,7 +128,7 @@ class Mesh:
         return sp.coo_matrix((basis.ravel(),(np.broadcast_to(rows,basis.shape).ravel(),
                   np.broadcast_to(ids[:,:,None],basis.shape).ravel())),shape=(rows.size,width)).tocsr()
 
-    def impulse(self,mode,m,u,open_face,wall=None,slack=False):
+    def impulse(self,mode,m,u,open_face,wall=None,slack=False,rim=None):
         """Project the cell velocities. Wall speeds are prescribed nodal values."""
         if wall is None:
             wall = self.w
@@ -163,6 +163,19 @@ class Mesh:
             src = np.broadcast_to(np.flatnonzero(solid)[:,None,None],dst.shape)
             val = np.broadcast_to(self.face[solid,None,:]/3,dst.shape)
         trace = sp.coo_matrix((val.ravel(),(dst.ravel(),src.ravel())),shape=(3*len(self.x),width)).tocsr()
+        if rim is not None:
+            # Diagnostic endpoint reactions. Use the same normal for the
+            # two bodies and the transpose for the velocity constraint.
+            cell,vertex,normal = rim
+            def lift(index,size):
+                row = 3*index[:,None]+np.arange(3)
+                col = np.arange(len(index)).repeat(3)
+                return sp.coo_matrix((-normal.ravel(),(row.ravel(),col)),shape=(3*size,len(index)))
+            g = sp.hstack([g,lift(cell,len(m))]).tocsr()
+            trace = sp.hstack([trace,lift(vertex,len(wall))]).tocsr()
+            a = (g.T@mass@g).tocsc()
+            free = np.r_[free,np.ones(len(cell),bool)]
+            width = len(free)
         budget = np.zeros((len(m),4))
         if slack:
             assert mode=="face"
@@ -217,6 +230,7 @@ class Mesh:
         c = y[:,0]
         v = np.divide(y[:,1:],c[:,None],out=np.zeros_like(u),where=c[:,None]>0)
         new = c*self.new
+        self.transferred = q*c[i]
         loss = .5*(m@dot(u,u)-(new+np.bincount(i[port],weights=flux[port]*c[i[port]],
                                                minlength=len(m)))@dot(v,v))
         # Independent dissipation from the diagonal time term and incoming fluxes.

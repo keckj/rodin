@@ -43,7 +43,7 @@ for path in sorted(base.glob("runs/*/V2-*/trace.csv")):
         from_tangency_ms=round(ms(r)-touch,6),hits=int(r["endpointHits"]),
         spread_R=r["endpointSpread"],centre_z_mm=round(26.2*r["z"],6),
         bottom_z_mm=round(26.2*(r["z"]+r["low"]),6),compression_pct=round(100*r["compression"],6),
-        min_J=r["minJ"],pressure_iterations=int(r["fsi"])))
+        min_J=r["minJ"],coupling_iterations=int(r["fsi"])))
 assert len(records) == len(published) == 32
 records.sort(key=lambda r:(r["mesh"], r["outer_R"], -r["h_R"], -r["step_us"], r["law"]))
 with open("report/f1-fold.csv","w") as out:
@@ -57,9 +57,9 @@ for r in records:
 svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="870" height="560" viewBox="0 0 870 560">',
        '<style>text{font:14px Manrope,sans-serif;fill:#25344a}.bold{font-weight:bold}'
        '@media(prefers-color-scheme:dark){text{fill:#edf3fb}}</style>',
-       '<text x="12" y="24" style="font-size:20px;font-weight:bold">V2   /   First fold in the S3 ball</text>',
-       '<text x="12" y="51">Filled dot   Accepted skin      Open dot   Water sample</text>',
-       '<text x="12" y="84" class="bold">Ball    Pitch     Step    Shell</text>']
+       '<text x="12" y="24" style="font-size:20px;font-weight:bold">V2 · First fold in the S3 ball</text>',
+       '<text x="12" y="51">Filled dots show the accepted skin. Open dots show water samples.</text>',
+       '<g class="bold"><text x="12" y="84">Ball</text><text x="58" y="84">Pitch</text><text x="125" y="84">Step</text><text x="179" y="84">Shell</text></g>']
 def x(t):
     return 222 + 207*(t-3.25)
 for k in range(6):
@@ -76,13 +76,13 @@ for g in range(8):
     for n,(law,color) in enumerate(zip(["off","vent","bound","on"],["#5662d7","#13977e","#e48b18","#cf3930"])):
         q, = [v for v in rows if v["law"] == law]
         a,b,c = x(q["endpoint_ms"]),x(q["sample_ms"]),y+10*n-15
-        svg.append(f'<g stroke="{color}" stroke-width="2"><path d="M{a} {c}H{b}"/>'
+        svg.append(f'<g stroke="{color}" stroke-width="2"><path d="M{a} {c}H{b-3}"/>'
                    f'<circle cx="{a}" cy="{c}" r="2.6" fill="{color}"/>'
                    f'<circle cx="{b}" cy="{c}" r="2.6" fill="none"/></g>')
         if g == 0:
             svg.append(f'<text x="{535+79*n}" y="51" style="fill:{color};font-weight:bold">{law}</text>')
 svg += ['<text x="12" y="524">Pitch and shell in radii    ·    Step in μs    ·    Time in ms from initialization</text>',
-        '<text x="12" y="548">Each group runs from off to vent, bound and on. Only the first dot uses the accepted skin alone.</text></svg>']
+        '<text x="12" y="548">Within each group, read off, vent, bound and on from top to bottom.</text></svg>']
 Path("report/f1-fold.svg").write_text("\n".join(svg)+"\n")
 for name in ["f1-fold.csv","f1-fold.svg"]:
     shutil.copyfile(Path("report")/name,Path(os.environ["STORE"])/"report"/name)

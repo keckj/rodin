@@ -23,6 +23,10 @@ if [[ $1 == init ]]; then
   for f in stack/*-install/lib/pkgconfig/*.pc; do sed -i "s|^prefix=.*/stack/|prefix=$S/|g" "$f"; done
 fi
 case "$1" in
+  campaign)
+    rsync -a "$STORE/src/$P/F1/" "src/$P/F1/"
+    export FOLD_LIBS="$LD_LIBRARY_PATH"
+    exec env -u LD_LIBRARY_PATH bash "src/$P/F1/Campaign.sh" ;;
   batch)
     rsync -a "$STORE/src/$P/F1/" "src/$P/F1/"
     shift
