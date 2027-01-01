@@ -10,7 +10,7 @@ mkdir -p "$Q1"/{src,build,runs} "$STORE"/{logs,runs,report}
 S=$Q1/stack
 export PETSC_DIR=$S/petsc-install
 export LD_LIBRARY_PATH=$S/hdf5-install/lib:$S/boost-install/lib:$S/kokkos-install/lib:$PETSC_DIR/lib
-if [[ $1 == init ]]; then
+if [[ $1 == init || $1 == stage ]]; then
   cp src/$P/D1/placement.py "$Q1/"
   cp ../s1/ball{4,8}h.mesh ../s3/ball6h.mesh "$Q1/"
   cp ../s3/stack.tar.gz "$Q1/"
@@ -57,6 +57,11 @@ PY
     cp SoftEntry ldd.txt ball{4,6,8}h.mesh "$STORE/"
     cp instrument.log "$STORE/logs/"
     tail -5 instrument.log ;;
+  stage)
+    cp "$STORE/SoftEntry" .
+    ldd SoftEntry > ldd.txt
+    cp ldd.txt "$STORE/logs/ldd-$OAR_JOB_ID"
+    head -15 ldd.txt ;;
   batch)
     shift
     cp "$STORE/src/$P/S5/Batch.py" "Batch-$1.py"
