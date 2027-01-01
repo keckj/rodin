@@ -193,6 +193,16 @@ def head(prefix, values):
     return {prefix + k: v for k, v in values.items()}
 
 
+def ledger(a, t):
+    """Show S2 physical energy change separately from the discrete accounting error."""
+    values = {
+        k: at(t, a, a[k])
+        for k in ("dm", "dx", "dz", "dE", "work", "projection", "mixing", "energy")
+    }
+    values["netE"] = values["dE"] - values["projection"] - values["mixing"]
+    return head("S2", values)
+
+
 def compare(case, tag, sharp, replay, tow=False):
     a = read(sharp / "history.csv")
     c = read(replay / "contact.csv")
@@ -249,6 +259,7 @@ def compare(case, tag, sharp, replay, tow=False):
                 diagnosticDeltaSpeed=np.linalg.norm(v + dv) - np.linalg.norm(v),
                 momentumScale_m_s=factor * 0.001 * np.hypot(r["dx"], r["dz"]) / mass,
             )
+        row.update(ledger(f, t))
         names = [
             "area",
             "rim",
@@ -368,6 +379,7 @@ def complete():
                     pressureArea=at(t, a, a["loaded"]),
                     film=at(t, a, a["film"]),
                 )
+                row.update(ledger(a, t))
                 if t == end:
                     row.update(planeVx=v[0], planeVz=v[1], planeSpeed=np.linalg.norm(v))
                 yield row
