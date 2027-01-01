@@ -31,7 +31,7 @@ def ray_hits(x,ref,f,face):
     r = dist[ok]/np.linalg.norm(ref_point,axis=1)
     return sorted(zip(r,loc[ok],dist[ok]))
 
-def audit(p,history,limit=None):
+def audit(p,history,limit=None,probes=None):
     a = history
     mesh = np.load(p/"mesh.npz")
     ref,f,tet,parent,cell,sub = [mesh[k] for k in ("reference","faces","tet","parent","wall_cell","subfaces")]
@@ -64,8 +64,19 @@ def audit(p,history,limit=None):
             proposed[parts] = (levels[np.searchsorted(ix,cell[parts])][mask].reshape(-1,3)>0).any(axis=1)
             assert np.array_equal(part,proposed)
             assert np.array_equal(wet,np.bincount(parent[part],minlength=len(f))>0)
-            reverse = np.linalg.det(x[f])*initial<0
+            cone = np.linalg.det(x[f])/initial
+            reverse = cone<0
             assert np.array_equal(reverse,snap["reversed"])
+            if probes is not None:
+                # Material labels selected from the first two h=1/16 comparisons.
+                for idx in ([72,421] if len(f)==432 else [185]):
+                    select = parent==idx
+                    location = x[f[idx]].mean(axis=0)
+                    probes.append(dict(run=str(p),step=i,ms=0. if not i else a["ms"][i-1],
+                                face=idx,cone_ratio=cone[idx],x_R=location[0],y_R=location[1],
+                                z_R=location[2],height_mm=26.2*(centre[2]+location[2]),
+                                wet=wet[idx],touching=part[select].sum(),peak_fill=c[cell[select]].max(),
+                                peak_pressure=pressure[select].max(),film=film[select].sum()))
             vol = volume(y,tet)
             assert min(vol)>0
             if i==0:
@@ -107,14 +118,15 @@ def audit(p,history,limit=None):
     return row,hits
 
 if __name__=="__main__":
-    stats,rays = [],[]
+    stats,rays,probes = [],[],[]
     for r in csv.DictReader(open("report/f2-V2.csv")):
         if not r.get("steps"):continue
         p = Path(r["run"])
         a = read(p/("history.csv" if (p/"history.csv").exists() else "partial.csv"))
-        info,details = audit(p,a)
+        info,details = audit(p,a,probes=probes)
         print(info,flush=True)
         stats.append(info)
         rays.extend(details)
     write("sheet",stats)
+    write("probes",probes)
     if rays:write("rays",rays)

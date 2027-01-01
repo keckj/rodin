@@ -435,7 +435,7 @@ def process():
         if fits:write("V2-fit",fits)
     if final:
         from Figure import figure
-        figure(out,curves,intervals,traces)
+        figure(out,curves,intervals,traces,v2)
         for p in out.glob("f2-*"):
             dest = Path(os.environ["STORE"])/p
             if p.resolve()!=dest.resolve():
