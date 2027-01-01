@@ -28,3 +28,7 @@ Final distribution on kraken-c12. All 239 workers had the expected single CPU at
 |3|58|213|1840321|15724|.712|.609|
 
 Decision at d9c27bf41. The second sharp step predicts immediate recontact. No validation or shot run. The report retains the failed controls and the 48 free triangle records for the crossing.
+
+03:01. Sealed /hoyt/keckj/splash-fold/f1 from fc3ef369f. Compared all run folders and F1 sources with scratch, both C++ files with the formatted copies and all generated reports with the branch. All 10,333 files passed SHA-256 verification. The [manifest digest](f1-archive.sha256) and this log entry follow the archive snapshot.
+
+All 95 other CPU locks were free. No scratch executable was active. Seal.sh returned zero. Released only the dedicated allocation 2137607 with oardel. OAR recorded its stop at 04:01:39 cluster time (03:01:39 UTC) with state Error after cancellation of the reservation sleep. The job is absent from the active list.
