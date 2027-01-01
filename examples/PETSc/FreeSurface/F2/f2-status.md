@@ -59,3 +59,7 @@ The two-radius band reaches 28.550 ms on the coarse A case before an exterior la
 05:17. The moving window at speed 3 with gravity and 1/8 step shows late impulse at every pitch even though the balances close. The 1/16 sequence converges. Test horizontal displacement like A (speed ratio about 3.58) at several steps, and split transport alone at fixed pressure step. The first loads in A are earlier on the larger step. Record these effects without shifting any launch time.
 
 05:20. The 68 extra window controls completed. At speed ratio 3.58 and n=64 the 1/6 run still has zero impulse at .5. The 1/8 run has median .430665, the 1/12 run .287111 and 1/16 gives .251461. Four water transfers at 1/6 give .253896. Add the seven A cases where the subcycle rule changes transport. Preserve all earlier runs.
+
+The subcycle launch omitted the contact argument in the driver signature. All seven stopped at input before any solve. Restored that argument. Use batch split for the actual cases.
+
+05:38. On the coarsest grid both rotating cases reached 30 ms. Departure at 17.150 and 17.125 ms for 50 and 25 μs. The signed upward differences from S3 are −.01364 and +.00337. This grid is outside the required stability set. The first independent checks on the closed records reproduce Z4 from recoil, both E1 forces and the departures from positive support. Compare the exact moving column at k=6 and 8 with three transfers. This is the count in both finer 50 μs A cases. The earlier series has one, two or four.

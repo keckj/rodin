@@ -2,6 +2,7 @@
 # Distributed under the Boost Software License, Version 1.0.
 set -eo pipefail
 [[ -n $OAR_JOB_ID && $(hostname -s) == kraken-[cf][0-9]* && $PWD == /hoyt/keckj/splash-fold/f2 ]] || exit 1
+[[ ! -e MANIFEST.sha256 || $1 == campaign ]] || exit 3
 export Q1=/tmp/$USER-splash-fold-f2-$OAR_JOB_ID STORE=$PWD
 P=examples/PETSc/FreeSurface
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -22,6 +23,7 @@ if [[ $1 == init ]]; then
 fi
 case "$1" in
   campaign)
+    export F2_INPUT=$2
     rsync -a "$STORE/src/$P/F2/" "src/$P/F2/"
     export FOLD_LIBS="$LD_LIBRARY_PATH"
     exec env -u LD_LIBRARY_PATH bash "src/$P/F2/Campaign.sh" ;;

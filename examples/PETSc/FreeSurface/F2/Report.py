@@ -4,7 +4,6 @@ import csv
 import os
 import shutil
 import sys
-import re
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
@@ -56,14 +55,14 @@ def contact(row,a,gap,g=0.):
     J = np.r_[0.,a["cumulative"]]
     j = np.where(J>1.e-10)[0]
     row.update(first=t[j[0]] if len(j) else "",early=J[t<=gap+1.e-12][-1],
-               median=np.interp(J[-1]/2,J,t),early_duration=max(0.,gap-t[j[0]-1]) if len(j) else 0.)
+               median=np.interp(J[-1]/2,J,t) if len(j) else "",early_duration=max(0.,gap-t[j[0]-1]) if len(j) else 0.)
     if gap==.25:
         exact = np.where(t<gap-1.e-12,0.,1.+g*(t-.125))
-        row.update(terminal_error=abs(J[-1]-exact[-1]),median_error=abs(row["median"]-gap),
+        row.update(terminal_error=abs(J[-1]-exact[-1]),median_error=abs(row["median"]-gap) if len(j) else "",
                    area_error=np.diff(t)@abs(J[:-1]-exact[:-1]))
 
 def order(a,b,x,y):
-    if min(x,y)>1.e-14:
+    if x!="" and y!="" and min(x,y)>1.e-14:
         return np.log(x/y)/np.log(b/a)
     return ""
 
@@ -83,13 +82,14 @@ def trends(series):
                 times = np.unique(np.r_[t,pt])
                 delta = np.interp(times,t,J)-np.interp(times,pt,pJ)
                 r.update(pair_area=np.trapezoid(abs(delta),times),pair_final=abs(J[-1]-pJ[-1]),
-                         pair_median=abs(r["median"]-prev["median"]))
+                         pair_median=abs(r["median"]-prev["median"]) if "" not in (r["median"],prev["median"]) else "")
                 for key in ["early","early_duration","area_error","terminal_error","median_error","pair_area","pair_final","pair_median"]:
                     if key in r and key in prev:
                         r[key+"_order"] = order(n0,n,prev[key],r[key])
             if n in series.get((name,2*k),{}):
                 finer,b = series[name,2*k][n]
-                r.update(half_dt_final=finer["terminal"]-r["terminal"],half_dt_median=finer["median"]-r["median"],
+                r.update(half_dt_final=finer["terminal"]-r["terminal"],
+                         half_dt_median=finer["median"]-r["median"] if "" not in (finer["median"],r["median"]) else "",
                          half_dt_early=finer["early"]-r["early"])
             prev,pt,pJ = r,t,J
             result.append(r)
@@ -214,7 +214,15 @@ def shot(p,a,n,k,extra,reason):
             stop = i
             break
     K = a["bodyMass"][0]/2
-    row.update(ms=a["ms"][-1],steps=count,first=a["ms"][j[0]] if len(j) else "",
+    assert abs(2*K-b["bodyMass"][0])<1.e-10
+    total = np.cumsum(a["support"])
+    def share(value,work):
+        return value/work if work else np.nan
+    row.update(ms=a["ms"][-1],steps=count,transfers=int(a["sub"][0]) if "sub" in a else 1,
+               first=a["ms"][j[0]] if len(j) else "",
+               start_ms=a["ms"][j[0]]-k*.001 if len(j) else "",
+               t99_ms=a["ms"][np.searchsorted(total,.99*total[-1])] if len(j) else "",
+               depth_R=max(0.,-min(a["clearance"])),work=a["work"][-1],ref_work=b["work"][count-1],
                last=a["ms"][j[-1]] if len(j) else "",exit_ms=a["ms"][stop] if stop is not None else "",
                min_ratio=min(a["min_volume_ratio"]),minJ=min(a["minJ"]),max_flipped=max(a["flipped"]),
                compression=max(a["compression"]),peak_load=max(a["support"]),last_load=a["support"][-1],
@@ -224,8 +232,11 @@ def shot(p,a,n,k,extra,reason):
                K0=K,P=projection[-1],M=mixing[-1],P_J=projection[-1]*1000*.0262**3*16.35**2,
                M_J=mixing[-1]*1000*.0262**3*16.35**2,P_frac=projection[-1]/K,M_frac=mixing[-1]/K,
                dP_frac=(projection[-1]-b["projection"][count-1])/K,dM_frac=(mixing[-1]-b["mixing"][count-1])/K,
-               dP_work=projection[-1]/a["work"][-1]-b["projection"][count-1]/b["work"][count-1],
-               dM_work=mixing[-1]/a["work"][-1]-b["mixing"][count-1]/b["work"][count-1])
+               dP_work=share(projection[-1],a["work"][-1])-share(b["projection"][count-1],b["work"][count-1]),
+               dM_work=share(mixing[-1],a["work"][-1])-share(b["mixing"][count-1],b["work"][count-1]),
+               peak_correction=high(a,"correction"),max_limited=max(a["limited"]),
+               final_clearance=a["clearance"][-1],final_support=a["support"][-1],
+               min_tail=min(a["support"][-gap:]),max_tail=max(a["support"][-gap:]))
     worst = max(high(a,x) for x in ("mass_error","energy_balance","P","over","kkt","under","local"))
     worst = max(worst,2*max(high(a,x) for x in ("momentum","transport_P","mix_error","film_momentum",
                                              "film_ledger","ledger","volume","gcl")))
@@ -235,7 +246,8 @@ def shot(p,a,n,k,extra,reason):
     valid = (worst<1.e-7 and losses>=-1.e-9 and max(row[k] for k in ("material","mismatch","combined"))<=1.e-6
              and row["film_residual"]<=1.e-10 and row["net_min"]>=0 and row["minJ"]>0)
     row["ledger_pass"] = int(valid)
-    row["eligible"] = int(valid and not reason and stop is not None)
+    row["eligible"] = int(valid and not reason and stop is not None and
+                          p.parent.name in ("rotate","split") and count*k==30000)
     if row["eligible"]:
         row.update(et=a["et"][stop],en=a["en"][stop],d_et=a["et"][stop]-float(ref["et"]),
                    d_en=a["en"][stop]-float(ref["en"]),d_exit=a["ms"][stop]-float(ref["exit_ms"]),
@@ -253,6 +265,35 @@ def shot(p,a,n,k,extra,reason):
                    minJ=a["minJ"][i],projection=projection[i],projection3=b["projection"][i],
                    mixing=mixing[i],mixing3=b["mixing"][i]) for i in range(count)]
     return row,series
+
+def compare(shots):
+    pair = []
+    for batch in ["rotate","split"]:
+        items = {(r["mesh"],r["dt_us"],r["h"],int(r["outer"])):r for r in shots
+                 if r["run"].startswith(f"runs/{batch}/")}
+        base = (4,50,.0625,4)
+        grid = [base,(4,25,.0625,4),(4,50,.05,4),(4,25,.05,4)]
+        if not all(j in items for j in grid+[(4,25,.0625,8),(6,25,.0625,4)]):
+            continue
+        for field in ("et","en"):
+            comparisons = [("pitch50",grid[0],grid[2]),("pitch25",grid[1],grid[3]),
+                           ("step0625",grid[0],grid[1]),("step05",grid[2],grid[3]),
+                           ("joint",grid[0],grid[3]),("wide",grid[1],(4,25,.0625,8)),
+                           ("mesh",grid[1],(6,25,.0625,4))]
+            for name,a,b in comparisons:
+                delta = items[b][field]-items[a][field] if field in items[a] and field in items[b] else None
+                pair.append(dict(batch=batch,field=field,comparison=name,change=delta,
+                                 S3_change=float(items[b]["S3_"+field])-float(items[a]["S3_"+field]),
+                                 within=None if delta is None else int(abs(delta)<=.020)))
+            whole = [items[j][field] for j in grid if field in items[j]]
+            span = np.ptp(whole) if len(whole)==4 else None
+            pair.append(dict(batch=batch,field=field,comparison="range",change=span,
+                             S3_change=np.ptp([float(items[j]["S3_"+field]) for j in grid]),
+                             within=None if span is None else int(span<=.020)))
+    if pair:
+        write("A-changes",pair)
+    if final:
+        assert len(pair)==32
 
 def status(p):
     if (p/"recovered").exists():
@@ -290,6 +331,10 @@ def process():
             score,series = shot(p,a,n,k,extra,msg)
             shots.append(score)
             traces.extend(series)
+            for name in ("ms","transfers","exit_ms","eligible","ledger_pass","et","en","d_et","d_en","d_exit",
+                         "P_frac","M_frac","dP_frac","dM_frac","water_max","material","min_ratio","last_load"):
+                if name in score:
+                    row[name] = score[name]
         if not a:
             continue
         row.update(steps=len(a["time"]),end=a["time"][-1],terminal=a["cumulative"][-1],
@@ -309,10 +354,13 @@ def process():
             mean,bins = drop(p,a,n,k,int(extra[0]))
             means.append(mean)
             drops[str(p)] = bins
+            row.update({name:mean[name] for name in ("computed","through1","relative","relative1","budget_max","failed")})
         if case=="early":
             early_force.append(early(p,a,n,k))
+            row.update({name:early_force[-1][name] for name in ("brake","lift","levels")})
         if case=="tow":
             drag.append(tow(p,a,n,k))
+            row.update({name:drag[-1][name] for name in ("drag","span","edge","rear","mix")})
         if case in ["column","piston","cap","tank","cut","glide","window"]:
             g = float(extra[3]) if case=="window" and len(extra)>3 else 0.
             contact(row,a,.125 if case in ("cap","tank") else .25,g)
@@ -348,11 +396,14 @@ def process():
     write("z4-all",[r for group in drops.values() for r in group])
     write("A",shots)
     if traces:write("A-history",traces)
+    compare(shots)
     if final:
         from Figure import figure
         figure(out,curves,intervals,traces)
         for p in out.glob("f2-*"):
-            shutil.copyfile(p,Path(os.environ["STORE"])/p)
+            dest = Path(os.environ["STORE"])/p
+            if p.resolve()!=dest.resolve():
+                shutil.copyfile(p,dest)
     return table
 
 if __name__=="__main__":

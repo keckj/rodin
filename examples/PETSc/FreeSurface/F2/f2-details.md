@@ -70,10 +70,37 @@ The measured means and pointwise trial spreads are from the prior Z4 reduction. 
 |4|.54835|.58522|.4542|.48708|+7.25%|.47663|1.3497|.3157|
 |6|.53098|.57487|.3905|.42733|+9.44%|.41842|1.6866|.3817|
 
-All 27 fifths meet max(.08,.20 measured) and both means meet 15%. Independent changes under n=12,24 at fixed step, half step at 16 and tank 9 use at most .409 of max(.05,.10 measured). At 6 m/s the largest absolute discrepancy is +.08874 in the second fifth. The measured mean sits below every computed fifth there except the first. The .125 R pilot with any-touch support failed all three speeds. The first 9 R checks failed on coplanar far-field stencils. A minimum norm solution there recovers the width check.
+All 27 fifths meet max(.08,.20 measured) and both means meet 15%. Independent changes under n=12,24 at fixed step, half step at 16 and tank 9 use at most .409 of max(.05,.10 measured). At 6 m/s the largest absolute discrepancy is +.08874 in the second fifth. The computed force exceeds the measured force in every fifth there except the first. The .125 R pilot with any-touch support failed all three speeds. The first 9 R checks failed on coplanar far-field stencils. A minimum norm solution there recovers the width check.
 
 Pressure, film, reflection, merging and transfer remove kinetic energy. With these terms the mass, vertical momentum, work and recoil checks meet the Z4 fraction-water limits. The raw energy deficits exceed .02 at every speed. A lossless potential-flow interpretation would fail. At 6 m/s, pressure loss .13145 and mixing .21141 fall to .08309 and .18565 at n=24 and Δτ=1/192. Halving the step alone increases mixing. A force comparison cannot identify the correct distribution of these losses.
 
 ## Early oblique force
 
 [E1 runs](f2-e1.csv). The references are theoretical. At .025 R and 80 steps the full-support calculation gives .08493 N brake and 1.21399 N lift against .10584±30% and 1.470±20%. The .03333 R pitch alone gives .09601 and 1.33562 N. At the primary pitch, 40 steps give .08429 and 1.20721 N. Both independent changes stay below .015876 and .147 N. The lift is close to its lower bound of 1.176 N.
+
+## Submerged sphere, report only
+
+[All tows](f2-drag.csv). At each pitch the table uses the same complete sphere, outer radius at least 5 R, time step .0125 and vent. The reference S2 drag .368 at .06 R used first radial step 2h. The independent steady sharp value is .309. The measured .265–.287 comes from small positive cavitation numbers. There is no matched zero-deficit measurement here.
+
+|h/R|Drag with 2h radial|Drag with h radial|Mixing in drag units, 2h|Edge from nose, 2h|
+|---:|---:|---:|---:|---:|
+|.100|.43045|—|.1740|56.1°|
+|.075|.39971|.37939|.1419|58.6°|
+|.060|.38285|.36689|.1216|57.7°|
+|.050|.37189|.35833|.1087|56.2°|
+|.040|.36099|.35224|.0961|56.2°|
+
+The last three unit means at .06 R span .00116. At .05 R the time change is −.00003 and the larger tank adds .00722. The .075 to .06 change exceeded .015. The last two pitch changes are about −.011 each. The wake probe stays empty to roundoff and rear impulse vanishes. The established force is high. Its resolution dependence and the changing loss are computed features. They do not measure drag due to mixing separately.
+
+## Window motion and the shot grid
+
+In the exact periodic column at speed ratio 3.58 the donor limit clips enough horizontal flux to change arrival time. At n=64, k=6 it loses the entire impulse through .5. The median is undefined when total impulse vanishes. At k=8 and 12 the medians are .430665 and .287111. At 16, 24 and 32 they are .251461, .250974 and .250731. Four transfers per pressure interval at k=6 restore .253896. Splitting preserves the same pressure interval. The test motivates a separate A series with shorter transfers.
+
+## A geometry attempts
+
+1. **Fixed layers.** Keep all but the first shell fixed in the translating frame. Five capacity solves exceeded the scaled tolerance. Other runs lost positive volume in the first layer. On N4 at .0625 R and 25 μs both radii lose the same tetrahedron at the step after 2.400 ms.
+2. **Spread the displacement.** With .10 R and 50 μs the one-radius extension fails after 8.400 ms. The inverted cell was dry. Linear extension through the whole domain reaches 14.200 ms, then turns a wet cell. The fitted rigid rotations at these failures are 14.4° and 39.1°. No cone reversed. Further runs include a 10000-iteration pressure failure. The later solve starts with flooded, loaded or violated faces, then checks every constraint.
+3. **Separate angle and radius.** The first startup guard caught a displacement of the nominal background because the material chord lies inside the unit sphere. Subtract the actual chord radius. The corrected two-radius extension reaches 28.550 ms at the same coarse setting. It then loses a cell in layer 3 with 122.1° of rigid rotation. Minimum material cone ratio is .887. At 25 μs the coarse case completes 30 ms, but its last 100 impulses are all positive, from 2.66e−14 to 8.28e−12. S3 requires zero. These early variants used the subsequently rejected any-touch mask.
+4. **Rotate the window.** Carry global rotation separately and keep the exterior fixed in that rotating frame. Use full wall support. Compare one transfer per step with the split series. The .10 R, 25 μs case is identical in both prescriptions and is counted once.
+
+The nearest exact test to .05 R at 50 μs has inverse normal Courant number 6 and relative horizontal speed 3.58. At k=8 the integrated error with a single transfer falls only from .2032 through .1816 for n=8 through 64. With two transfers it falls from .0306 to .0039. The 1/16 sequence with one transfer has .0153 through .0020. These comparisons concern arrival of a plane wave of liquid. The ball brings additional constraints from rotation, local cell shapes and variations of velocity.

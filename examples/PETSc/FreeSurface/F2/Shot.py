@@ -287,7 +287,7 @@ def couple(s,op,free,predict,dt,output):
             guess += damping*e
     raise ValueError(f"coupling mismatch {mismatch}")
 
-def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls",transfer="single"):
+def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls",contact="touch",transfer="single"):
     Water.obstacle = obstacle
     dt = k*1.e-6*U/R
     os.environ.update(S1_CONTINUE="1",S1_REGRID="1")

@@ -71,10 +71,10 @@ def figure(out,curves,bins,traces):
         plot([x,x],[r["measured"]-r["band"],r["measured"]+r["band"]],"#b8c6ce",False,7)
     for k,color in [("measured",ink),("computed",teal)]:
         plot([r["right"]-.1 for r in b],[r[k] for r in b],color,True)
-    pair = [r for r in traces if r["run"].startswith("runs/rotate/A-prism-4-25-0.05-4-")]
+    pair = [r for r in traces if r["run"].startswith("runs/split/A-prism-4-25-0.05-4-")]
     if not pair:
         pair = [r for r in traces if r["run"].startswith("runs/band/A-prism-4-50-0.1-4-")]
-    plot = axes(660,553,"D   Shot A velocity ratios during motion",[0,5,10,15,20,25,30],[-1,-.5,0,.5,1],"Time from launch in ms   ·   values along the path")
+    plot = axes(660,553,"D   Shot A ratios, N4, 0.05 R, 25 μs",[0,5,10,15,20,25,30],[-1,-.5,0,.5,1],"Time from launch in ms   ·   values along the path")
     key(660,523,"F2 horizontal",teal)
     key(841,523,"F2 upward",purple)
     key(1001,523,"S3",muted)
