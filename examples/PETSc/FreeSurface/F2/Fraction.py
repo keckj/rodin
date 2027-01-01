@@ -1,0 +1,180 @@
+# Distributed under the Boost Software License, Version 1.0.
+"""F1 volume fraction with rigid approach paths."""
+import csv
+import numpy as np
+from scipy import sparse as sp
+from Water import Mesh,grid,volume,norm,dot,obstacle
+
+def portion(level):
+    """Fraction on the positive side of a linear cut in a tetrahedron."""
+    a,b,c,d = np.sort(level).T
+    result = (a>=0).astype(float)
+    one = (c<0)&(d>0)
+    result[one] = np.prod([d[one]/(d[one]-x[one]) for x in (a,b,c)],axis=0)
+    three = (a<0)&(b>=0)
+    result[three] = 1-np.prod([a[three]/(a[three]-x[three]) for x in (b,c,d)],axis=0)
+    two = (b<0)&(c>=0)&(d>0)
+    ca,cb,da,db = [u[two]/(u[two]-v[two]) for u in (c,d) for v in (a,b)]
+    result[two] = ca*cb+ca*(1-cb)*db+(1-ca)*da*db
+    return result
+
+def column(case,n,gap,width):
+    axis = np.linspace(0,1,width+1)
+    x,t = grid([axis,axis,np.arange(5*n//4+1)/n])
+    z = x[:,2]
+    base = z.copy()
+    if case=="piston":
+        def at(time):
+            y = x.copy()
+            y[:,2] = z+time*(1-z/(1+gap))
+            return y
+    else:
+        def at(time):
+            return x
+    return x,t,at,base,1.
+
+def simulate(case,method,n,k,gap,end,width="2"):
+    dt = 1/(k*n)
+    count = round(end/dt)
+    cap = case=="cap"
+    if cap:
+        x,t,at,labels,factor = sector(n,gap)
+    else:
+        x,t,at,labels,factor = column(case,n,gap,int(width))
+    h = None
+    m = volume(x,t)*portion(x[t,2]-(0 if cap else gap))
+    u = np.zeros((len(t),3))
+    if case=="column":
+        u[m>0,2] = -1.
+    initial = m.sum()
+    history = []
+    total = exported = 0.
+    with open("progress","w") as log:
+        for i in range(count):
+            if h is None or case!="column":
+                h = Mesh(at(i*dt),t,at((i+1)*dt),dt)
+            if i==0:
+                wall = h.bound & (labels[h.f]==0).all(axis=1)
+                port = h.bound & (labels[h.f]==labels.max()).all(axis=1)
+                if cap:
+                    r = np.linalg.norm(x[:,:2],axis=1)
+                    port |= h.bound & (np.abs(r[h.f]-.75)<1.e-12).all(axis=1)
+                assert wall.any() and port.any() and not (wall & port).any()
+                print("cells",len(t),"initial",initial*factor,"wall",wall.sum(),"port",port.sum(),flush=True)
+            active = wall.copy()
+            if method not in ("raw","slip"):
+                active = support(h,m,wall,method,case)
+            if cap or method=="slip":
+                post,p,r = kick(h,m,u,wall,port,active)
+            else:
+                post,p,f,rate,r = h.impulse("face",m,u,port|(wall&~active),slack=True)
+            reaction = -p[wall]@h.face[wall,2]*factor
+            if cap or method=="slip":
+                rate = r.pop("rate")
+            new,v,s = h.transport(m,post,rate,port,True)
+            total += reaction
+            exported += s["export"]
+            row = dict(time=(i+1)*dt,impulse=reaction,cumulative=total,initial=initial*factor,
+                       mass_error=abs(new.sum()+exported-initial)*factor,
+                       wall_min=float(np.min(m[h.left[wall]//4]/h.v[h.left[wall]//4])),
+                       wet=active.sum(),loaded=(p[wall]>0).sum(),**r,**s)
+            history.append(row)
+            m,u = new,v
+            print(i+1,total,row["wall_min"],row["loaded"],s["over"],r["kkt"],file=log,flush=True)
+    return history
+
+def sector(n,gap):
+    """Reflect a wedge bounded by meridional planes. Merge the axial vertices."""
+    m = int(.75*n)
+    a = np.pi/(4*n)
+    x,t = grid([np.arange(m+1)/n,[-a,a],np.linspace(0,1,n+1)])
+    r,theta,s = x.T
+    idx = np.arange(len(x))
+    idx[(r==0)&(theta>0)] -= n+1
+    t = idx[t]
+    t = t[(np.diff(np.sort(t),axis=1)>0).all(axis=1)]
+    idx,t = np.unique(t,return_inverse=True)
+    t = t.reshape(-1,4)
+    r,theta,s = x[idx].T
+    top = -gap-(1-np.sqrt(1-r*r))
+    def at(time):
+        return np.column_stack([r*np.cos(theta),r*np.sin(theta),s+(1-s)*(top+time)])
+    return at(0),t,at,s,4*n
+
+from scipy.sparse.linalg import spsolve
+import Water
+def lcp(A,b):
+    # Same scaled free-set equations as F1. Permit long activation fronts.
+    if not len(b):
+        return np.empty(0),0.,0
+    d = 1/np.sqrt(A.diagonal())
+    assert np.isfinite(d).all()
+    D = sp.diags(d)
+    H = (D@A@D).tocsc()
+    g = d*b
+    mask = np.ones(len(g),bool)
+    visited = set()
+    for iteration in range(1,2*len(g)+5):
+        y = np.zeros_like(g)
+        if mask.any():
+            y[mask] = spsolve(H[:,mask][mask,:],g[mask])
+        if not np.isfinite(y).all():
+            raise ValueError("singular pressure support")
+        res = g-H@y
+        new = y+res > 0
+        change = new!=mask
+        if not change.any() or norm((y+res)[change])<1.e-16:
+            break
+        key = np.packbits(new).tobytes()
+        if key in visited:
+            if norm(np.minimum(y,-res))<1.e-13:
+                break
+            raise ValueError(f"active cycle {iteration} {norm(np.minimum(y,-res))}")
+        visited.add(key)
+        mask = new
+    else:
+        raise ValueError("free set iteration exhausted")
+    p = np.maximum(0,d*y)
+    return p,norm(np.minimum(p,A@p-b)),iteration
+
+Water.obstacle = lcp
+
+def kick(h,m,u,wall,port,active):
+    # Reflecting sides carry only an unconstrained normal reaction.
+    mirror = h.bound & ~wall & ~port
+    cell = h.left[mirror]//4
+    s = h.face[mirror]
+    normal = s/np.linalg.norm(s,axis=1)[:,None]
+    proj = np.broadcast_to(np.eye(3),(len(m),3,3)).copy()
+    for j in range(len(cell)):
+        i = cell[j]
+        v = proj[i]@normal[j]
+        if v@v>1.e-16:
+            proj[i] -= np.outer(v,v)/(v@v)
+    pre = np.einsum("ijk,ik->ij",proj,u)
+    # S2 pressure resolution. All liquid remains in transport.
+    wet = m>1.e-12*h.v
+    free = ~h.bound | active
+    free[h.ids.reshape(-1,4)[~wet].ravel()] = False
+    ids = h.ids.reshape(-1,4)
+    area = np.linalg.norm(h.avg,axis=2)
+    budget = np.maximum(0,h.v-m)[:,None]*area/area.sum(axis=1)[:,None]
+    mobility = proj*np.divide(1,m,out=np.zeros_like(m),where=wet)[:,None,None]
+    block = h.avg@mobility@h.avg.transpose(0,2,1)
+    mat = sp.coo_matrix((block.ravel(),(np.repeat(ids,4,axis=1).ravel(),np.tile(ids,(1,4)).ravel())),
+                       shape=(len(h.f),len(h.f))).tocsc()
+    rhs = np.bincount(h.ids,weights=(dot(h.avg,pre[:,None,:])-(h.sweep+budget)/h.dt).ravel())
+    p = np.zeros(len(h.f))
+    p[free],res,it = lcp(mat[:,free][free,:],rhs[free])
+    load = (p[ids][:,:,None]*h.avg).sum(axis=1)
+    post = pre-np.einsum("ijk,ik->ij",mobility,load)
+    symmetry = m[:,None]*(post-u)+load
+    work = -(p[ids]*h.sweep).sum()/h.dt
+    change = .5*m@(dot(post,post)-dot(u,u))
+    loss = .5*m@dot(post-u,post-u)+(p[ids]*budget).sum()/h.dt
+    balance = (m[:,None]*(post-u)).sum(axis=0)+p[wall]@h.face[wall]-symmetry.sum(axis=0)
+    defect = max(norm(balance),norm(symmetry[:,2]),abs(symmetry[:,2].sum()))
+    rate = (h.dt*dot(h.avg,post[:,None,:])-h.sweep-budget).ravel()
+    violation = np.maximum(0,np.bincount(h.ids,weights=rate)[~port]).max(initial=0)
+    return post,p,dict(iterations=it,kkt=res,wall=work,projection=work-change,ledger=abs(work-change-loss),
+                       momentum=defect,min_p=p.min(),max_p=p.max(),gcl=h.gcl,rate=rate,flux_excess=violation)
