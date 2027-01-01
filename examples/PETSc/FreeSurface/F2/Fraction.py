@@ -18,9 +18,13 @@ def portion(level):
     result[two] = ca*cb+ca*(1-cb)*db+(1-ca)*da*db
     return result
 
-def column(case,n,gap,width):
-    axis = np.linspace(0,1,width+1)
-    x,t = grid([axis,axis,np.arange(5*n//4+1)/n])
+def column(case,n,gap,width,phase):
+    side = 1 if width>0 else abs(width)/n
+    axis = np.linspace(0,side,abs(width)+1)
+    z = np.arange(5*n//4+1)/n
+    if phase:
+        z = np.r_[0.,z[:-1]+phase/n,z[-1]]
+    x,t = grid([axis,axis,z])
     z = x[:,2]
     base = z.copy()
     if case=="piston":
@@ -31,17 +35,19 @@ def column(case,n,gap,width):
     else:
         def at(time):
             return x
-    return x,t,at,base,1.
+    return x,t,at,base,1./side**2
 
-def simulate(case,method,n,k,gap,end,width="2"):
+def simulate(case,method,n,k,gap,end,width="2",phase="0"):
     dt = 1/(k*n)
     count = round(end/dt)
     cap = case=="cap"
     if cap:
         x,t,at,labels,factor = sector(n,gap)
     else:
-        x,t,at,labels,factor = column(case,n,gap,int(width))
+        x,t,at,labels,factor = column(case,n,gap,(-2 if width=="iso" else int(width)),float(phase))
     h = None
+    if case!="column":
+        path = paths(at,t,count,dt)
     m = volume(x,t)*portion(x[t,2]-(0 if cap else gap))
     u = np.zeros((len(t),3))
     if case=="column":
@@ -51,8 +57,10 @@ def simulate(case,method,n,k,gap,end,width="2"):
     total = exported = 0.
     with open("progress","w") as log:
         for i in range(count):
-            if h is None or case!="column":
-                h = Mesh(at(i*dt),t,at((i+1)*dt),dt)
+            if case!="column":
+                h = path(i)
+            elif h is None:
+                h = UnitMesh(at(i*dt),t,at((i+1)*dt),dt)
             if i==0:
                 wall = h.bound & (labels[h.f]==0).all(axis=1)
                 port = h.bound & (labels[h.f]==labels.max()).all(axis=1)
@@ -62,8 +70,8 @@ def simulate(case,method,n,k,gap,end,width="2"):
                 assert wall.any() and port.any() and not (wall & port).any()
                 print("cells",len(t),"initial",initial*factor,"wall",wall.sum(),"port",port.sum(),flush=True)
             active = wall.copy()
-            if method in ("plane","both"):
-                active = support(h,m,wall,method,case)
+            if method in ("plane","both","instant","swept","aperture","prism"):
+                active,reconstruction = support(h,m,wall,case)
             if cap or method!="raw":
                 post,p,r = kick(h,m,u,wall,port,active)
             else:
@@ -73,12 +81,15 @@ def simulate(case,method,n,k,gap,end,width="2"):
                 rate = r.pop("rate")
             if method in ("flow","both"):
                 rate = (h.dt*dot(h.avg,post[:,None,:])-h.sweep).ravel()
-            new,v,s = h.transport(m,post,rate,port,True)
+            if method in ("instant","swept","aperture","prism"):
+                new,v,s = geometric(h,m,post,port,reconstruction,method)
+            else:
+                new,v,s = h.transport(m,post,rate,port,True)
             total += reaction
             if not cap:
                 tail = h.x[h.t,2].mean(axis=1)>1+1.e-14
-                r.update(tail_mass=new[tail].sum(),tail_momentum=-new[tail]@v[tail,2],
-                         residual_momentum=-new@v[:,2],last_fill=(new/h.new)[-1])
+                r.update(tail_mass=factor*new[tail].sum(),tail_momentum=-factor*new[tail]@v[tail,2],
+                         residual_momentum=-factor*new@v[:,2],last_fill=(new/h.new)[-1])
                 if i+1 in (round(gap/dt),count):
                     np.savetxt(f"state-{i+1}.csv",np.column_stack([h.x[h.t,2].mean(axis=1),h.new,new,v]),
                                delimiter=",",header="z,V,m,vx,vy,vz")
@@ -116,6 +127,8 @@ def lcp(A,b):
     # Same scaled free-set equations as F1. Permit long activation fronts.
     if not len(b):
         return np.empty(0),0.,0
+    if b.max()<=0:
+        return np.zeros_like(b),0.,0
     d = 1/np.sqrt(A.diagonal())
     assert np.isfinite(d).all()
     D = sp.diags(d)
@@ -188,29 +201,34 @@ def kick(h,m,u,wall,port,active):
     return post,p,dict(iterations=it,kkt=res,wall=work,projection=work-change,ledger=abs(work-change-loss),
                        momentum=defect,min_p=p.min(),max_p=p.max(),gcl=h.gcl,rate=rate,flux_excess=violation)
 
-def support(h,m,wall,method,case):
-    # The wet side of the reconstructed plane is n.x >= offset.
-    # In a planar column the incoming front is horizontal. A horizontal
-    # cut can touch the whole flat face only when its cell is full.
-    own = h.left[wall]//4
+def support(h,m,wall,case):
+    # Positive side n.x >= offset is wet. Resolve to the S2 fractional tolerance.
     c = m/h.v
     active = np.zeros(len(h.f),bool)
-    active[wall] = c[own]>=1-1.e-12
-    if case!="cap":
-        return active
-    from scipy.spatial import cKDTree
-    centre = h.x[h.t].mean(axis=1)
-    rz = np.column_stack([np.linalg.norm(centre[:,:2],axis=1),centre[:,2]])
+    active[wall] = c[h.left[wall]//4]>=1-1.e-12
     ix = np.flatnonzero((c>1.e-12)&(c<1-1.e-12))
     if not len(ix):
-        return active
-    # Linear regression over two radial and depth layers of tetrahedra.
-    near = cKDTree(rz).query(rz[ix],k=24)[1]
-    d = rz[near]-rz[ix,None,:]
-    slope = np.linalg.solve(d.transpose(0,2,1)@d,d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None])[:,:,0]
-    slope[np.linalg.norm(slope,axis=1)<1.e-12] = [0,1]
-    direction = np.column_stack([slope[:,0],np.zeros(len(ix)),slope[:,1]])
-    # x is the radial coordinate on the bisector of this thin sector.
+        return active,None
+    centre = h.x[h.t].mean(axis=1)
+    if case=="cap":
+        from scipy.spatial import cKDTree
+        rz = np.column_stack([np.linalg.norm(centre[:,:2],axis=1),centre[:,2]])
+        # Linear regression over two radial and depth layers of tetrahedra.
+        near = cKDTree(rz).query(rz[ix],k=24)[1]
+        d = rz[near]-rz[ix,None,:]
+        slope = np.linalg.solve(d.transpose(0,2,1)@d,d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None])[:,:,0]
+        slope[np.linalg.norm(slope,axis=1)<1.e-12] = [0,1]
+        direction = np.column_stack([slope[:,0],np.zeros(len(ix)),slope[:,1]])
+    else:
+        # Column symmetry fixes the normal line. Orient it toward higher fill.
+        _,layer = np.unique(h.x[h.t,2].min(axis=1),return_inverse=True)
+        layer = layer.ravel()
+        avg = np.bincount(layer,weights=m)/np.bincount(layer,weights=h.v)
+        slope = np.diff(np.r_[0.,avg,0.])
+        sign = np.where((slope[:-1]+slope[1:])>=0,1.,-1.)
+        sign[0] = 1.
+        direction = np.column_stack([np.zeros((len(ix),2)),sign[layer[ix]]])
+    # Bisect the volume of a clipped tetrahedron.
     level = dot(h.x[h.t[ix]],direction[:,None,:])
     lo = level.min(axis=1)
     hi = level.max(axis=1)
@@ -226,4 +244,106 @@ def support(h,m,wall,method,case):
     assert (ix[j[ok]]==owner[ok]).all()
     levels = dot(h.x[h.f[eligible[ok]]],direction[j[ok],None,:])
     active[eligible[ok]] = levels.max(axis=1)>hi[j[ok]]
-    return active
+    return active,(ix,direction,level-hi[:,None])
+
+def triangle(level):
+    a,b,c = np.sort(level,axis=-1).transpose(2,0,1)
+    positive = (a>=0).astype(float)
+    one = (b<0)&(c>0)
+    positive[one] = c[one]**2/((c[one]-a[one])*(c[one]-b[one]))
+    two = (a<0)&(b>=0)
+    positive[two] = 1-a[two]**2/((a[two]-b[two])*(a[two]-c[two]))
+    return positive
+
+def geometric(h,m,u,port,rec,method):
+    # Face fraction on the donor side. For the swept rule evaluate the
+    # translated plane at the midpoint of the mesh trajectory.
+    request = h.dt*dot(h.avg,u[:,None,:])-h.sweep
+    wet = np.broadcast_to((m>=h.v*(1-1.e-12))[:,None],request.shape).astype(float)
+    err = 0.
+    if rec is not None:
+        ix,direction,level = rec
+        err = norm(portion(level)-m[ix]/h.v[ix])
+        assert err<1.e-10
+        if method=="swept":
+            level = level+.5*h.dt*dot(h.w[h.t[ix]]-u[ix,None,:],direction[:,None,:])
+        face = np.array([[j for j in range(4) if j!=i] for i in range(4)])
+        if method=="prism":
+            end = level+h.dt*dot(h.w[h.t[ix]]-u[ix,None,:],direction[:,None,:])
+            # The translated plane cuts the triangular space-time prism.
+            # Average area fraction from three equal-volume tetrahedra.
+            stack = np.concatenate((level[:,face],end[:,face]),axis=2)
+            cut = stack[:,: ,np.array([[0,1,2,5],[0,1,4,5],[0,3,4,5]])]
+            wet[ix] = portion(cut.reshape(-1,4)).reshape(-1,4,3).mean(axis=2)
+        else:
+            wet[ix] = triangle(level[:,face])
+    rate = (wet*request).ravel()
+    if method=="aperture":
+        new,v,s = h.transport(m,u,rate,port,True)
+        s["fit"] = err
+        return new,v,s
+
+    # Limit outgoing requests to old donor mass and move that momentum.
+    a,b = h.left,h.right
+    q = np.maximum(0,rate[a])-np.maximum(0,rate[b])
+    q[port] = np.maximum(0,rate[a[port]])
+    src = np.where(q>=0,a,b)//4
+    dst = np.where(q>=0,b,a)//4
+    flux = np.abs(q)
+    out = np.bincount(src,weights=flux,minlength=len(m))
+    scale = np.minimum(1,np.divide(m,out,out=np.ones_like(m),where=out>0))
+    flux *= scale[src]
+    remain = np.maximum(m-out,0.)
+    inside = ~h.bound
+    incoming = sp.coo_matrix((flux[inside],(dst[inside],src[inside])),shape=(len(m),len(m))).tocsr()
+    mid = remain+incoming@np.ones_like(m)
+    rhs = remain[:,None]*u+incoming@u
+    vel = np.divide(rhs,mid[:,None],out=np.zeros_like(u),where=mid[:,None]>0)
+    # The original implicit correction supplies the remaining upper bound.
+    new,v,s = h.transport(mid,vel,np.zeros_like(rate),port,True)
+    loss = .5*(m@dot(u,u)-mid@dot(vel,vel)-flux[port]@dot(u[src[port]],u[src[port]]))
+    d = vel[dst[inside]]-u[src[inside]]
+    mix = .5*(remain@dot(vel-u,vel-u)+flux[inside]@dot(d,d))
+    s["mixing"] += loss
+    s["mix_error"] += abs(loss-mix)
+    s["volume"] += abs(m.sum()-mid.sum()-flux[port].sum())
+    s["transport_P"] += norm(m@u-mid@vel-flux[port]@u[src[port]])
+    s["export"] += flux[port].sum()
+    s.update(fit=err,limited=(scale<1-1.e-10).sum(),donor_loss=loss)
+    return new,v,s
+
+# Use cell-volume units for the capacity solve so that the absolute
+# feasibility test does not mask fractional overfill on small cells.
+class UnitMesh(Mesh):
+    def capacity(self,m,q,port):
+        from types import SimpleNamespace
+        scale = self.new.min()
+        view = SimpleNamespace(bound=self.bound,left=self.left,right=self.right,new=self.new/scale)
+        fixed,change = Mesh.capacity(view,m/scale,q/scale,port)
+        return fixed*scale,change*scale
+
+def paths(at,t,count,dt):
+    # All prescribed paths vary in z alone. A determinant and each
+    # area vector are therefore affine in time. Keep Rodin endpoint data.
+    from copy import copy
+    start,last = at(0),at(count*dt)
+    first,final = UnitMesh(start,t),UnitMesh(last,t)
+    w = (last-start)/(count*dt)
+    speeds = w[first.f].mean(axis=1)[first.ids].reshape(-1,4,3)
+    def step(i):
+        h = copy(first)
+        h.x = at(i*dt)
+        h.dt = dt
+        h.w = w
+        h.v = first.v+i/count*(final.v-first.v)
+        h.new = first.v+(i+1)/count*(final.v-first.v)
+        h.avg = first.s+(i+.5)/count*(final.s-first.s)
+        h.face = h.avg.reshape(-1,3)[h.left]
+        h.sweep = dt*dot(h.avg,speeds)
+        h.gcl = norm(h.new-h.v-h.sweep.sum(axis=1))
+        assert h.gcl<1.e-12
+        if i==count//2:
+            check = Mesh(h.x,t,at((i+1)*dt),dt)
+            assert max(norm(h.avg-check.avg),norm(h.new-check.new),norm(h.sweep-check.sweep))<1.e-12
+        return h
+    return step

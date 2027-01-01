@@ -4,7 +4,7 @@ The [plan](f2-plan.md) records the change after F1. No coefficient or contact th
 
 |Gate|Requirement|State|
 |---|---|---|
-|Contact|Column exact impulse, cap time series, converging timing and vanishing premature impulse|Pressure mask alone leaves the trailing layer moving. Full transport loads early. Testing geometric flux|
+|Contact|Column exact impulse, cap time series, converging timing and vanishing premature impulse|Geometric flux improves aligned tests. Orientation and step checks in progress|
 |Kernel|Balance, work, gravity, window, coupling and both folding skins|Pending|
 |Z4|All 5, 9 and 13 complete fifths, both means, budgets and sensitivity|Pending|
 |E1|Early oblique lift, brake and independent changes|Pending|
