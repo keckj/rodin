@@ -69,6 +69,11 @@ class Tank:
         assert self.wall.sum()==len(f)
         self.trace = sum(B[h.f[self.wall,j]] for j in range(3))/3
         self.B = B
+        # Array f was constructed in material order. Rodin wall faces are
+        # in mesh order. Preserve the correspondence for every subtriangle.
+        index = {tuple(t):i//(r*r) for i,t in enumerate(f)}
+        self.parent = np.array([index[tuple(sorted(t))] for t in h.f[self.wall]])
+        assert np.all(np.bincount(self.parent)==r*r)
         self.extension = extend
         self.directions = directions
         if extend=="cut":
@@ -288,6 +293,10 @@ def couple(s,op,free,predict,dt,output):
     raise ValueError(f"coupling mismatch {mismatch}")
 
 def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls",contact="touch",transfer="single"):
+    global U,angle,gravity
+    U,degree = (21.32,31.91) if case=="V2" else (16.35,15.6)
+    angle = np.deg2rad(degree)
+    gravity = np.array([0.,0.,-9.81*R/U**2])
     Water.obstacle = obstacle
     dt = k*1.e-6*U/R
     os.environ.update(S1_CONTINUE="1",S1_REGRID="1")
@@ -295,7 +304,7 @@ def simulate(case,method,n,k,gap,end,pitch,outer="4",extension="cut",normal="ls"
     try:
         tank = Tank(s,n,float(pitch),float(outer),extension)
         sub = int(np.ceil(dt/(float(pitch)*.225))) if transfer=="split" else 1
-        return drop(s,tank,dt,end,method,normal,contact,sub)
+        return drop(s,tank,dt,end,method,normal,contact,sub,case=="V2")
     finally:
         s.stop()
 
@@ -333,7 +342,51 @@ def transport(tank,h,y,speed,z,m,post,rec,method,normal,sub):
     h.flux,h.out_P,h.out_E = flux,out_P,out_E
     return new,v,d,imported
 
-def drop(s,tank,dt,end,method,normal,contact,sub):
+def intersections(x,ref,f):
+    # S3's reference-chord correction is used only in the fold diagnostic.
+    faces = x[f]
+    original = ref[f]
+    det = np.linalg.det(faces)
+    flipped = det*np.linalg.det(original)<0
+    n = 0
+    spread = 0.
+    count = 1
+    if flipped.any():
+        direction = faces[flipped].mean(axis=1)
+        direction /= np.linalg.norm(direction,axis=1)[:,None]
+        assert np.all(det!=0)
+        w = np.linalg.inv(faces.transpose(0,2,1))@direction.T
+        radius = 1/np.linalg.norm(original.transpose(0,2,1)@w,axis=1)
+        for i,mask in enumerate((w.min(axis=1)>=-1.e-11).T):
+            radii = np.sort(radius[mask,i])
+            if len(radii)>1 and radii[-1]-radii[0]>1.e-11:
+                n += 1
+                count = max(count,1+int(np.sum(np.diff(radii)>1.e-11)))
+                spread = max(spread,radii[-1]-radii[0])
+    return flipped,dict(multiple=n,hits=count,separation=spread)
+
+def frame(i,tank,skin,faces,y,amount,prior,p,centre,time,dt):
+    h = tank.current(y,dt)
+    sub_wet,rec = support(h,amount,tank.wall,"ls")
+    wet = np.zeros(len(faces),bool)
+    sub_wet = sub_wet[tank.wall]
+    wet[tank.parent[sub_wet]] = True
+    reverse,r = intersections(skin,tank.ref,faces)
+    if i==0:
+        np.savez("mesh.npz",reference=tank.ref,faces=faces,subfaces=h.f[tank.wall],
+                 parent=tank.parent,tet=h.t,wall_cell=h.left[tank.wall]//4)
+    if rec is None:
+        rec = (np.array([],int),np.empty((0,3)),np.empty((0,4)))
+    ix,direction,level = rec
+    np.savez(f"frame-{i:04d}.npz",time=time,centre=centre,skin=skin,wet=wet,
+             sub_wet=sub_wet,film=prior,pressure=p[tank.wall],reversed=reverse,
+             vertices=y,fraction=amount/h.v,mixed=ix,levels=level)
+    r.update(wet_faces=int(wet.sum()),reverse_wet=int((reverse&wet).sum()),
+             reverse_load=int(((p[tank.wall]>0)&reverse[tank.parent]).sum()),
+             centre_x=centre[0],sheet=len(ix))
+    return r
+
+def drop(s,tank,dt,end,method,normal,contact,sub,save=False):
     wall,port = tank.wall,tank.port
     z = 1+.002/R
     velocity = np.array([np.cos(angle),0.,-np.sin(angle)])
@@ -344,6 +397,9 @@ def drop(s,tank,dt,end,method,normal,contact,sub):
     u = np.zeros((len(m),3))
     prior = np.zeros(wall.sum(),bool)
     previous = np.zeros(len(wall))
+    horizontal = 0.
+    if save:
+        frame(0,tank,s.x,s.f,x,m,prior,previous,[0.,0.,z],0.,dt)
     initial = m.sum()
     history = []
     enter = exported = outE = losses = grav = wallwork = 0.
@@ -391,6 +447,7 @@ def drop(s,tank,dt,end,method,normal,contact,sub):
             total += reaction
             time = (i+1)*dt
             z += dt*speed[2]
+            horizontal += dt*speed[0]
             P = new@v+outP+total
             kinetic = .5*new@dot(v,v)+outE
             shape = .5*(f["solidK"]+f["stored"]+f["solidLoss"]-f["constraintWork"])
@@ -407,6 +464,8 @@ def drop(s,tank,dt,end,method,normal,contact,sub):
                        body_error=2*body_error,combined=2*abs(combined),work=2*wallwork,water=2*kinetic,
                        loss=2*losses,min_volume_ratio=ratio,gcl=h.gcl,wet=active.sum(),
                        wall_fill=np.mean(m[j]/h.v[j]),loaded=(p[wall]>0).sum(),**r,**d,**f)
+            if save:
+                row.update(frame(i+1,tank,ax,s.f,y,new,prior,p,[horizontal,0.,z],time,dt))
             if not i:
                 writer = csv.DictWriter(out,row.keys(),lineterminator="\n")
                 writer.writeheader()
@@ -414,7 +473,7 @@ def drop(s,tank,dt,end,method,normal,contact,sub):
             out.flush()
             print(i+1,monotonic()-start,row["ms"],r["fsi"],row["loaded"],ratio,
                   row["combined"],row["energy_balance"],row["et"],row["en"],file=log,flush=True)
-            if i%10==0 or i==round(end/dt)-1:
+            if not save and (i%10==0 or i==round(end/dt)-1):
                 np.savez_compressed(f"state-{i+1}.npz",skin=ax,centre_z=z,faces=s.f,
                     wet=prior,load=p[wall],fill=new[j]/h.new[j],time=time)
             assert np.isfinite(list(row.values())).all()
