@@ -94,9 +94,13 @@ def audit(p,history,limit=None):
                 if onset!=i:continue
                 for no,(corrected,idx,raw) in enumerate(cuts,1):
                     pt = x[f[idx]].mean(axis=0)
+                    sites = parent==idx
+                    fill = c[cell[sites]]
                     hits.append(dict(run=str(p),step=i,ms=a["ms"][j],probe=face,hit=no,face=idx,
                           radius_R=raw,corrected_R=corrected,wet=int(wet[idx]),reversed=int(reverse[idx]),
-                          loaded=int(np.any(pressure[parent==idx]>0)),film=int(np.any(film[parent==idx])),
+                          loaded=int(np.any(pressure[sites]>0)),film=int(np.any(film[sites])),
+                          subdivisions=sites.sum(),touching=part[sites].sum(),peak_fill=fill.max(),
+                          mean_fill=fill.mean(),peak_pressure=max(pressure[sites]),
                           x_R=pt[0],y_R=pt[1],z_R=pt[2],height_mm=26.2*(centre[2]+pt[2])))
             assert nrays==a["multiple"][j] and abs(widest-a["separation"][j])<1.e-7,(p,i,nrays,widest)
     row.update(frames=count+1,fold_step=onset,max_fraction_error=highest,min_ratio=minimum)
