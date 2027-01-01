@@ -123,7 +123,7 @@ def process(folder):
                rest_brake_Ns=scale*s[:end,3:,2].sum(), rest_lift_Ns=scale*s[:end,3:,3].sum(),
                last_support_N=scale*sums[j,11]/dt,
                tail_brake_Ns=scale*sum(sums[almost:end,2]), tail_lift_Ns=scale*sum(sums[almost:end,3]))
-    for lo,hi in [(i,i+1) for i in range(12)]+[(0,3),(3,12),(0,12)]:
+    for lo,hi in [(i,i+1) for i in range(12)]+[(0,3),(3,12),(3,6),(6,12),(0,12)]:
         band = s[first:end,lo:hi,:].sum(axis=1)
         integ = band.sum(axis=0)*scale
         duration = (end-first)*dt
@@ -137,7 +137,9 @@ def process(folder):
                          'mean_'+key+'_N':integ[k]/duration,
                          'max_'+key+'_N':max(force), 'min_'+key+'_N':min(force)})
         item.update(mean_area_R2=band[:,6].mean(), mean_pressure_area_R2=band[:,7].mean(),
-                    mean_wet_R2=band[:,8].mean(), edge_Ns=integ[10], absolute_Ns=integ[11])
+                    mean_wet_R2=band[:,8].mean(), pressure_area_time_R2_ms=band[:,7].sum()*dt*1000,
+                    peak_pressure_area_R2=band[:,7].max(), pressure_steps=int(np.sum(band[:,7]>0)),
+                    edge_Ns=integ[10], absolute_Ns=integ[11])
         sectors.append(item)
 
 
