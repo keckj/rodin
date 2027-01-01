@@ -29,7 +29,7 @@ def monitor():
         "layer": 45,
         "band": 38,
         "gap": 10,
-        "contact": 18,
+        "confirm": 18,
         "bath": 18,
         "tank": 3,
         "finer": 5,
@@ -90,6 +90,27 @@ def monitor():
         }
 
 
+def check_contact():
+    # Keep the initial traces even though the log connection dropped.
+    # No return code or duration is reconstructed from a partial log.
+    first = sorted(Path("runs/contact").glob("*/meta.json"))
+    assert len(first) == 18
+    recorded = 0
+    for meta in first:
+        run = meta.parent
+        source = Path("runs/confirm", run.name)
+        pid = json.loads(meta.read_text())["pid"]
+        assert not Path(f"/proc/{pid}/cwd").resolve().is_relative_to(Path.cwd())
+        for name in ("args", "history.csv", "opening.csv", "onset.csv", "collision.csv", "code"):
+            if name == "code":
+                if not (run / name).exists():
+                    continue
+                recorded += 1
+            if (source / name).exists() or (run / name).exists():
+                assert filecmp.cmp(run / name, source / name, shallow=False), (run, name)
+    print("contact replays agree", len(first), "original statuses", recorded)
+
+
 def check_opening():
     cases = sorted(Path("runs/gap").glob("*-diagnose-*/code"))
     assert len(cases) == 5
@@ -98,7 +119,7 @@ def check_opening():
         source = Path("runs/finer", run.name.replace("diagnose", "finer"))
         for name in ("history.csv", "onset.csv", "code"):
             assert filecmp.cmp(run / name, source / name, shallow=False)
-        trace = Path("runs/contact", run.name.replace("diagnose", "trace"))
+        trace = Path("runs/confirm", run.name.replace("diagnose", "trace"))
         for name in ("history.csv", "onset.csv", "opening.csv", "code"):
             assert filecmp.cmp(run / name, trace / name, shallow=False)
         assert (trace / "collision.csv").exists()
@@ -138,12 +159,58 @@ def replay():
     print("replay", gates)
 
 
+def check_controls(scored, records):
+    by_key = {(r["law"], r["U"], r["tag"]): r for r in records if r["offset"] == "0"}
+    for r in scored:
+        law, speed, key = r["law"], r["U"], r["bin"]
+        base = by_key[law, speed, "base"]
+        assert base[key] == r["computed"]
+        if not base[key]:
+            assert r["verdict"] == "missing"
+            continue
+        if speed == "4":
+            assert float(base["max45through1"]) > 0
+        y = float(r["measured"])
+        if key == "mean":
+            tolerance, limit = 0.15 * y, np.inf
+        elif key in ("late", "peak"):
+            tolerance, limit = 0.25 * y, 0.125 * y
+        else:
+            tolerance, limit = max(0.08, 0.2 * y), max(0.05, 0.1 * y)
+        assert abs(float(r["tolerance"]) - tolerance) < 1e-12
+        z = float(base[key])
+        delta = z - y
+        direct = "low" if delta < -tolerance else "high" if delta > tolerance else "pass"
+        assert r["point"] == direct
+        shifts = []
+        missing = []
+        for names in [("mid", "fine"), ("slow", "step"), ("wide",), ("start",), ("cut",)]:
+            group = [0.0]
+            for name in names:
+                value = by_key[law, speed, name][key]
+                if value:
+                    group.append(abs(float(value) - z))
+                else:
+                    missing.append(name)
+            shifts.append(max(group))
+        assert set(missing) == set(r["missing"].split())
+        assert abs(float(r["variation"]) - sum(shifts)) < 1e-12
+        result = direct
+        if abs(abs(delta) - tolerance) <= sum(shifts):
+            result = "marginal"
+        if missing or max(shifts[:3]) > limit:
+            result = "incomplete"
+        assert r["verdict"] == result
+    print("verified point and control classifications", len(scored))
+
+
 def scores():
     records = rows("out/z5-runs.csv")
     scored = rows("out/z5-table.csv")
     measured = rows("code/z3-records.csv")
     ref = {(r["U"], r["bin"]): float(r["L"]) for r in measured}
     assert len(records) == 212 and len(scored) == 102
+    check_controls(scored, records)
     controls = {
         (r["U"], r["bin"]): float(r["computed"])
         for r in rows("code/z3-table.csv")
@@ -195,6 +262,7 @@ def scores():
 
 if __name__ == "__main__":
     replay()
+    check_contact()
     check_opening()
     scores()
     placement = list(monitor())

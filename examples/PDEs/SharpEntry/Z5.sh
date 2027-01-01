@@ -27,7 +27,8 @@ case "$1" in
   batch)
     shift
     echo "$$" > "$STORE/logs/$1.pid"
-    python3 -Bu code/AngleBatch.py "$@" | tee "$STORE/logs/$1"
+    python3 -Bu code/AngleBatch.py "$@" > "$STORE/logs/$1" 2>&1
+    tail -3 "$STORE/logs/$1"
     ;;
   *) ./placement.py "$@" ;;
 esac

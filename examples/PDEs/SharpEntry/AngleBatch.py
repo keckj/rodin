@@ -20,6 +20,15 @@ folder.mkdir()
 source = folder / "src"
 shutil.copytree(root / "code", source)
 pool = slots()
+if phase == "confirm":
+    # The original log pipe closed while some workers were still computing.
+    # Avoid all their slots even after the launcher dropped its locks.
+    used = {json.loads(p.read_text())["cpu"] for p in (root / "runs/contact").glob("*/meta.json")}
+    # A replay on fewer cores can reuse slots after every previous process has exited.
+    if any(not (p.parent / "code").exists() for p in (root / "runs/contact").glob("*/meta.json")):
+        pool = [slot for slot in pool if slot[1] not in used]
+        if not pool:
+            raise RuntimeError("no independent core for the repeat")
 
 
 def jobs():
@@ -53,7 +62,7 @@ def jobs():
             return
         for sigma in [0, 0.04, 0.05]:
             yield f"free-{sigma}", "FixedWake.py", [0.02, 24, 16, sigma, 60, "free"]
-    elif phase == "contact":
+    elif phase in ("contact", "confirm"):
         for tag in ("short", "trace"):
             for u, offset in [(4, 0), (4, -3), (4, 3), (5, 0), (6, 0)]:
                 yield f"M{u}-{tag}-{offset}", "Angle.py", [u, tag, "M", offset]

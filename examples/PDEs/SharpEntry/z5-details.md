@@ -64,7 +64,7 @@ At 4 m/s, keep pitch .020 and change the outer boundary. The last column uses a 
 |10|.2124|.2629|.2464|.2398|
 |11|.2172|.2683|.2497|—|
 
-The volume limit stops the central bath case at 2.005. Its sixth now just passes, and 7–10 remain high. With +3° the eighth drops to .2040 and all ten available fifths pass. At 9 R even +3° still gives .2157 and .2195 in the last two. The central 3 m/s eighth falls from .2736 on the main grid to .2558 in the bath, just under .2565. At 2 m/s all three bath angles miss fifth 3. At 5 and 6 every available force at the angle endpoints passes across the [checks](z5-edges.csv). The 5 m/s bath lacks fifth 10 for the centre and −3°.
+The volume limit stops the central bath case at 2.005. Its sixth now just passes, and 7–10 remain high. Only +2° and +3° pass both 8 and 9 in the bath. With +3° the eighth drops to .2040 and all ten available fifths pass. No bath run at 4 reaches the eleventh within the volume limit. At 9 R even +3° still gives .2157 and .2195 in the last two. The central 3 m/s eighth falls from .2736 on the main grid to .2558 in the bath, just under .2565. At 2 m/s all three bath angles miss fifth 3. At 5 and 6 every available force at the angle endpoints passes across the [checks](z5-edges.csv). The 5 m/s bath lacks fifth 10 for the centre and −3°.
 
 At 6 R the difference between pitches .018 and .020 stays below .00033 per fifth for central angles at 4, 5 and 6. At 4 the .018 mesh also completes −3° but loses +3°. Every .016 trial with the original cap loses the detached face at opening, even in the bath. There is no demonstrated continuum limit for this release.
 
@@ -80,7 +80,7 @@ The five .016 replays at 6 R show why. The first step opens a gap at all interio
 |5|.813|89.37|15/26|.224|.137|1.025|
 |6|.815|89.46|15/26|.220|.132|1.026|
 
-The threshold first occurs near the join to the cylinder, when the cut is already at 111–113° of arc. [Replays](z5-layer.csv) find nonnegative pressure somewhere in every candidate strip at all 783 full states with a threshold crossing. Each strip has at least three panels. The lack of a continuous tensile path prevents opening. All five remain attached and fold soon after τ=1. At 2 m/s the third and fourth are marginal and the cut control fails before the fifth ends. At 5 the fifth runs low. At 6 the fourth and fifth run low. The first five at 3 and 4 pass. Treat the other 19 fifths as unavailable. This test combines an instantaneous estimate of a shear zero with an assumed gas access rule. Failure cannot distinguish these assumptions or rule out viscous delay.
+The threshold first occurs near the join to the cylinder, when the cut is already at 111–113° of arc. [Replays](z5-layer.csv) find nonnegative pressure somewhere in every candidate strip at all 783 full states with a threshold crossing. Each strip has at least three panels. The lack of a continuous tensile path prevents opening. All five remain attached and fold soon after τ=1. At 2 m/s the third and fourth are marginal and the cut control fails before the fifth ends. At 5 the fifth runs low. At 6 the fourth and fifth run low. The first five at 3 and 4 pass. In total 21 of the 25 computed fifths pass directly. Treat the other 19 fifths as unavailable. This test combines an instantaneous estimate of a shear zero with an assumed gas access rule. Failure cannot distinguish these assumptions or rule out viscous delay.
 
 ## How much of S2 drag comes from the grid?
 
