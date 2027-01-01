@@ -73,6 +73,9 @@ PY
     else
       exec ./placement.py bash Verify.sh seal
     fi ;;
+  spread)
+    cp "$STORE/src/$P/S5/Spread.py" .
+    python3 -B Spread.py --apply | tee "$STORE/logs/spread-$OAR_JOB_ID" ;;
   progress)
     cp "$STORE/src/$P/S5/Progress.py" .
     shift

@@ -2,6 +2,7 @@
 """Extend the S3 reductions with clocks, independent recoil and wall sectors."""
 from collections import defaultdict
 import csv
+import json
 import math
 from pathlib import Path
 from statistics import median
@@ -33,6 +34,17 @@ def process(folder):
     case, name = row['case'], folder.parent.name
     assert (name, case) not in trials
     trials[name, case] = row
+    moved = folder/'affinity.json'
+    if moved.exists():
+        change = json.loads(moved.read_text())
+        assert (change['before'],change['domain'],change['pid'])==(row['cpu'],row['domain'],row['pid'])
+        observed = np.loadtxt(folder/'placement')[:,3]
+        expected = np.where(np.arange(len(observed)) < change['samples'], row['cpu'], change['after'])
+        row.update(cpu_misses=int(sum(observed!=expected)), final_cpu=change['after'],
+                   switch_step=change['steps'], switch_sample=change['samples'],
+                   cache=change['cache'], before_steps_s=change['steps']/np.loadtxt(folder/'placement')[change['samples']-1,0])
+        if 'steps' in row:
+            row['after_steps_s'] = (row['steps']-change['steps'])/(row['seconds']-change['steps']/row['before_steps_s'])
     assert 'S5_CHART='+str(chart(name)) in (folder/'command').read_text().split()
     print(name, case, row['status'], *(f'{row[k]:.6g}' for k in ['end_ms','et','en','contact_ms','plane_ms','t99_ms'] if k in row),
           row.get('ledger_pass'), row.get('reason'))

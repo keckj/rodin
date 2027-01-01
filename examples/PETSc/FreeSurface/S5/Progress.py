@@ -15,6 +15,8 @@ for file in sorted(Path().glob("N*/runs/*/*/meta.json")):
     if not lines or not (folder/'placement').exists():
         continue
     dt, node, cpu, actual, local, remote, usage, rate = (folder/'placement').read_text().splitlines()[-1].split()
+    if (folder/"affinity.json").exists():
+        cpu = json.loads((folder/"affinity.json").read_text())["after"]
     last = lines[-1].split(b',')
     print(f"{meta['batch']:10} {meta['case']} {len(lines):4} {len(lines)*meta['step']*.001:7.3f} ms",
           f"{float(dt)/len(lines):5.2f} s/step {int(last[29]):4} sweeps",
