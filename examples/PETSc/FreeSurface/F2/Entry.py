@@ -48,7 +48,10 @@ try:
     if method=="s2":
         history = approach()
     else:
-        from Fraction import simulate
+        if case=="cut":
+            from Cut import simulate
+        else:
+            from Fraction import simulate
         history = simulate(case,method,n,k,gap,end,*extra)
     with open("history.csv","w") as f:
         writer = csv.DictWriter(f,history[0].keys(),lineterminator="\n")

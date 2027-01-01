@@ -18,13 +18,18 @@ def portion(level):
     result[two] = ca*cb+ca*(1-cb)*db+(1-ca)*da*db
     return result
 
-def column(case,n,gap,width,phase):
+def column(case,n,gap,width,phase,tilt):
     side = 1 if width>0 else abs(width)/n
     axis = np.linspace(0,side,abs(width)+1)
     z = np.arange(5*n//4+1)/n
     if phase:
         z = np.r_[0.,z[:-1]+phase/n,z[-1]]
     x,t = grid([axis,axis,z])
+    if tilt:
+        inside = (x[:,2]>0)&(x[:,2]<1+gap)
+        shift = ((np.rint(x[:,0]*n)+np.rint(x[:,1]*n))%2)*2-1
+        x[inside,2] += tilt*shift[inside]/n
+        assert volume(x,t).min()>0
     z = x[:,2]
     base = z.copy()
     if case=="piston":
@@ -37,14 +42,14 @@ def column(case,n,gap,width,phase):
             return x
     return x,t,at,base,1./side**2
 
-def simulate(case,method,n,k,gap,end,width="2",phase="0"):
+def simulate(case,method,n,k,gap,end,width="2",phase="0",tilt="0"):
     dt = 1/(k*n)
     count = round(end/dt)
     cap = case=="cap"
     if cap:
         x,t,at,labels,factor = sector(n,gap)
     else:
-        x,t,at,labels,factor = column(case,n,gap,(-2 if width=="iso" else int(width)),float(phase))
+        x,t,at,labels,factor = column(case,n,gap,(-2 if width=="iso" else int(width)),float(phase),float(tilt))
     h = None
     if case!="column":
         path = paths(at,t,count,dt)
@@ -62,6 +67,9 @@ def simulate(case,method,n,k,gap,end,width="2",phase="0"):
             elif h is None:
                 h = UnitMesh(at(i*dt),t,at((i+1)*dt),dt)
             if i==0:
+                if float(tilt):
+                    assert case=="column" and not float(phase)
+                    h.layer = np.rint(h.x[h.t,2]*n).min(axis=1).astype(int)
                 wall = h.bound & (labels[h.f]==0).all(axis=1)
                 port = h.bound & (labels[h.f]==labels.max()).all(axis=1)
                 if cap:
@@ -222,7 +230,7 @@ def support(h,m,wall,case):
     else:
         # Column symmetry fixes the normal line. Orient it toward higher fill.
         _,layer = np.unique(h.x[h.t,2].min(axis=1),return_inverse=True)
-        layer = layer.ravel()
+        layer = getattr(h,"layer",layer.ravel())
         avg = np.bincount(layer,weights=m)/np.bincount(layer,weights=h.v)
         slope = np.diff(np.r_[0.,avg,0.])
         sign = np.where((slope[:-1]+slope[1:])>=0,1.,-1.)
