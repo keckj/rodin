@@ -98,6 +98,7 @@ namespace
     int m_n, m_m, m_k, m_plane, m_size;
     Real m_g, m_origin = 0, m_bottom;
     int m_order;
+    Real m_filter;
     Field m_area, m_eta, m_phi, m_free, m_flux, m_rhs, m_diag, m_slope, m_depth;
     std::array<Field, 7> m_coeff;
     std::array<int, 7> m_offset;
@@ -302,6 +303,32 @@ namespace
       }
     }
 
+    // Apply the square of a mass-lumped line Laplacian in each direction.
+    // The operator preserves the lumped mean, including on graded strips.
+    void smooth(Field& trace, Real dt)
+    {
+      Real h = m_x.x[m_n / 2 + 1];
+      for (int a : {1, m_n})
+      {
+        const auto& line = a == 1 ? m_x : m_y;
+        auto laplace = [&](const Field& f, Field& diff) {
+          for (int i = 0; i < m_plane; ++i)
+          {
+            int k = (i / a) % line.x.size();
+            Real value = k ? (f[i - a] - f[i]) * line.stiffness[k - 1] : 0;
+            if (k + 1 < int(line.x.size()))
+              value += (f[i + a] - f[i]) * line.stiffness[k];
+            diff[i] = h * h * value / line.mass[k];
+          }
+        };
+        laplace(trace, m_ap);
+        laplace(m_ap, m_p);
+        // A uniform alternating mode has eigenvalue 16 after squaring.
+        for (int i = 0; i < m_plane; ++i)
+          trace[i] -= m_filter * (dt / h) * m_p[i] / 16;
+      }
+    }
+
     // Translate both surface traces by the prescribed horizontal increment.
     void remesh(Real delta)
     {
@@ -355,7 +382,7 @@ namespace
     }
 
     public:
-      Water(Real h, Real patch, Real width, Real g, int order)
+      Water(Real h, Real patch, Real width, Real g, int order, Real filter)
         : m_x(grid(h, patch, width, true)),
           m_y(grid(h, patch, width)),
           m_s(grid(h, 0, width)),
@@ -367,6 +394,7 @@ namespace
           m_g(g),
           m_bottom(width),
           m_order(order),
+          m_filter(filter),
           m_area(m_plane),
           m_eta(m_plane),
           m_phi(m_size),
@@ -392,7 +420,8 @@ namespace
           << std::setprecision(13)
           << "t,x,d,B,L,area,rim,wake,frontB,frontL,rearB,rearL,bellyB,bellyL,mass,Px,Pz,"
              "E,work,absWork,dm,dx,dz,de,slope,residual,cg,dofs,peak,fx,fz,wallX,wallZ,"
-             "kick,geometry,trace,pressure,exportE,exportZ,exportX,exportM"
+             "kick,geometry,trace,pressure,exportE,exportZ,exportX,exportM,frontA,rearA,"
+             "bellyA"
           << std::endl;
         m_profiles << "t,x,y,z,p\n" << std::setprecision(10);
       }
@@ -405,6 +434,11 @@ namespace
         if (m_origin == 0 && old.t == 0)
           std::fill(m_depth.begin(), m_depth.end(), 1);
         remesh(body.x - old.x);
+        if (m_filter > 0)
+        {
+          smooth(m_free, dt);
+          smooth(m_eta, dt);
+        }
         assemble();
         contact(body, dt);
         tank(dt);
@@ -418,6 +452,7 @@ namespace
         Real px = 0, pz = 0, mass = 0, energy = 0, area = 0, rim = 0, wake = 0, slope = 0,
              peak = 0;
         Pair impulse{};
+        std::array<Real, 3> sectorArea{};
         for (int j = 0; j < m_plane; ++j)
         {
           Real x = m_x.x[j % m_n] + m_origin - body.x, y = m_y.x[j / m_n];
@@ -447,6 +482,7 @@ namespace
             m_zones[zone].b += brake;
             m_zones[zone].l += lift;
             area += w / nz;
+            sectorArea[zone] += w / nz;
             peak = std::max(peak, dp / dt);
           }
           if (save && std::abs(x) < 2 && y < 1.6)
@@ -482,7 +518,10 @@ namespace
                   << impulse.l / dt << ',' << m_wall.b << ',' << m_wall.l << ','
                   << m_inelastic << ',' << m_geometry << ',' << m_change << ',' << m_sweep
                   << ',' << m_energyOut << ',' << m_removed.l << ',' << m_removed.b << ','
-                  << m_massOut << std::endl;
+                  << m_massOut;
+        for (auto part : sectorArea)
+          std::cout << ',' << part;
+        std::cout << std::endl;
         constexpr Real steep = 6;
         return std::isfinite(dm + dx + dz + de) && slope < steep && m_residual <= 1e-7;
       }
@@ -491,12 +530,12 @@ namespace
 
 int main(int argc, char** argv)
 {
-  if (argc != 10)
+  if (argc != 10 && argc != 11)
     return 2;
   Motion path(argv[1]);
   Real dt = std::stod(argv[2]), end = std::stod(argv[3]);
   Water water(std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]),
-    std::stod(argv[7]), std::stoi(argv[9]));
+    std::stod(argv[7]), std::stoi(argv[9]), argc == 11 ? std::stod(argv[10]) : 0);
   int every = std::stoi(argv[8]);
   for (int j = 1; (j - 1) * dt < end - 1e-10; ++j)
   {

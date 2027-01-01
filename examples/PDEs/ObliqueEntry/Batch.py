@@ -50,6 +50,28 @@ def jobs():
             ("rough",.08,.01,4,2),("match",.04,.005,4,1.6),
             ("long",.10,.04,4,30.2 if case=="W2" else 46.0)]:
             yield tag,"Replay",[root/(case+".dat"),u,h,width,end,dt,round((.4 if tag=="long" else .1)/dt)]
+    elif phase=="damping":
+        for tag,h,step,width,patch in [("base",.03,.0005,3,.43),("fine",.0225,.0005,3,.43),("time",.03,.00025,3,.43)]:
+            yield f"E1-{tag}","Water",[root/"E1.dat",step,.03,h,patch,width,9.81*.0035/100,round(.005/step),3,1.]
+        for tag,h,step in [("base",.05,.002),("fine",.04,.002),("time",.05,.001)]:
+            for case,R in [("Z2",.02223),("cap",.02964)]:
+                yield case+"-"+tag,"Water",[root/(case+".dat"),step,.2,h,.9,5,9.81*R/36,round(.05/step),3,1.]
+    elif phase in ["filterW2","filterW4"]:
+        case=phase[-2:]
+        u=58.41 if case=="W2" else 56.69
+        for tag,h,step,width,strength in [
+            ("base",.10,.04,4,1),("fine",.08,.04,4,1),("time",.10,.02,4,1),("wide",.10,.04,5,1),
+            ("mild",.10,.04,4,.5),("high",.10,.04,4,2),
+            ("short",.06,.01,4,1),("shortFine",.05,.01,4,1),("shortTime",.06,.005,4,1)]:
+            short=tag.startswith("short")
+            end=2.0 if short else (30.2 if case=="W2" else 46.0)
+            yield tag,"Water",[root/(case+".dat"),step,end,h,.84 if short else 1.15,width,9.81*.0035/u**2,round((.1 if short else .4)/step),3,strength]
+    elif phase=="diagonal":
+        for case,u,stop,plane in [("W2",58.41,1.6,30.2),("W4",56.69,1.4,46)]:
+            for tag,h,dt,width,end in [
+                ("s3",1/30,.005,4,stop),
+                ("longfine",.08,.04,4,plane),("longtime",.10,.02,4,plane),("longwide",.10,.04,5,plane)]:
+                yield case+"-"+tag,"Replay",[root/(case+".dat"),u,h,width,end,dt,round((.1 if tag=="s3" else .4)/dt)]
     else:
         raise ValueError(phase)
 
