@@ -11,6 +11,7 @@
 #include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <numbers>
 
 namespace
 {
@@ -112,7 +113,7 @@ namespace
     Pair m_impulse{}, m_wall{}, m_removed{};
     Real m_work = 0, m_absWork = 0, m_massOut = 0, m_energyOut = 0;
     std::array<Pair, 3> m_zones{};
-    std::ofstream m_profiles{"surface.csv"};
+    std::ofstream m_profiles;
 
     Real derivative(const Field& f, int i, int axis) const
     {
@@ -383,10 +384,11 @@ namespace
     }
 
     public:
-      Water(Real h, Real patch, Real width, Real g, int order, Real filter)
+      Water(Real h, Real patch, Real width, Real g, int order, Real filter,
+        bool test = false, Real column = 0)
         : m_x(grid(h, patch, width, true)),
           m_y(grid(h, patch, width)),
-          m_s(grid(h, 0, width)),
+          m_s(grid(h, column, width)),
           m_n(m_x.x.size()),
           m_m(m_y.x.size()),
           m_k(m_s.x.size()),
@@ -417,6 +419,8 @@ namespace
           c.resize(m_size);
         for (int j = 0; j < m_plane; ++j)
           m_area[j] = m_x.mass[j % m_n] * m_y.mass[j / m_n];
+        if (test)
+          return;
         std::cout
           << std::setprecision(13)
           << "t,x,d,B,L,area,rim,wake,frontB,frontL,rearB,rearL,bellyB,bellyL,mass,Px,Pz,"
@@ -424,7 +428,54 @@ namespace
              "kick,geometry,trace,pressure,exportE,exportZ,exportX,exportM,frontA,rearA,"
              "bellyA"
           << std::endl;
+        m_profiles.open("surface.csv");
         m_profiles << "t,x,y,z,p\n" << std::setprecision(10);
+      }
+
+      // Harmonic mode on a wavy top in a box of half-width and depth one.
+      void check(Real h)
+      {
+        const Real pi = std::numbers::pi, k = std::sqrt(2.) * pi;
+        constexpr Real height = .1;
+        Real f2 = 0, e2 = 0, q2 = 0, dq2 = 0;
+        Field exact(m_size), flux(m_plane);
+        for (int j = 0; j < m_plane; ++j)
+        {
+          Real x = m_x.x[j % m_n], y = m_y.x[j / m_n];
+          Real u = std::cos(pi * x) * std::cos(pi * y);
+          Real gx = -pi * std::sin(pi * x) * std::cos(pi * y);
+          Real gy = -pi * std::cos(pi * x) * std::sin(pi * y);
+          m_eta[j] = height * u;
+          Real r = k * (1 + m_eta[j]);
+          m_free[j] = u * std::cosh(r) / std::cosh(k);
+          flux[j] = (u * k * std::sinh(r) - height * (gx * gx + gy * gy) * std::cosh(r)) /
+            std::cosh(k);
+          for (int l = 0; l < m_k; ++l)
+            exact[j + l * m_plane] = u * std::cosh(r * (1 - m_s.x[l])) / std::cosh(k);
+        }
+        m_iterations = 0;
+        assemble();
+        harmonic();
+        for (int j = 0; j < m_plane; ++j)
+        {
+          q2 += m_area[j] * square(flux[j]);
+          dq2 += m_area[j] * square(m_flux[j] / m_area[j] - flux[j]);
+          for (int l = 0; l < m_k; ++l)
+          {
+            Real volume = m_area[j] * m_s.mass[l] * m_depth[j];
+            int i = j + l * m_plane;
+            e2 += volume * square(m_phi[i] - exact[i]);
+            f2 += volume * square(exact[i]);
+          }
+        }
+        Field ones(m_size, 1);
+        apply(ones, m_ap);
+        std::cout << std::setprecision(12) << h << ',' << m_k << ','
+                  << (m_s.x.back() - m_s.x[m_k - 2]) << ',' << m_size << ','
+                  << std::sqrt(e2 / f2) << ',' << std::sqrt(dq2 / q2) << ','
+                  << std::sqrt(
+                       std::inner_product(m_ap.begin(), m_ap.end(), m_ap.begin(), 0.))
+                  << ',' << m_iterations << std::endl;
       }
 
       bool step(Point old, Point body, bool save)
@@ -545,6 +596,18 @@ namespace
 
 int main(int argc, char** argv)
 {
+  if (argc == 2 && std::string(argv[1]) == "check")
+  {
+    std::cout
+      << "h,layersPlusOne,bottomPitch,dofs,phiError,fluxError,constantResidual,iterations"
+      << std::endl;
+    for (Real column : {0., 1.})
+    {
+      for (Real h : {.125, .0625, .03125, .025})
+        Water(h, 1, 1, 0, 0, 0, true, column).check(h);
+    }
+    return 0;
+  }
   if (argc != 10 && argc != 11)
     return 2;
   Motion path(argv[1]);

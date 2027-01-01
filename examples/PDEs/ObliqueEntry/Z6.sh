@@ -20,6 +20,7 @@ if [[ $1 == init ]]; then
   mkdir "$Q1"/{out,runs,code}
   cp -a "$base"/{stack,build,src} "$Q1/"
   cp -a "$old"/z2/fmt "$Q1/"
+  cp -r ../z5/style "$Q1/"
   cp -a "$Q1/src/$p"/{L1,S2} inputs/
   (cd inputs && sha256sum *.csv L1/{Line.h,Line.cpp,Water.h} S2/Power.h) > logs/inputs.sha256
 fi
