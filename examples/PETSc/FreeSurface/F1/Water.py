@@ -194,7 +194,7 @@ class Mesh:
                      flux_excess=violation,gcl=self.gcl)
         return post,p,load,rate,stats
 
-    def transport(self,m,u,rate,open_face):
+    def transport(self,m,u,rate,open_face,correct=False):
         """Implicit upwind transfer of P0 fraction and momentum using one signed sweep per face."""
         a,b = self.left,self.right
         # The smallest magnitude sweep consistent with each outgoing request.
@@ -203,6 +203,10 @@ class Mesh:
         port = self.bound & open_face
         q[port] = np.maximum(0,rate[a[port]])  # no incoming water at an air boundary
         i,j = np.where(q>=0,a,b)//4,np.where(q>=0,b,a)//4
+        correction = 0.
+        if correct:
+            q,correction = self.capacity(m,q,port)
+            i,j = np.where(q>=0,a,b)//4,np.where(q>=0,b,a)//4
         interior = ~self.bound
         flux = np.abs(q)
         out = np.bincount(i,weights=flux,minlength=len(m))
@@ -219,6 +223,26 @@ class Mesh:
         mix = .5*(m@dot(v-u,v-u)+(flux[interior]*c[i[interior]])@dot(
             v[j[interior]]-v[i[interior]],v[j[interior]]-v[i[interior]]))
         defect = (self.new[:,None]*y-rhs).sum(axis=0)+flux[port]@y[i[port]]
-        return new,v,dict(volume=abs(defect[0]),transport_P=norm(defect[1:]),mixing=loss,
+        return new,v,dict(correction=correction,volume=abs(defect[0]),transport_P=norm(defect[1:]),mixing=loss,
             mix_error=abs(loss-mix),under=max(0.,-c.min()),over=max(0.,c.max()-1.),
             fill=norm(c-1),export=flux[port]@c[i[port]],local=norm(h@y-rhs))
+
+    def capacity(self,m,q,port):
+        """Correct the signed donor sweeps for a sufficient upper bound on filling."""
+        interior = ~self.bound
+        i,j = self.left//4,self.right//4
+        outgoing = np.flatnonzero(interior|port)
+        incoming = np.flatnonzero(interior)
+        a = sp.coo_matrix((np.r_[np.ones(len(outgoing)),-np.ones(len(incoming))],
+                           (np.r_[i[outgoing],j[incoming]],np.r_[outgoing,incoming])),
+                           shape=(len(m),len(q))).tocsr()
+        need = m-self.new-a@q
+        if need.max()<=1.e-14:
+            return q,0.
+        # Minimise the Euclidean correction on open faces. The dual is an
+        # element graph Laplacian. Ports discharge only, since mu >= 0.
+        mu,residual,_ = obstacle(a@a.T,need)
+        if residual>tol:
+            raise ValueError(f"capacity residual {residual}")
+        change = a.T@mu
+        return q+change,norm(change)

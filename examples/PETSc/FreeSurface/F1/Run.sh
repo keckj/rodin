@@ -26,6 +26,7 @@ case "$1" in
   batch)
     rsync -a "$STORE/src/$P/F1/" "src/$P/F1/"
     shift
+    export FOLD_LIBS="$LD_LIBRARY_PATH"
     exec env -u LD_LIBRARY_PATH python3 -u "src/$P/F1/Batch.py" "$@" ;;
   forms)
     rsync -a "$STORE/src/$P/F1/" "src/$P/F1/"
@@ -33,7 +34,7 @@ case "$1" in
     trap 'cp forms.log "$STORE/logs/"' EXIT
     cmake --build build --target help > forms.log 2>&1
     cmake -S src -B build >> forms.log 2>&1
-    cmake --build build --target FoldForms -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
+    cmake --build build --target FoldForms FoldResponse -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
     tail -4 forms.log ;;
   init|build)
     rsync -a "$STORE/src/" src/
