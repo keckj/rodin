@@ -50,6 +50,9 @@ try:
     else:
         if case in ("cut","glide"):
             from Cut import simulate
+        elif case in ("ram","gate","harmonic"):
+            from Controls import simulate
+            gap = end = 1.
         elif case=="drop":
             from Nose import simulate
             gap = end = (2*int(extra[0])+1)/5
