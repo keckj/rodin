@@ -30,3 +30,11 @@ The fixed tank and reconstructed column show promising convergence with the plan
 ## Z4 controls after the free recoil pilot
 
 Score h≈1/16 at Δτ=1/96, radius and depth 6, against the 27 measured Z4 intervals. Check n=12 and 24 at the same step, 1/192 at n=16, tank 9 at n=16. Check gross losses under joint refinement. Keep the Z4 comparison for fraction water including the loss ledger. Also report the raw mechanical energy defect used for the lossless potential flow model. Neither force nor dissipation may be rescaled.
+
+## Supplemental contact decision after seeing the half-speed result
+
+At the smaller step 1/16, the advancing wall and counter-moving water together give a premature impulse near .12 at h=1/64. A narrowing pulse still fails. Treat results with the any-touch mask as diagnostic until that is resolved. Test the centroid (one-point face quadrature), full support and the planar normal from symmetry. Compare all frames and the shifted grid, and check a further step reduction. Apply a surviving rule to the cap and physical gates in order. Keep the existing late-time runs and do not infer a score from an ineligible rule.
+
+## Full wall support for qualification
+
+Choose the full owner test because the pressure multiplier acts over a whole face. Apply it when the initial filling of that tetrahedron is at least 1−1e−12. This is the existing fractional tolerance. Keep the reconstructed plane in transport. Retain all of the centroid and any-touch comparisons. Compare full support at exactly the Z4 primary and independent settings. If it passes, follow with E1 then S4 then A. Use no measured force to adjust the rule.

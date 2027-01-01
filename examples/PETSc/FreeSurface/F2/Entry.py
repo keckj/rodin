@@ -29,7 +29,8 @@ def approach():
     line = f"{gap} 10 early .0262 10 90 0 {step} {2*step} 3 {end} {dt} 35 0\n"
     Path("input").write_text(line)
     env = dict(os.environ,LD_LIBRARY_PATH=os.environ["FOLD_LIBS"])
-    with subprocess.Popen([root/"build"/base/"FoldApproach"],env=env,stdin=subprocess.PIPE,text=True) as proc:
+    program = "FoldExtended" if extra==["extended"] else "FoldApproach"
+    with subprocess.Popen([root/"build"/base/program],env=env,stdin=subprocess.PIPE,text=True) as proc:
         print("Approach",proc.pid,flush=True)
         proc.communicate(line)
         assert proc.returncode==0

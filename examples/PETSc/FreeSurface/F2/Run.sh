@@ -36,7 +36,7 @@ case "$1" in
     trap 'cp forms.log "$STORE/logs/"' EXIT
     cmake --build build --target help > forms.log 2>&1
     cmake -S src -B build >> forms.log 2>&1
-    cmake --build build --target FoldForms FoldApproach FoldStep -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
+    cmake --build build --target FoldForms FoldApproach FoldStep FoldExtended -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
     tail -4 forms.log ;;
   init|build)
     rsync -a "$STORE/src/" src/
