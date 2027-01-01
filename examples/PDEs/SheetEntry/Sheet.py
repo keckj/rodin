@@ -219,6 +219,27 @@ class Sheet(Entry):
             half = r[s.ids[1::2]] / 2
             return r[s.ids[::2]] + np.r_[0.0, half] + np.r_[half, 0.0]
 
+        if self.a.correct:
+            for j, (b, c, s, side, bottom, axis) in enumerate(vol.parts):
+                Q = lump(flux[j])[0] / lump(s.load(1.0, n))[0]
+                surface = f[j]
+                ar = arc(surface)
+                deriv = CubicSpline(ar, surface)(0.0, 1)
+                tr, tz, us = deriv / np.linalg.norm(deriv[:2])
+                dr, dz, dp = fsA[j, 0] / surface[0, 0]
+                beta = -tz * dr + tr * dz
+                ua = (dp - us * (tr * dr + tz * dz) - Q * beta) / (1 + beta**2)
+                un = Q + beta * ua
+                ur, uz = us * tr - un * tz, us * tz + un * tr
+                projected = dot(tipT[j], np.array([ur, uz]) - W[j])
+                dq = self.a.correct * (projected - q[j])
+                da = self.a.correct * (ua - tipUa[j])
+                load[j] += c.load(dq - aq[j] / np.sin(angle[j]) * da, n)
+                q[j] += dq
+                tipUa[j] += da
+            phi = vol.solve(s.ids, fs[:, :, 2], load, extra)
+            flux = vol.apply(phi) - load
+
         vel, rate, bc = [], [], []
         dt = self.a.cap
         for j, (b, c, s, side, bottom, axis) in enumerate(vol.parts[:nr]):
@@ -436,6 +457,7 @@ class Sheet(Entry):
             pTheta=theta[sector, 2 * panel + 1],
             qmin=q.min(),
             qRear=q[-1],
+            qMeasured=dot(tipT[-1], vel[-1, 0, :2] - W[-1]),
             qFront=q[0],
             outerRear=gap[-1],
             intoTurn=-dot(tipT[-1], CubicSpline(arc(f[-1]), f[-1])(0.0, 1)[:2]),
@@ -680,6 +702,7 @@ def options():
     parser.add_argument("case", choices=["Z2", "Z4", "E1"])
     parser.add_argument("--save", action="store_true")
     parser.add_argument("--resume")
+    parser.add_argument("--correct", type=float, default=0.0)
     parser.add_argument("--retry", action="store_true")
     parser.add_argument("--lip", choices=["reaction", "extend"])
     parser.add_argument("--grade", type=float, default=0.0)

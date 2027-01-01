@@ -122,6 +122,8 @@ def summarize(folder):
         method=arg("map", "harmonic"),
         direct="--full" in args,
         gravity="--zero" not in args,
+        retry="--retry" in args,
+        correct=arg("correct", 0.0),
         upwind=arg("upwind", 0.0),
         grading=arg("grade", 0.0),
         lip=arg("lip", "fixed"),
@@ -133,6 +135,7 @@ def summarize(folder):
         align="--align" in args,
         resume=arg("resume", ""),
         rejected=folder.parent.name in ("early", "trial"),
+        diagnostic=folder.parent.name not in ("vertical", "match", "onset", "opened", "verify"),
         rc=rc,
         reason=next((v for v in reversed(log) if "Error:" in v), log[-1] if log else ""),
     )
