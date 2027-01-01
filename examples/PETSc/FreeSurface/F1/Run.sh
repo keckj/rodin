@@ -23,6 +23,18 @@ if [[ $1 == init ]]; then
   for f in stack/*-install/lib/pkgconfig/*.pc; do sed -i "s|^prefix=.*/stack/|prefix=$S/|g" "$f"; done
 fi
 case "$1" in
+  batch)
+    rsync -a "$STORE/src/$P/F1/" "src/$P/F1/"
+    shift
+    exec env -u LD_LIBRARY_PATH python3 -u "src/$P/F1/Batch.py" "$@" ;;
+  forms)
+    rsync -a "$STORE/src/$P/F1/" "src/$P/F1/"
+    cp "$STORE/src/$P/CMakeLists.txt" "src/$P/"
+    trap 'cp forms.log "$STORE/logs/"' EXIT
+    cmake --build build --target help > forms.log 2>&1
+    cmake -S src -B build >> forms.log 2>&1
+    cmake --build build --target FoldForms -j "$(./placement.py)" >> forms.log 2>&1 || { tail -45 forms.log; exit 1; }
+    tail -4 forms.log ;;
   init|build)
     rsync -a "$STORE/src/" src/
     export SLOT_LIMIT=$(python3 -B - <<'PY'
