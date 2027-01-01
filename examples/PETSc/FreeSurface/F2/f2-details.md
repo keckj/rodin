@@ -108,3 +108,32 @@ Both finer 50 μs A settings use three transfers. At k=6 with three transfers th
 4. **Rotate the window.** Carry global rotation separately and keep the exterior fixed in that rotating frame. Use full wall support. Compare one transfer per step with the split series. The .10 R, 25 μs case is identical in both prescriptions and is counted once.
 
 In S3 itself the horizontal and upward ratios at .05 R, 25 μs are .87512 and .66478. Its upward range over the four finest settings is .02316. Its independent radius change is −.03229. Both exceed .020. The comparison below tests F2 separately with the same rule.
+
+## Shot A against S3
+
+[Every attempt](f2-A.csv) · [Same-time traces](f2-A-history.csv) · [Signed changes](f2-A-changes.csv) · [S3](f2-s3.csv)
+
+All ten simple displacement extensions in spread stopped, nine at negative volume and one in the pressure solve. In band the four 30 ms completions still had support in every step of the final 2 ms. None confirmed departure. Three others exhausted pressure iterations and one inverted. A first subcycle launch stopped on seven argument errors before any calculation. All eight rotating cases and the seven distinct split cases finished. They confirm departure with no later load, valid ledgers and zero net pull.
+
+**Single transfer.** At .05 R and 50 μs the first loaded endpoint is .250 ms with .03451 R remaining clearance. Ballistic tangency is .45464 ms. This case has .00334 vertical impulse in incident units by tangency. At 6 ms the horizontal ratio is .85423. At departure it is .78902. Halving the step changes that last number by +.07653. Three material cones reverse during the run. The horizontal range .08028 fails and the N6 upward change −.02271 fails as well.
+
+**Split transfers.** At the same pitch and 50 μs, three transfers reduce first-step donor limits from 15188 to 4600, counted over all transfers. The first loaded endpoint moves to .550 ms. The horizontal ratios at 6 ms and departure become .93220 and .87652. Projection and mixing drop from .08503 and .15270 of launch energy to .04422 and .10081. The changed timing and loss explain why the single-transfer solution cannot be accepted on the strength of the balances. None of the eight selected cases has pre-tangency impulse or a reversed cone.
+
+In the table Δ means F2 minus the paired S3 value at each method's first confirmed departure. Times are in ms from initialization. The last two columns give projection and mixing as percentages of initial kinetic energy at 30 ms.
+
+|N|h/R|μs|Tank R|Exit|Horizontal|Δ|Upward|Δ|P %|M %|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|4|.10|50|4|17.300|.87232|−.00199|.64896|−.01121|4.77|11.53|
+|4|.10|25|4|17.125|.87245|−.00782|.65202|+.00337|3.76|12.45|
+|4|.0625|50|4|16.500|.87315|+.00625|.66946|−.00522|4.40|10.90|
+|4|.0625|25|4|16.175|.87538|−.00347|.66727|+.01152|3.22|11.93|
+|4|.05|50|4|16.450|.87651|+.01302|.66270|−.01620|4.42|10.08|
+|4|.05|25|4|16.200|.87782|+.00270|.66407|−.00071|3.33|11.20|
+|4|.0625|25|8|16.175|.87945|−.00760|.67352|+.05006|3.41|13.53|
+|6|.0625|25|4|16.050|.88155|−.00068|.66810|+.02077|3.23|10.77|
+
+At .05 R and 25 μs departure is .625 ms earlier than S3. Projection .3031 J and mixing 1.0181 J differ from S3 by −.239 and +.662 percentage points of initial energy. The tool for the signed comparisons sums the two impulse losses and wall works from the S3 records. The largest upward difference +.05006 is in the wider tank. Widening the tank increases F2 by .00625 while it decreases S3 by .03229.
+
+**Numerical decision.** The four fine settings span .00467 horizontal and .00676 upward. The signed joint changes are +.00467 and −.00539. The independent radius changes are +.00406 and +.00625. The N6 changes are +.00616 and +.00083. All are within .020. Over the selected eight runs the maximum coupled mismatch is 9.999e−7 or less. The largest water residual is below 1.51e−11, the combined ledger below 9e−13 and the film residual below 6e−12. This passes the A comparison required by F1.
+
+**Measurement.** The Belden horizontal interval is .785–.865. The four fine results lie .00815 to .01282 above it. The model loses too little horizontal speed in A. The upward interval is .660–.740 and the four results lie inside it. No model parameter changed in response.
