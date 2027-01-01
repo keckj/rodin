@@ -34,6 +34,12 @@ def process(folder):
     case, name = row['case'], folder.parent.name
     assert (name, case) not in trials
     trials[name, case] = row
+    saved = Path("checkpoint")/str(row['job'])/row['run']
+    if saved.exists():
+        for fn in ('trace.csv','sectors.csv','placement'):
+            buf = (saved/fn).read_bytes()
+            assert (folder/fn).read_bytes().startswith(buf)
+        row['checkpoint_steps'] = (saved/'trace.csv').read_bytes().count(b'\n')-1
     moved = folder/'affinity.json'
     if moved.exists():
         change = json.loads(moved.read_text())
@@ -51,8 +57,6 @@ def process(folder):
     if 'steps' not in row:
         return
     a = np.genfromtxt(folder/'trace.csv', delimiter=',', names=True, ndmin=1).view(np.recarray)
-    if row['status'] != 'done':
-        return
     old = Path('prior')/name/(case+'.csv')
     if old.exists():
         assert old.read_bytes() == (folder/'trace.csv').read_bytes()
@@ -63,6 +67,8 @@ def process(folder):
             prior = (prefix/fn).read_bytes()
             assert (folder/fn).read_bytes().startswith(prior)
         row['prefix_steps'] = (prefix/'trace.csv').read_bytes().count(b'\n')-1
+    if row["status"] != "done":
+        return
     radius = .0262
     speed = row['U_m_s']
     theta = math.radians(row['down_deg'])
@@ -115,6 +121,18 @@ def process(folder):
     assert abs((end-first)*dt*1000-row['contact_ms']) < 1.e-7
     assert abs((almost-first)*dt*1000-row['t99_ms']) < 1.e-7
     assert abs(x[j]/incident-row['et']) < 1.e-6 and abs(z[j]/down-row['en']) < 1.e-6
+    if len(up) and first <= up[0] < end:
+        i = up[0]
+        # Include the crossing step only in the "through plane" part.
+        tail = sums[i+1:end]
+        row.update(plane_step=i+1, plane_support_N=scale*sums[i,11]/dt,
+                   plane_wet_R2=sums[i,8], post_plane_abs_frac=tail[:,11].sum()/scalar[-1],
+                   post_plane_brake_Ns=scale*tail[:,2].sum(),
+                   post_plane_lift_Ns=scale*tail[:,3].sum(),
+                   height_exit_mm=h[end]*1000)
+    # A clock from the integer step count avoids drift at an inclusive limit.
+    row.update(contact_ms=(end-first)*row['dt_us']/1000,
+               t99_ms=(almost-first)*row['dt_us']/1000)
     row.update(loaded_steps=int(loaded.sum()), gaps=int(end-first-loaded[:end].sum()),
                late_loads=int(loaded[end:].sum()), wet_exit_R2=sums[j,8],
                peak_exit_fill=s[j,:,9].max(), wet_min_after_R2=min(sums[end:,8]),
@@ -183,10 +201,12 @@ def audit(final):
     done = [r for r in rows if r['status']=='done']
     print('Archived',len(rows),'completed',len(done),'eligible',sum(bool(r.get('eligible')) for r in rows))
     print('Identical S3 histories',sum(r.get('S3_identical',False) for r in rows))
+    print('Reboot snapshots reproduced',sum('checkpoint_steps' in r for r in rows))
     print('Interrupted prefixes reproduced',sum('prefix_steps' in r for r in rows),
           'steps',sum(r.get('prefix_steps',0) for r in rows))
     if final:
         assert set(trials)=={(r[0],r[1]) for r in matrix()}
+        assert sum('checkpoint_steps' in r for r in rows)==len(list(Path('checkpoint').glob('*/*/*/meta.json')))
         assert sum(r.get('S3_identical',False) for r in rows)==4
         assert sum('prefix_steps' in r for r in rows)==len(list(Path('interrupted').glob('*/*/result')))
     groups = defaultdict(list)

@@ -92,6 +92,7 @@ PY
       cp "$STORE/../s3/runs/first/$shot-vent-0.0625-25-4/trace.csv" "prior/coarse/$shot.csv"
       cp "$STORE/../s3/runs/fine/$shot-vent-0.05-25-4/trace.csv" "prior/base/$shot.csv"
     done
+    if [[ -d $STORE/checkpoint ]]; then rsync -a "$STORE/checkpoint/" checkpoint/; fi
     if [[ -d $STORE/interrupted ]]; then rsync -a "$STORE/interrupted/" interrupted/; fi
     rsync -a "$STORE/runs/" runs/
     mkdir -p report
