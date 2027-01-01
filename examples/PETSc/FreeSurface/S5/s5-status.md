@@ -9,3 +9,5 @@
 02:25. Source review complete. The authors timed contact by eye. No reproducible final-frame rule found. Keep each proxy conditional and withhold a B pass. Both thesis downloads returned 403. See [sources](s5-sources.md).
 
 02:26. Added four diagnostic pairs before any new departures. At N4, 4 R and 25 μs refine only angular pitch to .04 and 1/30, or only first radial spacing to .08 and 1/15. These isolate the two contributions to pitch in the presence of the S3 grading. The joint decision rule stays fixed.
+
+02:30. On c37 all 22 new runs reproduced the saved prefixes, including every complete trace row and the buffered sector bytes. All four live repeats matched their S3 traces to the current step. The extra eight controls started on c37 at 02:26, monitor 466838 and PIDs 466840–466847. Wrote the checks for all clocks, impulse, energy and archiving.

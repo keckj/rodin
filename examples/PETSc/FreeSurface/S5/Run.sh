@@ -66,5 +66,39 @@ PY
     shift
     cp "$STORE/src/$P/S5/Batch.py" "Batch-$1.py"
     python3 -Bu "Batch-$1.py" "$@" | tee "$STORE/logs/batch-$1" ;;
+  compare|seal)
+    cp "$STORE/src/$P/S5/Verify.sh" .
+    if [[ $1 == compare ]]; then
+      ./placement.py bash Verify.sh compare | tee "$STORE/logs/compared-$OAR_JOB_ID"
+    else
+      exec ./placement.py bash Verify.sh seal
+    fi ;;
+  progress)
+    cp "$STORE/src/$P/S5/Progress.py" .
+    shift
+    exec ./placement.py python3 Progress.py "$@" ;;
+  reduce)
+    mkdir -p analysis/{runs,prior/base,prior/coarse}
+    cp "$STORE/src/$P/S5/"*.py placement.py analysis/
+    # Extend S3's input checks and mesh metadata for the two spacing controls.
+    sed -e 's/from Batch import matrix/from Batch import matrix, chart, radial/' \
+        -e 's/2\*h/radial(batch, h)/g' -e 's/graded_end(0, 2.4,/graded_end(0, chart(batch),/' \
+        "$STORE/src/$P/S3/Reduce.py" > analysis/Baseline.py
+    cd analysis
+    for shot in A B; do
+      cp "$STORE/../s3/runs/first/$shot-vent-0.0625-25-4/trace.csv" "prior/coarse/$shot.csv"
+      cp "$STORE/../s3/runs/fine/$shot-vent-0.05-25-4/trace.csv" "prior/base/$shot.csv"
+    done
+    if [[ -d $STORE/interrupted ]]; then rsync -a "$STORE/interrupted/" interrupted/; fi
+    rsync -a "$STORE/runs/" runs/
+    mkdir -p report
+    ../placement.py env -u LD_LIBRARY_PATH python3 -Bu Reduce.py "$2" | tee report/s5-audit.txt
+    ../placement.py env -u LD_LIBRARY_PATH python3 -B Compare.py
+    if [[ $2 == final ]]; then
+      export PYTHONPATH=$Q1/reading:$Q1/src/examples MPLCONFIGDIR=$Q1/matplotlib MPLBACKEND=Agg
+      ../placement.py env -u LD_LIBRARY_PATH python3 -B Plot.py
+      cp review.png "$STORE/inspection/"
+    fi
+    cp report/* "$STORE/report/" ;;
   *) exec ./placement.py "$@" ;;
 esac
