@@ -62,17 +62,26 @@ def simulate(case,method,n,k,gap,end,width="2"):
                 assert wall.any() and port.any() and not (wall & port).any()
                 print("cells",len(t),"initial",initial*factor,"wall",wall.sum(),"port",port.sum(),flush=True)
             active = wall.copy()
-            if method not in ("raw","slip"):
+            if method in ("plane","both"):
                 active = support(h,m,wall,method,case)
-            if cap or method=="slip":
+            if cap or method!="raw":
                 post,p,r = kick(h,m,u,wall,port,active)
             else:
                 post,p,f,rate,r = h.impulse("face",m,u,port|(wall&~active),slack=True)
             reaction = -p[wall]@h.face[wall,2]*factor
-            if cap or method=="slip":
+            if cap or method!="raw":
                 rate = r.pop("rate")
+            if method in ("flow","both"):
+                rate = (h.dt*dot(h.avg,post[:,None,:])-h.sweep).ravel()
             new,v,s = h.transport(m,post,rate,port,True)
             total += reaction
+            if not cap:
+                tail = h.x[h.t,2].mean(axis=1)>1+1.e-14
+                r.update(tail_mass=new[tail].sum(),tail_momentum=-new[tail]@v[tail,2],
+                         residual_momentum=-new@v[:,2],last_fill=(new/h.new)[-1])
+                if i+1 in (round(gap/dt),count):
+                    np.savetxt(f"state-{i+1}.csv",np.column_stack([h.x[h.t,2].mean(axis=1),h.new,new,v]),
+                               delimiter=",",header="z,V,m,vx,vy,vz")
             exported += s["export"]
             row = dict(time=(i+1)*dt,impulse=reaction,cumulative=total,initial=initial*factor,
                        mass_error=abs(new.sum()+exported-initial)*factor,
@@ -178,3 +187,43 @@ def kick(h,m,u,wall,port,active):
     violation = np.maximum(0,np.bincount(h.ids,weights=rate)[~port]).max(initial=0)
     return post,p,dict(iterations=it,kkt=res,wall=work,projection=work-change,ledger=abs(work-change-loss),
                        momentum=defect,min_p=p.min(),max_p=p.max(),gcl=h.gcl,rate=rate,flux_excess=violation)
+
+def support(h,m,wall,method,case):
+    # The wet side of the reconstructed plane is n.x >= offset.
+    # In a planar column the incoming front is horizontal. A horizontal
+    # cut can touch the whole flat face only when its cell is full.
+    own = h.left[wall]//4
+    c = m/h.v
+    active = np.zeros(len(h.f),bool)
+    active[wall] = c[own]>=1-1.e-12
+    if case!="cap":
+        return active
+    from scipy.spatial import cKDTree
+    centre = h.x[h.t].mean(axis=1)
+    rz = np.column_stack([np.linalg.norm(centre[:,:2],axis=1),centre[:,2]])
+    ix = np.flatnonzero((c>1.e-12)&(c<1-1.e-12))
+    if not len(ix):
+        return active
+    # Linear regression over two radial and depth layers of tetrahedra.
+    near = cKDTree(rz).query(rz[ix],k=24)[1]
+    d = rz[near]-rz[ix,None,:]
+    slope = np.linalg.solve(d.transpose(0,2,1)@d,d.transpose(0,2,1)@(c[near]-c[ix,None])[:,:,None])[:,:,0]
+    slope[np.linalg.norm(slope,axis=1)<1.e-12] = [0,1]
+    direction = np.column_stack([slope[:,0],np.zeros(len(ix)),slope[:,1]])
+    # x is the radial coordinate on the bisector of this thin sector.
+    level = dot(h.x[h.t[ix]],direction[:,None,:])
+    lo = level.min(axis=1)
+    hi = level.max(axis=1)
+    for _ in range(48):
+        cut = (lo+hi)/2
+        more = portion(level-cut[:,None])>c[ix]
+        lo = np.where(more,cut,lo)
+        hi = np.where(more,hi,cut)
+    eligible = np.flatnonzero(wall & ~active)
+    owner = h.left[eligible]//4
+    j = np.searchsorted(ix,owner)
+    ok = c[owner]>1.e-12
+    assert (ix[j[ok]]==owner[ok]).all()
+    levels = dot(h.x[h.f[eligible[ok]]],direction[j[ok],None,:])
+    active[eligible[ok]] = levels.max(axis=1)>hi[j[ok]]
+    return active
