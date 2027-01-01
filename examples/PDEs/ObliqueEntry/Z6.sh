@@ -42,8 +42,9 @@ case $1 in
     for name; do
       "$Q1/placement.py" g++ $opts -I"$Q1/src/$p" -c "$Q1/code/$name.cpp" -o "$Q1/$name.o"
       sed -e "s|$base|$Q1|g" -e "s|$flag/S2/PowerEntry.cpp.o|$Q1/$name.o|" \
-          -e "s| -o PowerEntry | -o $Q1/$name |" -e "s|$flag/link.d|$Q1/$name.d|" "$flag/link.txt" >"$Q1/$name.link"
+          -e "s| -o PowerEntry | -o $Q1/$name.new |" -e "s|$flag/link.d|$Q1/$name.d|" "$flag/link.txt" >"$Q1/$name.link"
       "$Q1/placement.py" bash "$Q1/$name.link"
+      mv "$Q1/$name.new" "$Q1/$name"
       ldd "$Q1/$name" >"$STORE/logs/$name.ldd"
       cp "$Q1/$name" "$STORE/"
     done ;;

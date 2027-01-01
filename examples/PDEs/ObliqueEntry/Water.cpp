@@ -99,6 +99,7 @@ namespace
     Real m_g, m_origin = 0, m_bottom;
     int m_order;
     Real m_filter;
+    Real m_initialMass = 0;
     Field m_area, m_eta, m_phi, m_free, m_flux, m_rhs, m_diag, m_slope, m_depth;
     std::array<Field, 7> m_coeff;
     std::array<int, 7> m_offset;
@@ -431,8 +432,16 @@ namespace
         Real dt = body.t - old.t;
         m_previous = m_phi;
         m_oldFlux = m_flux;
-        if (m_origin == 0 && old.t == 0)
-          std::fill(m_depth.begin(), m_depth.end(), 1);
+        if (old.t == 0)
+        {
+          for (int j = 0; j < m_plane; ++j)
+          {
+            Real r2 = square(m_x.x[j % m_n]) + square(m_y.x[j / m_n]);
+            m_eta[j] = std::min(0., 1 + old.z - std::sqrt(std::max(0., 1 - r2)));
+            m_initialMass += 2 * m_area[j] * m_eta[j];
+            m_depth[j] = 1 + m_eta[j] / m_bottom;
+          }
+        }
         remesh(body.x - old.x);
         if (m_filter > 0)
         {
@@ -475,6 +484,11 @@ namespace
           if (m_active[j])
           {
             Real nz = m_slope[j];
+            if (nz < std::sqrt(std::numeric_limits<Real>::epsilon()) * 16)
+            {
+              std::cerr << "Equator at " << body.t << std::endl;
+              return false;
+            }
             int zone = std::abs(x) >= std::max(y, nz) ? (x > 0 ? 0 : 1) : 2;
             Real lift = w * dp, brake = lift * x / nz;
             impulse.b += brake;
@@ -504,7 +518,8 @@ namespace
         Real work = (impulse.b * (body.x - old.x) - impulse.l * (body.z - old.z)) / dt;
         m_work += work;
         m_absWork += std::abs(work);
-        Real dm = mass + m_massOut, dx = px - m_impulse.b - m_wall.b + m_removed.b;
+        Real dm = mass - m_initialMass + m_massOut,
+             dx = px - m_impulse.b - m_wall.b + m_removed.b;
         Real dz = pz + m_impulse.l - m_wall.l + m_removed.l,
              de = energy - m_work + m_energyOut;
         std::cout << body.t << ',' << body.x << ',' << -body.z << ',' << m_impulse.b

@@ -145,5 +145,9 @@ int main(int argc, char** argv)
         << 2 * h << ' ' << width << ' ' << duration << ' ' << dt << " 35 0";
   Entry::Flood study(path, u, h, width, stride);
   Entry::Water water;
-  water.run(input, std::cout, nullptr, 0, &study);
+  std::ifstream motion(path);
+  Real time, x, z;
+  if (!(motion >> time >> x >> z))
+    return 2;
+  water.run(input, std::cout, nullptr, z, &study);
 }

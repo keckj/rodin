@@ -72,6 +72,33 @@ def jobs():
                 ("s3",1/30,.005,4,stop),
                 ("longfine",.08,.04,4,plane),("longtime",.10,.02,4,plane),("longwide",.10,.04,5,plane)]:
                 yield case+"-"+tag,"Replay",[root/(case+".dat"),u,h,width,end,dt,round((.1 if tag=="s3" else .4)/dt)]
+    elif phase in ["pairedW2","pairedW4"]:
+        case=phase[-2:]
+        for tag,h,step,width,order,filtering in [
+            ("base",.06,.01,4,3,0),("rough",.08,.01,4,3,0),("fine",.05,.01,4,3,0),
+            ("time",.06,.005,4,3,0),("wide",.06,.01,5,3,0),("linear",.06,.01,4,1,0),
+            ("damping",.06,.01,4,3,1),("match",.04,.005,4,3,0),("s3",1/30,.005,4,3,0)]:
+            yield tag,"Water",[root/(case+".dat"),step,2,h,.84,width,0,round(.1/step),order,filtering]
+    elif phase=="tow":
+        for case,u in [("W2",58.41),("W4",56.69)]:
+            for tag,h,dt,width,end in [
+                 ("base",.10,.04,4,12),("time",.10,.02,4,12),("wide",.10,.04,5,12),("fine",.08,.04,4,12),
+                 ("start",.06,.01,4,1.2),("startFine",.05,.01,4,1.2),("startTime",.06,.005,4,1.2)]:
+                step=round((.1 if end<2 else .2)/dt)
+                path=root/("tow"+case+".dat")
+                for name,filtering in [("plain",0),("smooth",1)]:
+                    yield f"{case}-{name}-{tag}","Water",[path,dt,end,h,1.15,width,0,step,3,filtering]
+                yield f"{case}-S2-{tag}","Replay",[path,u,h,width,end,dt,step]
+    elif phase=="towCheck":
+        for case,u in [("W2",58.41),("W4",56.69)]:
+            for tag,h,dt,width in [
+                ("base",.06,.01,4),("step",.06,.005,4),("fine",.05,.01,4),
+                ("extra",.04,.01,4),("wide",.06,.01,5),("joint",.05,.005,4)]:
+                path=root/("tow"+case+".dat")
+                for name,order in [("plain",3),("fixed",0)]:
+                    yield f"{case}-{name}-{tag}","Water",[path,dt,2,h,1.15,width,0,round(.1/dt),order,0]
+                if tag in ["extra","wide","joint"]:
+                    yield f"{case}-S2-{tag}","Replay",[path,u,h,width,1.2,dt,round(.1/dt)]
     else:
         raise ValueError(phase)
 
